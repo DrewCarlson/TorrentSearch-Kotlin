@@ -2,7 +2,7 @@ package torrentsearch.internal
 
 import kotlin.time.Instant
 
-private val SIZE = Regex("""([\d.,]*\d)\s*([KMGT]?)i?B""", RegexOption.IGNORE_CASE)
+private val SIZE = Regex("""(?<![\d.,])([\d.,]*\d)\s*([KMGT]?)i?B""", RegexOption.IGNORE_CASE)
 
 /** Reads sizes like "1.4 GB", "1,023.4 MiB" or "700MB". Null when there is none. */
 internal fun parseSize(text: String): Long? {

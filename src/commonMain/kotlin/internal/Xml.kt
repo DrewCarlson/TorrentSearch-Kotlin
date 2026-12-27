@@ -72,7 +72,7 @@ internal fun parseXml(source: String): XmlElement? {
 private const val MAX_DEPTH = 100
 
 private val TAG_NAME = Regex("""[A-Za-z_][\w:.\-]*""")
-private val ATTRIBUTE = Regex("""([A-Za-z_][\w:.\-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+private val ATTRIBUTE = Regex("""(?<![\w:.\-])([A-Za-z_][\w:.\-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 private fun readTag(tag: String): XmlElement? {
     val name = TAG_NAME.matchAt(tag, 0)?.value ?: return null

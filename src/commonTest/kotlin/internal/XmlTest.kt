@@ -1,6 +1,9 @@
 package torrentsearch.internal
 
 import kotlin.test.*
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 class XmlTest {
 
@@ -41,5 +44,11 @@ class XmlTest {
     fun unknownEntitiesStayAsTheyAre() {
         val root = parseXml("""<!DOCTYPE a><a>&custom; &#0;</a>""")
         assertEquals("&custom; &#0;", root?.text)
+    }
+
+    @Test
+    fun longNamesAreReadQuickly() {
+        val time = measureTime { parseXml("<a ${"b".repeat(100_000)}></a>") }
+        assertTrue(time < 5.seconds, "took $time")
     }
 }

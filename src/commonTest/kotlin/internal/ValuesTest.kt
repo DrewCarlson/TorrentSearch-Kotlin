@@ -1,7 +1,10 @@
 package torrentsearch.internal
 
 import kotlin.test.*
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.measureTime
 
 class ValuesTest {
 
@@ -14,6 +17,13 @@ class ValuesTest {
         assertEquals(512L, parseSize("512 Bytes".replace("Bytes", "B")))
         assertNull(parseSize("N/A"))
         assertNull(parseSize(""))
+        assertEquals(1503238553L, parseSize("Size 7: 1.4 GB"))
+    }
+
+    @Test
+    fun longNumbersAreReadQuickly() {
+        val time = measureTime { assertNull(parseSize("1".repeat(100_000))) }
+        assertTrue(time < 5.seconds, "took $time")
     }
 
     @Test
