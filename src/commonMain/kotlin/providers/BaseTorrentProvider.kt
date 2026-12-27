@@ -1,44 +1,77 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.request
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.encodeURLQueryComponent
+import io.ktor.utils.io.readBuffer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.io.readByteArray
+import torrentsearch.ChallengeRequest
 import torrentsearch.TorrentProvider
+import torrentsearch.USER_AGENT
+import torrentsearch.internal.findInfoHash
+import torrentsearch.internal.parseMailDate
+import torrentsearch.internal.parseSize
+import torrentsearch.models.BlockReason
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderConfig
 import torrentsearch.models.ProviderResult
 import torrentsearch.models.TorrentQuery
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
-@Suppress("HttpUrlsUsage")
 internal val trackers = listOf(
-    "udp://p4p.arenabg.ch:1337",
-    "udp://tracker.leechers-paradise.org:6969",
     "udp://tracker.opentrackr.org:1337/announce",
-    "udp://tracker.coppersurfer.tk:6969/announce",
-    "udp://9.rarbg.to:2920/announce",
-    "udp://tracker.internetwarriors.net:1337",
-    "udp://tracker.leechers-paradise.org:6969/announce",
-    "udp://tracker.pirateparty.gr:6969/announce",
-    "udp://tracker.cyberia.is:6969/announce",
-    "udp://open.tracker.cl:1337/announce",
-    "http://p4p.arenabg.com:1337/announce",
-    "udp://torrent.gresille.org:80/announce",
-    "udp://tracker.openbittorrent.com:80",
-    "udp://glotorrents.pw:6969/announce",
+    "udp://open.stealth.si:80/announce",
+    "udp://tracker.torrent.eu.org:451/announce",
+    "udp://tracker.dler.org:6969/announce",
+    "udp://open.demonii.com:1337/announce",
+    "udp://exodus.desync.com:6969/announce",
+    "udp://explodie.org:6969/announce",
 ).map { it.encodeURLQueryComponent() }
+
+/** Larger than any page of the known sites. */
+private const val MAX_PAGE_SIZE = 10 * 1024 * 1024
+private const val MAX_ERROR_BODY_LENGTH = 1000
 
 /**
  * The base class for creating new [TorrentProvider]s.
  *
  * @param enabledByDefault If the provider requires authentication credentials, set
  * to false and the user will be required to call [enable] with authentication details.
+ * @param config The address, key and other settings of this provider.
  */
 public abstract class BaseTorrentProvider(
     enabledByDefault: Boolean = true,
+    protected val config: ProviderConfig = ProviderConfig(),
 ) : TorrentProvider {
+
+    /** What the site needs to recognize us, may be replaced by a solved challenge. */
+    private class Session(val cookies: List<String>, val userAgent: String)
+
+    @Volatile
+    private var session = Session(config.cookies, config.userAgent ?: USER_AGENT)
+
+    /** The key of the user's account. */
+    @Volatile
+    protected var apiKey: String? = config.apiKey?.trim()?.ifEmpty { null }
+        private set
 
     final override var isEnabled: Boolean = enabledByDefault
         private set
@@ -48,10 +81,16 @@ public abstract class BaseTorrentProvider(
         password: String?,
         cookies: List<String>,
     ) {
+        if (cookies.isNotEmpty()) {
+            session = Session(cookies, session.userAgent)
+        }
         isEnabled = true
     }
 
     override fun enable(apiKey: String?) {
+        if (!apiKey.isNullOrBlank()) {
+            this.apiKey = apiKey.trim()
+        }
         isEnabled = true
     }
 
@@ -64,12 +103,16 @@ public abstract class BaseTorrentProvider(
      */
     protected fun formatMagnet(infoHash: String, name: String): String {
         val trackersQueryString = "&tr=${trackers.joinToString("&tr=")}"
-        return "magnet:?xt=urn:btih:$infoHash&dn=${name.encodeURLQueryComponent()}$trackersQueryString"
+        return "magnet:?xt=urn:btih:$infoHash&dn=${name.encodeURLQueryComponent(encodeFull = true)}$trackersQueryString"
     }
 
-    protected fun hashFromMagnetUrl(magnetUrl: String): String {
-        return magnetUrl.substringBefore("&").substringAfter("xt=urn:btih:").uppercase()
-    }
+    /**
+     * The hash as 40 lower case hexadecimal digits, or null when [magnetUrl] has none.
+     */
+    protected fun infoHashFromMagnetUrl(magnetUrl: String): String? = findInfoHash(magnetUrl)
+
+    @Deprecated("Use infoHashFromMagnetUrl", ReplaceWith("infoHashFromMagnetUrl(magnetUrl)"))
+    protected fun hashFromMagnetUrl(magnetUrl: String): String = findInfoHash(magnetUrl).orEmpty()
 
     protected fun requireQueryContent(query: TorrentQuery): ProviderResult.Error.InvalidQueryError? {
         return if (query.content.isNullOrBlank()) {
@@ -83,35 +126,136 @@ public abstract class BaseTorrentProvider(
         } else null
     }
 
-    protected fun parseFileSizeToBytes(fileSize: String): Long {
-        val parts = fileSize.split(' ')
-        require(parts.size == 2) { "Invalid file size format: $fileSize" }
-        val sizeValue = requireNotNull(parts[0].toDoubleOrNull()) {
-            "File size string did not contain a size number: $fileSize"
-        }
-        return when (val unit = parts[1].uppercase()) {
-            "B" -> sizeValue.toLong()
-            "KB", "KIB" -> (sizeValue * 1024).toLong()
-            "MB", "MIB" -> (sizeValue * 1024 * 1024).toLong()
-            "GB", "GIB" -> (sizeValue * 1024 * 1024 * 1024).toLong()
-            "TB", "TIB" -> (sizeValue * 1024 * 1024 * 1024 * 1024).toLong()
-            else -> throw IllegalArgumentException("Invalid file size unit: $unit")
+    /** Refuses categories that would otherwise return results of all others. */
+    protected fun requireCategory(category: Category?): ProviderResult.Error.InvalidQueryError? {
+        return if (category == null || category == Category.ALL || category in categories) {
+            null
+        } else {
+            ProviderResult.Error.InvalidQueryError(name, "$name has no category $category")
         }
     }
 
+    /** Reads sizes like "1.4 GB" or "1,023.4 MiB", null when it can't be read. */
+    protected fun parseFileSizeToBytes(fileSize: String): Long? = parseSize(fileSize)
+
+    /**
+     * Load a page as text. When the provider didn't answer with a normal page,
+     * the text is null and the error has the reason.
+     */
     protected suspend fun httpGet(
         httpClient: HttpClient,
         block: HttpRequestBuilder.() -> Unit,
-    ): Pair<HttpResponse?, ProviderResult.Error.RequestError?> {
-        val response = try {
-            httpClient.get(block)
-        } catch (e: ResponseException) {
-            return null to ProviderResult.Error.RequestError(name, e.response.status, e.response.bodyAsText())
+    ): Pair<String?, ProviderResult.Error?> {
+        val (body, error, url) = request(httpClient, block)
+        if (error !is ProviderResult.Error.Blocked || error.reason != BlockReason.CHALLENGE) {
+            return body to error
         }
-        return if (response.status == HttpStatusCode.OK) {
-            response to null
-        } else {
-            null to ProviderResult.Error.RequestError(name, response.status, response.bodyAsText())
+        val solver = config.challengeSolver ?: return null to error
+        val solution = try {
+            // The key stays here, a solver opens the address somewhere else.
+            val address = if (apiKey == null) url ?: baseUrl else baseUrl
+            solver.solve(ChallengeRequest(name, address, session.userAgent))
+        } catch (e: Throwable) {
+            currentCoroutineContext().ensureActive()
+            null
+        } ?: return null to error
+        session = Session(config.cookies + solution.cookies, solution.userAgent ?: session.userAgent)
+        val (secondBody, secondError) = request(httpClient, block)
+        return secondBody to secondError
+    }
+
+    private suspend fun request(
+        httpClient: HttpClient,
+        block: HttpRequestBuilder.() -> Unit,
+    ): Triple<String?, ProviderResult.Error?, String?> {
+        val session = session
+        return try {
+            // Always the real time, also when the caller runs with a virtual one.
+            withContext(Dispatchers.Default) {
+                withTimeoutOrNull(config.timeout) {
+                    httpClient.prepareGet {
+                        expectSuccess = false
+                        headers[HttpHeaders.UserAgent] = session.userAgent
+                        if (session.cookies.isNotEmpty()) {
+                            headers[HttpHeaders.Cookie] = session.cookies.joinToString("; ")
+                        }
+                        block()
+                    }.execute { response ->
+                        val body = readBody(response)
+                        val error = if (body == null) {
+                            ProviderResult.Error.UnexpectedPage(name, "The answer of $name is too large")
+                        } else {
+                            findError(response.status, response.headers, body)
+                        }
+                        Triple(body.takeIf { error == null }, error, response.request.url.toString())
+                    }
+                }
+            } ?: Triple(null, ProviderResult.Error.NetworkError(name, "$name didn't answer within ${config.timeout}"), null)
+        } catch (e: Throwable) {
+            // Clients also use CancellationException for closed connections and timeouts.
+            currentCoroutineContext().ensureActive()
+            // The message of the exception often has the whole address with the key.
+            val message = "Couldn't connect to $name: ${hideSecrets(e.message ?: e.toString())}"
+            Triple(null, ProviderResult.Error.NetworkError(name, message, e.takeIf { apiKey == null }), null)
         }
     }
+
+    private suspend fun readBody(response: HttpResponse): String? {
+        val source = response.bodyAsChannel().readBuffer(MAX_PAGE_SIZE + 1L)
+        val bytes = source.readByteArray()
+        return if (bytes.size > MAX_PAGE_SIZE) null else bytes.decodeToString()
+    }
+
+    private fun findError(status: HttpStatusCode, headers: Headers, body: String): ProviderResult.Error? {
+        val retryAfter = findRetryAfter(headers)
+        return when {
+            isChallenge(status, headers, body) -> ProviderResult.Error.Blocked(
+                name, BlockReason.CHALLENGE, status, "$name checks the browser before it answers", retryAfter,
+            )
+            status == HttpStatusCode.OK -> null
+            status == HttpStatusCode.TooManyRequests ->
+                ProviderResult.Error.RateLimited(name, "$name got too many requests", retryAfter)
+            status == HttpStatusCode.Unauthorized ->
+                ProviderResult.Error.LoginRefused(name, "$name refused the login")
+            status == HttpStatusCode.Forbidden -> ProviderResult.Error.Blocked(
+                name, BlockReason.FORBIDDEN, status, "$name refused the request", retryAfter,
+            )
+            status.value == 451 -> ProviderResult.Error.Blocked(
+                name, BlockReason.LEGAL, status, "$name isn't available for legal reasons", retryAfter,
+            )
+            else -> ProviderResult.Error.RequestError(
+                providerName = name,
+                httpStatusCode = status,
+                body = hideSecrets(body.take(MAX_ERROR_BODY_LENGTH)),
+                message = "$name answered with status ${status.value}",
+                retryAfter = retryAfter,
+            )
+        }
+    }
+
+    private fun findRetryAfter(headers: Headers): Duration? {
+        val value = headers[HttpHeaders.RetryAfter]?.trim() ?: return null
+        val duration = value.toLongOrNull()?.seconds ?: parseMailDate(value)?.let { it - Clock.System.now() }
+        return duration?.coerceAtLeast(Duration.ZERO)
+    }
+
+    /** Hides the key of the account in messages. */
+    protected fun hideSecrets(text: String): String {
+        val key = apiKey ?: return text
+        return text.replace(key, "***").replace(key.encodeURLParameter(), "***")
+    }
+}
+
+private val CHALLENGE_TITLE = Regex(
+    """<title>\s*(just a moment|attention required|ddos-guard|checking your browser)""",
+    RegexOption.IGNORE_CASE,
+)
+private val CHALLENGE_PARTS = listOf("challenges.cloudflare.com", "/cdn-cgi/challenge-platform", "ddos-guard", "cf-chl-")
+
+private fun isChallenge(status: HttpStatusCode, headers: Headers, body: String): Boolean {
+    if (headers["cf-mitigated"].equals("challenge", ignoreCase = true)) return true
+    if (CHALLENGE_TITLE.containsMatchIn(body)) return true
+    // Normal pages of protected sites contain these as well.
+    return (status == HttpStatusCode.Forbidden || status == HttpStatusCode.ServiceUnavailable) &&
+        CHALLENGE_PARTS.any { it in body }
 }

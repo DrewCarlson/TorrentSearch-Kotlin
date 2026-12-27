@@ -1,0 +1,172 @@
+package torrentsearch
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import torrentsearch.models.*
+import torrentsearch.providers.BaseTorrentProvider
+import kotlin.test.*
+import kotlin.time.Instant
+
+class TorrentSearchTests {
+
+    private class FakeProvider(
+        override val name: String,
+        private val pageCount: Int = 1,
+        private val answer: suspend (TorrentQuery) -> Unit = {},
+    ) : BaseTorrentProvider() {
+        override val baseUrl = "https://fake.example"
+        override val searchPath = ""
+        override val searchParams = mapOf(SearchParam.QUERY to "q")
+        override val categories = mapOf(Category.MOVIES to "")
+
+        override suspend fun search(query: TorrentQuery): ProviderResult {
+            answer(query)
+            val torrent = TorrentDescription(provider = name, title = "$name ${query.page}", magnetUrl = "magnet:?xt=a")
+            return ProviderResult.Success(name, listOf(torrent), page = query.page, totalTorrents = pageCount)
+        }
+    }
+
+    private class FakeCache : TorrentProviderCache {
+        val saved = mutableMapOf<String, List<TorrentDescription>>()
+        override fun saveResults(provider: TorrentProvider, query: TorrentQuery, results: List<TorrentDescription>) {
+            saved[provider.name] = results
+        }
+
+        override fun loadResults(provider: TorrentProvider, query: TorrentQuery) = saved[provider.name]
+    }
+
+    private val server = serverWith(OTHER_PAGE)
+
+    private fun searchWith(vararg providers: TorrentProvider, cache: TorrentProviderCache? = null) =
+        TorrentSearch(server.client, enableDefaultProviders = false, providers = providers.toList(), providerCache = cache)
+
+    @Test
+    fun testSearch() = runTest {
+        val torrentSearch = searchWith()
+        torrentSearch.enableProvider("libre")
+        val result = torrentSearch.search {
+            content = "Big Buck Bunny"
+            category = Category.MOVIES
+        }
+        val torrent = result.torrents().toList().single()
+
+        assertEquals("Big Buck Bunny", torrent.title)
+        assertEquals("dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c", torrent.hash)
+        assertEquals("libre", torrent.provider)
+        assertNull(torrent.size)
+        assertTrue(result.isCompleted())
+        assertFalse(result.isCancelled())
+    }
+
+    @Test
+    fun defaultProvidersReportTheirErrors() = runTest {
+        val result = TorrentSearch(server.client).search { content = "Big Buck Bunny" }
+        assertEquals(4, result.providerCount())
+        assertEquals(4, result.errors().toList().size)
+    }
+
+    @Test
+    fun nextResultLoadsTheNextPage() = runTest {
+        val torrentSearch = searchWith(FakeProvider("two", pageCount = 2), FakeProvider("one"))
+        val first = torrentSearch.search { content = "a" }
+        val second = assertNotNull(first.nextResult())
+        assertEquals(1, second.providerCount())
+        assertEquals(setOf("two 1", "one 1", "two 2"), second.torrents().toList().map { it.title }.toSet())
+        assertNull(second.nextResult())
+        assertTrue(second.isCompleted())
+    }
+
+    @Test
+    fun cancelStopsRequestsAndFlows() = runTest {
+        val isStarted = CompletableDeferred<Unit>()
+        val isStopped = CompletableDeferred<Unit>()
+        val slow = FakeProvider("slow") {
+            isStarted.complete(Unit)
+            try {
+                awaitCancellation()
+            } finally {
+                isStopped.complete(Unit)
+            }
+        }
+        val result = searchWith(slow).search { content = "a" }
+        isStarted.await()
+        assertFalse(result.isCancelled())
+        assertFalse(result.isCompleted())
+        result.cancel()
+        isStopped.await()
+        assertTrue(result.isCancelled())
+        assertTrue(result.torrents().toList().isEmpty())
+        assertNull(result.nextResult())
+    }
+
+    @Test
+    fun oneBrokenProviderDoesNotStopTheOthers() = runTest {
+        val broken = FakeProvider("broken") { throw IllegalStateException("Oops") }
+        val result = searchWith(broken, FakeProvider("fine")).search { content = "a" }
+        assertEquals("Oops", assertIs<ProviderResult.Error.UnknownError>(result.errors().toList().single()).message)
+        assertEquals("fine 1", result.torrents().toList().single().title)
+    }
+
+    @Test
+    fun cacheCanBeSkipped() = runTest {
+        val cache = FakeCache()
+        val torrentSearch = searchWith(FakeProvider("fake"), cache = cache)
+        torrentSearch.search { content = "a"; skipCache = true }.torrents().toList()
+        assertTrue(cache.saved.isEmpty())
+        torrentSearch.search { content = "a" }.torrents().toList()
+        assertEquals(1, cache.saved.size)
+        val cached = torrentSearch.search { content = "a" }.providerResults().toList().single()
+        assertTrue(cached.success().fromCache)
+        assertFalse(cached.success().requiresResolution)
+    }
+
+    @Test
+    fun ownProvidersReplaceBuiltInOnes() {
+        val own = FakeProvider("nyaa")
+        val providers = searchWith(own).providers()
+        assertSame(own, providers.single { it.name == "nyaa" })
+        assertEquals(BuiltInProviders.names.toSet(), providers.map { it.name }.toSet())
+    }
+
+    @Test
+    fun configsAreUsedByName() = runTest {
+        val torrentSearch = TorrentSearch(
+            server.client,
+            enableDefaultProviders = false,
+            userAgent = "Mine",
+            providerConfigs = mapOf("piratebay" to ProviderConfig("http://localhost:1")),
+        )
+        torrentSearch.enableProvider("PirateBay")
+        torrentSearch.search { content = "a" }.providerResults().toList()
+        assertEquals("localhost", server.urls.single().host)
+        assertEquals("Mine", server.requests.single().headers["User-Agent"])
+    }
+
+    @Test
+    fun resolvedResultsStayInTheResult() = runTest {
+        val torrentSearch = searchWith()
+        torrentSearch.enableProvider("libre")
+        val torrents = torrentSearch.search { content = "Sintel" }.torrents().toList()
+        assertEquals(torrents, torrentSearch.resolve(torrents).resolved)
+    }
+
+    @Test
+    fun invalidPagesAreRefused() {
+        assertFailsWith<IllegalArgumentException> { searchWith().search { content = "a"; page = 0 } }
+    }
+
+    @Test
+    fun descriptionsCanBeStored() {
+        val torrent = TorrentDescription(
+            provider = "nzbgeek",
+            title = "A",
+            protocol = Protocol.USENET,
+            publishedAt = Instant.fromEpochSeconds(1798000000),
+        )
+        val json = Json.encodeToString(TorrentDescription.serializer(), torrent)
+        assertEquals(torrent, Json.decodeFromString(TorrentDescription.serializer(), json))
+    }
+}

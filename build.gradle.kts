@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.dokka)
     //alias(libs.plugins.kotlinter)
     alias(libs.plugins.mavenPublish)
+    alias(libs.plugins.poko)
 }
 
 allprojects {
@@ -17,11 +18,9 @@ version = System.getenv("GITHUB_REF")?.substringAfter("refs/tags/v", version.toS
 
 kotlin {
     @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
-    abiValidation {
-        enabled = true
-    }
+    abiValidation()
     jvm()
-    js(IR) {
+    js {
         browser {
             testTask {
                 useMocha {
@@ -37,7 +36,6 @@ kotlin {
             }
         }
     }
-    macosX64()
     macosArm64()
     mingwX64()
     linuxX64()
@@ -54,30 +52,22 @@ kotlin {
             languageSettings.optIn("kotlinx.coroutines.ExperimentalCoroutinesApi")
         }
 
-        val commonMain by getting {
+        commonMain {
             dependencies {
-                implementation(kotlin("stdlib-common"))
                 api(libs.coroutines.core)
                 api(libs.ktor.client.core)
-                implementation(libs.ktor.client.contentNegotiation)
-                implementation(libs.ktor.serialization)
+                implementation(libs.serialization.json)
                 implementation(libs.ktsoup.core)
-                implementation(libs.ktsoup.ktor)
             }
         }
-        val commonTest by getting {
+        commonTest {
             dependencies {
                 implementation(libs.coroutines.test)
-                implementation(kotlin("test-common"))
-                implementation(kotlin("test-annotations-common"))
+                implementation(kotlin("test"))
+                implementation(libs.ktor.client.mock)
             }
         }
-        val jvmMain by getting {
-            dependencies {
-                implementation(kotlin("stdlib-jdk8"))
-            }
-        }
-        val jvmTest by getting {
+        jvmTest {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(kotlin("test-junit"))
@@ -85,8 +75,7 @@ kotlin {
                 implementation(libs.ktor.client.logging)
             }
         }
-        val jsMain by getting
-        val jsTest by getting {
+        jsTest {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(kotlin("test-js"))
@@ -94,11 +83,10 @@ kotlin {
             }
         }
 
-        val mingwX64Test by getting
-        val macosX64Test by getting
-        val macosArm64Test by getting
-        val linuxX64Test by getting
-        configure(listOf(mingwX64Test, macosX64Test, macosArm64Test, linuxX64Test)) {
+        val mingwX64Test = getByName("mingwX64Test")
+        val macosArm64Test = getByName("macosArm64Test")
+        val linuxX64Test = getByName("linuxX64Test")
+        configure(listOf(mingwX64Test, macosArm64Test, linuxX64Test)) {
             dependencies {
                 implementation(libs.ktor.client.curl)
             }

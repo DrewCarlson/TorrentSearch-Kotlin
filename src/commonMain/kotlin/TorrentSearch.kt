@@ -1,23 +1,18 @@
 package torrentsearch
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
 import io.ktor.client.plugins.cookies.HttpCookies
-import io.ktor.client.plugins.defaultRequest
-import io.ktor.http.userAgent
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.serialization.json.Json
 import torrentsearch.models.*
-import torrentsearch.providers.*
-import torrentsearch.providers.EztvProvider
-import torrentsearch.providers.PirateBayProvider
-import torrentsearch.providers.YtsProvider
 
-internal const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:98.0) Gecko/20100101 Firefox/98.0"
+internal const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
+private val DEFAULT_PROVIDERS = setOf("PirateBay", "yts", "eztv", "1337x")
 
 /**
  *
@@ -26,10 +21,12 @@ internal const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:98
  * do not call [dispose] as this will close your [HttpClient]
  * @param enableDefaultProviders When false, the built-in default providers will be disabled.
  * They can be enabled later with [enableProvider].
- * @param providers An optional list of custom [TorrentProvider] implementations.
+ * @param providers An optional list of custom [TorrentProvider] implementations. One with the
+ * name of a built-in provider replaces it.
  * @param providerCache An optional [TorrentProviderCache] for caching.
- * @param userAgent An optional User Agent string to use for all requests.
+ * @param userAgent An optional User Agent string to use for all requests of the built-in providers.
  * @param dispatcher The coroutine dispatcher to process results on, default [Dispatchers.Default].
+ * @param providerConfigs Addresses, keys and other settings of built-in providers by their name.
  */
 public class TorrentSearch public constructor(
     httpClient: HttpClient = HttpClient(),
@@ -38,33 +35,24 @@ public class TorrentSearch public constructor(
     private val providerCache: TorrentProviderCache? = null,
     userAgent: String = USER_AGENT,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    providerConfigs: Map<String, ProviderConfig> = emptyMap(),
 ) {
     private val disposed = MutableStateFlow(false)
     private val http = httpClient.config {
-        install(ContentNegotiation) {
-            json(Json { ignoreUnknownKeys = true })
-        }
-
-        defaultRequest {
-            userAgent(userAgent)
-        }
-
         install(HttpCookies) {
             storage = AcceptAllCookiesStorage()
         }
     }
 
-    private val providersMap = (
-        providers + listOf(
-            PirateBayProvider(http, enableDefaultProviders),
-            YtsProvider(http, enableDefaultProviders),
-            EztvProvider(http, enableDefaultProviders),
-            X1337Provider(http, enableDefaultProviders),
-            NyaaProvider(http, enabled = false),
-            LibreProvider(enabled = false),
-            NzbGeekProvider(http, enabled = false),
+    private val providersMap = BuiltInProviders.names.map { name ->
+        val config = providerConfigs.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+        BuiltInProviders.create(
+            name = name,
+            httpClient = http,
+            config = config.withUserAgent(userAgent),
+            enabled = enableDefaultProviders && name in DEFAULT_PROVIDERS,
         )
-        ).associateBy { it.name }
+    }.plus(providers).associateBy { it.name }
 
     private val providers = providersMap.values.toList()
 
@@ -73,7 +61,8 @@ public class TorrentSearch public constructor(
      */
     public fun search(buildQuery: TorrentQuery.() -> Unit): SearchResult {
         checkIsNotDisposed()
-        val query = TorrentQuery().apply(buildQuery)
+        // The copy checks the values, and the caller can't change it anymore.
+        val query = TorrentQuery().apply(buildQuery).copy()
         val selectedProviders = providers.filter { provider ->
             provider.isEnabled && (
                 query.category == null ||
@@ -106,11 +95,12 @@ public class TorrentSearch public constructor(
             try {
                 providersMap[providerName]?.resolve(torrentsList)
             } catch (e: Throwable) {
+                currentCoroutineContext().ensureActive()
                 ResolveResult.Error.UnknownError(
                     providerName = providerName,
                     message = e.message,
                     exception = e,
-                    torrents = torrentsList
+                    torrents = torrentsList.filter(TorrentDescription::isResolved),
                 )
             }
         }
@@ -151,7 +141,7 @@ public class TorrentSearch public constructor(
     /**
      * Enable the provider [name] with the provided API key.
      */
-    public fun enableProvider(name: String, apiKey: String? = null) {
+    public fun enableProvider(name: String, apiKey: String?) {
         checkIsNotDisposed()
         providers.singleOrNull { it.name.equals(name, ignoreCase = true) }?.enable(apiKey = apiKey)
     }
@@ -175,4 +165,16 @@ public class TorrentSearch public constructor(
     private fun checkIsNotDisposed() {
         check(!disposed.value) { "TorrentSearch instance is disposed and cannot be reused." }
     }
+}
+
+private fun ProviderConfig?.withUserAgent(default: String): ProviderConfig {
+    val config = this ?: ProviderConfig()
+    return ProviderConfig(
+        baseUrl = config.baseUrl,
+        apiKey = config.apiKey,
+        cookies = config.cookies,
+        userAgent = config.userAgent ?: default,
+        timeout = config.timeout,
+        challengeSolver = config.challengeSolver,
+    )
 }

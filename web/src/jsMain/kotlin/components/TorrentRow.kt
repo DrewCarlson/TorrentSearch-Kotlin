@@ -33,17 +33,17 @@ fun TorrentItem(
             Text(torrent.title)
         }
         Div {
-            Text(torrent.size.toHumanReadableSize())
+            Text(torrent.size?.toHumanReadableSize() ?: "(no size)")
         }
         Div({
             style { width(100.px) }
-        }) { Text("Seeds (${torrent.seeds})") }
+        }) { Text("Seeds (${torrent.seeds ?: "?"})") }
         Div({
             style { width(100.px) }
-        }) { Text("Peers (${torrent.peers})") }
+        }) { Text("Peers (${torrent.leechers ?: "?"})") }
         Div {
             if (torrent.isResolved) {
-                A(torrent.magnetUrl) {
+                A(torrent.magnetUrl ?: torrent.torrentUrl ?: torrent.nzbUrl) {
                     Text("Download")
                 }
             } else {

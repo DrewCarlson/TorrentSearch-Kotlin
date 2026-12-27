@@ -1,6 +1,8 @@
 package torrentsearch.models
 
+import dev.drewhamilton.poko.Poko
 import io.ktor.http.HttpStatusCode
+import kotlin.time.Duration
 
 /**
  * A container for the result of a single [torrentsearch.TorrentProvider] query.
@@ -13,43 +15,104 @@ public sealed class ProviderResult {
     /**
      * The data acquired from a successful [torrentsearch.TorrentProvider] query.
      */
-    public data class Success(
+    @Poko
+    public class Success(
         override val providerName: String,
         /** The torrents found on the provider. */
-        val torrents: List<TorrentDescription>,
-        /** True if this result is from a [torrentsearch.TorrentProviderCache]/ */
-        val fromCache: Boolean = false,
+        public val torrents: List<TorrentDescription>,
+        /** True if this result is from a [torrentsearch.TorrentProviderCache]. */
+        public val fromCache: Boolean = false,
         /** The page number containing the [torrents].  */
-        val page: Int = 1,
+        public val page: Int = 1,
         /** The size (or limit) of each page. */
-        val pageSize: Int = torrents.size,
+        public val pageSize: Int = torrents.size,
         /** The total number of torrents available on the provider. */
-        val totalTorrents: Int = torrents.size,
+        public val totalTorrents: Int = torrents.size,
         /** Indicates if the [TorrentDescription]s must be resolved to retrieve download information. */
-        val requiresResolution: Boolean = false,
-    ) : ProviderResult() {
+        public val requiresResolution: Boolean = false,
         /**
-         * Returns true when the provider indicated more results are available
+         * True when the provider indicated more results are available
          * with additional requests.
          */
-        val hasMoreResults: Boolean = totalTorrents > 0 && page * pageSize < totalTorrents
-    }
+        public val hasMoreResults: Boolean = totalTorrents > 0 && page * pageSize < totalTorrents,
+    ) : ProviderResult()
 
     /**
      * The data acquired when an error occurred during a
      * [torrentsearch.TorrentProvider] query.
      */
     public sealed class Error : ProviderResult() {
+        /** Describes the problem for people, without the keys of an account. */
         public abstract val message: String?
 
+        /** How long the provider asked to wait before the next request, null when it didn't say. */
+        public open val retryAfter: Duration? get() = null
+
         /**
-         * Indicates a network error when attempting a query.
+         * The provider couldn't be reached or didn't answer in time.
          */
-        public data class RequestError(
+        @Poko
+        public class NetworkError(
             override val providerName: String,
-            val httpStatusCode: HttpStatusCode?,
-            val body: String?,
+            override val message: String?,
+            public val exception: Throwable? = null,
+        ) : Error()
+
+        /**
+         * The provider refuses to answer us, which is not the same as having
+         * no results.
+         */
+        @Poko
+        public class Blocked(
+            override val providerName: String,
+            public val reason: BlockReason,
+            public val httpStatusCode: HttpStatusCode,
+            override val message: String?,
+            override val retryAfter: Duration? = null,
+        ) : Error()
+
+        /**
+         * There were too many requests, or the limit of the account is reached.
+         */
+        @Poko
+        public class RateLimited(
+            override val providerName: String,
+            override val message: String?,
+            override val retryAfter: Duration? = null,
+        ) : Error()
+
+        /**
+         * The account or key is missing, wrong or not allowed to do this.
+         */
+        @Poko
+        public class LoginRefused(
+            override val providerName: String,
+            override val message: String?,
+        ) : Error()
+
+        /**
+         * The provider answered with something else than expected. Either the
+         * site has changed, or the address belongs to another one.
+         */
+        @Poko
+        public class UnexpectedPage(
+            override val providerName: String,
+            override val message: String?,
+            public val exception: Throwable? = null,
+        ) : Error()
+
+        /**
+         * The provider answered with an error, for example since it's
+         * overloaded.
+         */
+        @Poko
+        public class RequestError(
+            override val providerName: String,
+            public val httpStatusCode: HttpStatusCode?,
+            /** The start of the answer. */
+            public val body: String?,
             override val message: String? = body,
+            override val retryAfter: Duration? = null,
         ) : Error()
 
         /**
@@ -57,7 +120,8 @@ public sealed class ProviderResult {
          * provider's API.  This usually occurs when the query string
          * or id search method is not available for the provider.
          */
-        public data class InvalidQueryError(
+        @Poko
+        public class InvalidQueryError(
             override val providerName: String,
             override val message: String?,
         ) : Error()
@@ -65,10 +129,23 @@ public sealed class ProviderResult {
         /**
          * Indicates an unhandled error occurred.
          */
-        public data class UnknownError(
+        @Poko
+        public class UnknownError(
             override val providerName: String,
             override val message: String?,
-            val exception: Throwable?,
+            public val exception: Throwable?,
         ) : Error()
     }
+}
+
+/** Why a provider doesn't answer. */
+public enum class BlockReason {
+    /** The site checks the browser first, see [torrentsearch.ChallengeSolver]. */
+    CHALLENGE,
+
+    /** The site refuses our address, or this kind of request. */
+    FORBIDDEN,
+
+    /** The site isn't available for legal reasons. */
+    LEGAL,
 }

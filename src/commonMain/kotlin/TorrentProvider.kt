@@ -10,11 +10,25 @@ public interface TorrentProvider {
     /** The Provider's name. */
     public val name: String
 
-    /** The Provider's base url. (ex. `https://provider.link`) */
+    /** How results of this provider are downloaded. */
+    public val protocol: Protocol get() = Protocol.TORRENT
+
+    /** The Provider's base url in use. (ex. `https://provider.link`) */
     public val baseUrl: String
 
+    /**
+     * Addresses of this provider that are known to have worked, the default
+     * first. Another one can be set with [ProviderConfig.baseUrl].
+     */
+    public val knownBaseUrls: List<String> get() = listOf(baseUrl).filter(String::isNotBlank)
+
+    /** What this provider can do. */
+    public val capabilities: ProviderCapabilities
+        get() = ProviderCapabilities(searchParams.keys, categories.keys)
+
     /** The Provider's path to acquire a token. */
-    public val tokenPath: String
+    @Deprecated("No provider uses tokens")
+    public val tokenPath: String get() = ""
 
     /** The Provider's path to search data. */
     public val searchPath: String
@@ -34,8 +48,21 @@ public interface TorrentProvider {
     /**
      * Execute a search for the given [query] in [category], returning
      * [TorrentDescription]s for each of the Provider's entries.
+     *
+     * Problems are returned as a [ProviderResult.Error], not thrown. "Nothing
+     * found" is a [ProviderResult.Success] without torrents, and only
+     * returned when the provider really said so.
      */
     public suspend fun search(query: TorrentQuery): ProviderResult
+
+    /**
+     * Load the newest entries in [category], the latest one first.
+     *
+     * @see ProviderCapabilities.latestCategories for the supported categories.
+     */
+    public suspend fun latest(category: Category = Category.ALL, page: Int = 1): ProviderResult {
+        return ProviderResult.Error.InvalidQueryError(name, "$name has no list of the newest entries")
+    }
 
     /**
      * Resolve missing details such as the torrent hash/magnetUrl for
@@ -43,11 +70,12 @@ public interface TorrentProvider {
      *
      * This is typically required for some HTML scraping based providers which
      * do not provide full details in the initial search results.
+     * [torrents] that are already resolved are returned unchanged.
      *
      * @see TorrentDescription.isResolved to determine if a torrent needs additional resolution.
      */
     public suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult {
-        return ResolveResult.Success(name, emptyList())
+        return ResolveResult.Success(name, torrents)
     }
 
     /**
@@ -58,7 +86,7 @@ public interface TorrentProvider {
     /**
      * Enable this provider using the provided api key.
      */
-    public fun enable(apiKey: String? = null)
+    public fun enable(apiKey: String?)
 
     /**
      * Disable this provider, so it cannot be used until [enable] is called.

@@ -1,5 +1,6 @@
 package torrentsearch.models
 
+import dev.drewhamilton.poko.Poko
 import io.ktor.http.*
 
 /**
@@ -17,7 +18,8 @@ public sealed class ResolveResult {
      * Indicates that all requested [TorrentDescription]s have been successfully
      * resolved.
      */
-    public data class Success(
+    @Poko
+    public class Success(
         override val providerName: String,
         override val torrents: List<TorrentDescription>,
     ) : ResolveResult()
@@ -32,23 +34,38 @@ public sealed class ResolveResult {
         public abstract val message: String?
 
         /**
-         * Indicates a network error when attempting to resolve one or more results.
+         * The provider didn't answer as expected, [error] has the reason.
+         * The remaining results weren't requested anymore when it would
+         * have been pointless.
          */
-        public data class RequestError(
+        @Poko
+        public class ProviderError(
             override val providerName: String,
             override val torrents: List<TorrentDescription>,
-            val httpStatusCode: HttpStatusCode?,
-            val body: String?,
+            public val error: ProviderResult.Error,
+            override val message: String? = error.message,
+        ) : Error()
+
+        /**
+         * Indicates a network error when attempting to resolve one or more results.
+         */
+        @Poko
+        public class RequestError(
+            override val providerName: String,
+            override val torrents: List<TorrentDescription>,
+            public val httpStatusCode: HttpStatusCode?,
+            public val body: String?,
             override val message: String? = body,
         ) : Error()
 
         /**
          * Indicates an unhandled error occurred.
          */
-        public data class UnknownError(
+        @Poko
+        public class UnknownError(
             override val providerName: String,
             override val message: String?,
-            val exception: Throwable?,
+            public val exception: Throwable?,
             override val torrents: List<TorrentDescription>,
         ) : Error()
     }

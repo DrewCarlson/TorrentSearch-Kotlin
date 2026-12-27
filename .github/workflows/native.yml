@@ -36,7 +36,7 @@ jobs:
         run: ./gradlew mingwX64Test
       - name: Test Apple Targets
         if: ${{ startsWith(matrix.os, 'macos') }}
-        run: ./gradlew macosX64Test # iosTest
+        run: ./gradlew macosArm64Test # iosTest
       - name: Test Linux Target
         if: ${{ startsWith(matrix.os, 'ubuntu') }}
         run: ./gradlew linuxX64Test

@@ -4,19 +4,22 @@ import torrentsearch.models.TorrentDescription
 import torrentsearch.models.TorrentQuery
 
 /**
- * A [TorrentProviderCache] enables saving and restoring authentication tokens and search results.
+ * A [TorrentProviderCache] enables saving and restoring search results.
  */
 public interface TorrentProviderCache {
 
     /**
      * Save the [token] for [provider].
      */
-    public fun saveToken(provider: TorrentProvider, token: String)
+    @Deprecated("No provider uses tokens, this is never called")
+    public fun saveToken(provider: TorrentProvider, token: String) {
+    }
 
     /**
      * Load the cached token or null for the [provider].
      */
-    public fun loadToken(provider: TorrentProvider): String?
+    @Deprecated("No provider uses tokens, this is never called")
+    public fun loadToken(provider: TorrentProvider): String? = null
 
     /**
      * Save the [results] from the [provider] and [query].

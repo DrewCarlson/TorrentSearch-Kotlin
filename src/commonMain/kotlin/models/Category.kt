@@ -17,4 +17,7 @@ public enum class Category {
     APPS,
     BOOKS,
     ANIME,
+    AUDIOBOOKS,
+    COMICS,
+    DOCUMENTARIES,
 }

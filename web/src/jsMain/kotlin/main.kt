@@ -81,7 +81,7 @@ fun main() {
         val torrents by produceState(emptyList<TorrentDescription>(), searchResult) {
             value = emptyList()
             searchResult?.torrents()?.onEach {
-                value = (value + it).sortedByDescending(TorrentDescription::seeds)
+                value = (value + it).sortedByDescending { torrent -> torrent.seeds ?: -1 }
             }?.collect()
         }
         val providerResults by produceState(emptyList<ProviderResult>(), searchResult) {

@@ -6,24 +6,20 @@ plugins {
 }
 
 kotlin {
-    js(IR) {
+    js {
         browser()
         binaries.executable()
     }
 
     sourceSets {
-        val jsMain by getting {
+        jsMain {
             dependencies {
                 implementation(project(":"))
-                implementation(kotlin("stdlib-common"))
-                implementation(compose.html.core)
-                implementation(compose.runtime)
+                implementation(libs.compose.html)
+                implementation(libs.compose.runtime)
                 implementation(libs.coroutines.core)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.js)
-                implementation(libs.ktor.client.contentNegotiation)
-                implementation(libs.ktor.serialization)
-                implementation(libs.serialization.json)
             }
         }
     }

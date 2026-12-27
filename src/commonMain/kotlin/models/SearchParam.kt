@@ -13,4 +13,8 @@ public enum class SearchParam {
     IMDB_ID,
     TVDB_ID,
     PAGE,
+    SEASON,
+    EPISODE,
+    AIR_DATE,
+    YEAR,
 }

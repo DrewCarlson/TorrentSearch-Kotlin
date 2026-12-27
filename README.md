@@ -9,8 +9,19 @@ Multiplatform Torrent and NZB Provider API client written in Kotlin.
 
 ## About
 
-TorrentSearch-Kotlin enables you to query multiple torrent & NZB provides in one request and handle all the results. Supported
-providers can be found in [`src/commonMain/kotlin/providers`](src/commonMain/kotlin/providers).
+TorrentSearch-Kotlin enables you to query multiple torrent & NZB providers in one request and handle all the results.
+
+| Name | Protocol | Searches by | Newest entries | Enabled by default |
+|---|---|---|---|---|
+| `PirateBay` | Torrent | text or IMDB id | the last hours, one page | yes |
+| `yts` | Torrent | text or IMDB id, only movies | yes | yes |
+| `eztv` | Torrent | IMDB id, only shows | yes | yes |
+| `1337x` | Torrent | text, results have to be resolved | yes, by category | yes |
+| `nyaa` | Torrent | text | yes | no |
+| `libre` | Torrent | text or id, a few free movies without any request | no | no |
+| `nzbgeek` | Usenet | text, IMDB id of movies or TVDB id of shows, requires an API key | yes | no |
+
+`TorrentProvider.capabilities` has the details. Sites move, change and block clients at any time, so expect errors.
 
 ## Usage
 
@@ -25,6 +36,10 @@ val result = torrentSearch.search {
     imdbId = "tt..." // Optional: Find by IMDB id instead of content
     tmdbId = 534 // Optional: Find by TMDB id instead of content
     tvdbId = 874 // Optional: Find by TVDB id instead of content
+    season = 1 // Optional: Find a season of a show
+    episode = 2 // Optional: Find a single episode of the season
+    airDate = "2026-12-27" // Optional: Find an episode of a daily show
+    year = 2008 // Optional: Find a movie of this year
     limit = 20 // Optional: Limit results per provider endpoint
 }
 
@@ -38,23 +53,69 @@ This can be checked on the individual `TorrentDescription`s or for the whole col
 ```kotlin
 val searchResult = torrentSearch.search { /* ... */ }
 
-val unresolved = searchResult.providerResults().filter { it.requiresResolution }.toList()
+val unresolved = searchResult.torrents().filter { !it.isResolved }.toList()
 
-val resultSet = torrentSearch.resolve(unresolved.flatMap { it.torrents })
+val resultSet = torrentSearch.resolve(unresolved)
 
-val torrent = resultSet.torrents.first()
+val torrent = resultSet.resolved.first()
 
-// Now you can access `torrent.magnetUrl` and `torrent.infoHash`
+// Now you can access `torrent.magnetUrl` and `torrent.hash`
 ```
+
+Usenet results have the `protocol` `USENET` and an `nzbUrl`. It may contain your API key, so don't show or log it.
+Everything a provider doesn't tell is `null`.
+
+## A single provider
+
+Each provider can be used without `TorrentSearch`. The `HttpClient` doesn't need any plugins.
+
+```kotlin
+val provider = BuiltInProviders.create(
+    name = "nyaa",
+    httpClient = httpClient,
+    config = ProviderConfig(
+        baseUrl = "https://...", // Optional: see provider.knownBaseUrls
+        apiKey = "...", // Only for providers with an account
+    ),
+)
+
+provider.search(
+    TorrentQuery {
+        content = "big buck bunny"
+        category = Category.ANIME
+    },
+)
+provider.latest(Category.ANIME, page = 1)
+```
+
+With `TorrentSearch`, pass the same settings as `providerConfigs = mapOf("nyaa" to ProviderConfig(...))`.
+
+## Errors
+
+A `ProviderResult.Success` without torrents always means that the site found nothing. Anything else is one of these:
+
+| `ProviderResult.Error` | Reason |
+|---|---|
+| `NetworkError` | The site can't be reached or is too slow |
+| `Blocked` | The site refuses to answer, `reason` tells if it wants to check the browser |
+| `RateLimited` | Too many requests, or the limit of the account is reached |
+| `LoginRefused` | The API key is missing or wrong |
+| `UnexpectedPage` | The site has changed, or the address belongs to another one |
+| `RequestError` | Any other HTTP status |
+| `InvalidQueryError` | The provider can't search for this |
+| `UnknownError` | A provider threw an exception |
+
+`retryAfter` is the time to wait, if the site said so. Between two requests to the same site, wait for at least
+`capabilities.minimumDelay`.
+
+To get past pages that check the browser, implement a [`ChallengeSolver`](src/commonMain/kotlin/ChallengeSolver.kt)
+and set it in the `ProviderConfig`. The library doesn't have one.
 
 ## Caching
 
 An optional [`TorrentProviderCache`](src/commonMain/kotlin/TorrentProviderCache.kt)
-can be provided to `TorrentSearch` enabled caching for authentication tokens and search results.
-
-The default cache will store auth tokens in memory and does not cache torrent results. To add custom caching behavior,
-implement a [`TorrentProviderCache`](src/commonMain/kotlin/TorrentProviderCache.kt) and use it when
-constructing `TorrentSearch`.
+can be provided to `TorrentSearch` to cache search results. Nothing is cached without it, and `skipCache = true`
+ignores it for a single search.
 
 ## Web Demo
 

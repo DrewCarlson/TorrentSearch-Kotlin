@@ -24,12 +24,42 @@ public class SearchResult internal constructor(
     private val previousResults: List<ProviderResult>?,
     private val dispatcher: CoroutineDispatcher
 ) {
-    private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob())
-    private val resultsFlow = providers
-        .map(::createProviderQueryFlow)
-        .merge()
-        .flowOn(dispatcher)
-        .shareIn(parentScope, SharingStarted.Eagerly, providers.size)
+    private class State(
+        val results: List<ProviderResult> = emptyList(),
+        /** True when no more results are added, also after [cancel]. */
+        val isFinished: Boolean = false,
+        val isCancelled: Boolean = false,
+    )
+
+    private val state = MutableStateFlow(State(isFinished = providers.isEmpty()))
+    private val job = parentScope.launch(dispatcher) {
+        supervisorScope {
+            providers.forEach { provider ->
+                launch {
+                    val result = search(provider)
+                    state.update { current ->
+                        if (current.isFinished) return@update current
+                        val results = current.results + result
+                        State(results, isFinished = results.size == providers.size)
+                    }
+                }
+            }
+        }
+    }
+
+    init {
+        // The client was closed, so nobody has to wait any longer.
+        job.invokeOnCompletion { error -> if (error != null) finish() }
+    }
+
+    /** The results of [providers] as they arrive, completes with the last one or after [cancel]. */
+    private val resultsFlow: Flow<ProviderResult> = flow {
+        var count = 0
+        state.transformWhile { current ->
+            while (count < current.results.size) emit(current.results[count++])
+            !current.isFinished
+        }.collect { emit(it) }
+    }
 
     /**
      * A flow of all [TorrentDescription]s from each [TorrentProvider]
@@ -42,22 +72,9 @@ public class SearchResult internal constructor(
         if (providers.isEmpty() && previousResults.isNullOrEmpty()) {
             return emptyFlow()
         }
-        return resultsFlow.take(providers.size)
+        return providerResults(cancelOnComplete)
             .filterIsInstance<ProviderResult.Success>()
-            .map { result -> result.torrents }
-            .let { flow ->
-                if (previousResults == null) {
-                    flow
-                } else {
-                    flow.onStart {
-                        previousResults
-                            .filterIsInstance<ProviderResult.Success>()
-                            .forEach { result -> emit(result.torrents) }
-                    }
-                }
-            }
-            .flatMapMerge { it.asFlow() }
-            .onCompletion { if (cancelOnComplete) scope.cancel() }
+            .transform { result -> result.torrents.forEach { emit(it) } }
     }
 
     /**
@@ -71,9 +88,9 @@ public class SearchResult internal constructor(
         if (providers.isEmpty() && previousResults.isNullOrEmpty()) {
             return emptyFlow()
         }
-        return resultsFlow.take(providers.size).onStart {
+        return resultsFlow.onStart {
             previousResults?.forEach { result -> emit(result) }
-        }.onCompletion { if (cancelOnComplete) scope.cancel() }
+        }.onCompletion { if (cancelOnComplete) this@SearchResult.cancel() }
     }
 
     /**
@@ -95,21 +112,21 @@ public class SearchResult internal constructor(
      * size may be less than [providerCount].
      */
     public fun currentProviderResults(): List<ProviderResult> {
-        return previousResults.orEmpty() + resultsFlow.replayCache.toList()
+        return previousResults.orEmpty() + state.value.results
     }
 
     /**
      * True when all providers have produced a [ProviderResult].
      */
     public fun isCompleted(): Boolean {
-        return resultsFlow.replayCache.size == providers.size
+        return state.value.results.size == providers.size
     }
 
     /**
      * True after [cancel] is called, no further requests will be completed.
      */
     public fun isCancelled(): Boolean {
-        return scope.isActive
+        return state.value.isCancelled
     }
 
     /**
@@ -133,14 +150,14 @@ public class SearchResult internal constructor(
      * retrieved with additional requests.
      */
     public suspend fun hasNextResult(): Boolean {
-        return resultsFlow.take(providers.size).toList()
+        return resultsFlow.toList()
             .filterIsInstance<ProviderResult.Success>()
             .any(ProviderResult.Success::hasMoreResults)
     }
 
     private fun hasNextResultSync(): Boolean? {
         return if (isCompleted()) {
-            resultsFlow.replayCache
+            state.value.results
                 .filterIsInstance<ProviderResult.Success>()
                 .any(ProviderResult.Success::hasMoreResults)
         } else {
@@ -156,8 +173,9 @@ public class SearchResult internal constructor(
      * @return null if [hasNextResult] is false or the [SearchResult] container is cancelled.
      */
     public suspend fun nextResult(): SearchResult? {
-        if (isCompleted()) return null
-        val nextProviders = resultsFlow.take(providers.size).toList()
+        val results = resultsFlow.toList()
+        if (isCancelled()) return null
+        val nextProviders = results
             .filterIsInstance<ProviderResult.Success>()
             .filter(ProviderResult.Success::hasMoreResults)
             .map(ProviderResult::providerName)
@@ -171,16 +189,22 @@ public class SearchResult internal constructor(
             query = query.copy(page = query.page + 1),
             providers = providers.filter { nextProviders.contains(it.name) },
             providerCache = providerCache,
-            previousResults = previousResults.orEmpty() + resultsFlow.replayCache,
+            previousResults = previousResults.orEmpty() + results,
             dispatcher = dispatcher,
         )
     }
 
     /**
-     * Cancel pending provider requests.
+     * Cancel pending provider requests. Flows of this instance complete with
+     * the results that arrived before.
      */
     public fun cancel() {
-        scope.cancel()
+        finish()
+        job.cancel()
+    }
+
+    private fun finish() {
+        state.update { current -> State(current.results, isFinished = true, isCancelled = true) }
     }
 
     override fun toString(): String {
@@ -190,24 +214,38 @@ public class SearchResult internal constructor(
             "hasNextResult=${hasNextResultSync() ?: "(pending)"}, " +
             "providers=${providers.joinToString { it.name }}, " +
             "query=$query, " +
-            "completed=${resultsFlow.replayCache.size})"
+            "completed=${state.value.results.size})"
     }
 
-    private fun createProviderQueryFlow(provider: TorrentProvider): Flow<ProviderResult> = flow {
-        if (!query.skipCache) {
-            providerCache?.loadResults(provider, query)?.let { cacheResult ->
-                return@flow emit(ProviderResult.Success(provider.name, cacheResult, fromCache = true))
-            }
-        }
+    private suspend fun search(provider: TorrentProvider): ProviderResult {
         val result = try {
-            provider.search(query)
+            loadFromCache(provider) ?: provider.search(query.copy())
         } catch (e: Throwable) {
+            currentCoroutineContext().ensureActive()
             ProviderResult.Error.UnknownError(provider.name, e.message, e)
         }
-        emit(result)
 
-        if (!query.skipCache && result is ProviderResult.Success && result.torrents.isNotEmpty()) {
-            providerCache?.saveResults(provider, query, result.torrents)
+        if (!query.skipCache && result is ProviderResult.Success && !result.fromCache && result.torrents.isNotEmpty()) {
+            // The results are fine, even if the cache can't store them.
+            try {
+                providerCache?.saveResults(provider, query, result.torrents)
+            } catch (_: Exception) {
+            }
         }
+        return result
+    }
+
+    private fun loadFromCache(provider: TorrentProvider): ProviderResult.Success? {
+        if (query.skipCache) return null
+        val torrents = providerCache?.loadResults(provider, query) ?: return null
+        return ProviderResult.Success(
+            providerName = provider.name,
+            torrents = torrents,
+            fromCache = true,
+            page = query.page,
+            requiresResolution = torrents.any { !it.isResolved },
+            // The cache doesn't know, so the next page has to be tried.
+            hasMoreResults = torrents.isNotEmpty() && provider.capabilities.hasSearchPages,
+        )
     }
 }

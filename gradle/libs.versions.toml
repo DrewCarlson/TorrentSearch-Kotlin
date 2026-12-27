@@ -1,10 +1,10 @@
 [versions]
-kotlin = { strictly = "2.3.0" }
-dokka = "2.1.0"
-coroutines = "1.10.2"
-serialization = "1.10.0"
-ktorio = "3.4.0"
-composejb = "1.11.0-alpha01"
+kotlin = { strictly = "2.5.0" }
+dokka = "2.3.1"
+coroutines = "1.11.0"
+serialization = "1.13.0"
+ktorio = "3.6.3"
+composejb = "1.13.0"
 ktsoup = "0.6.0"
 
 [plugins]
@@ -12,8 +12,9 @@ multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotl
 serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 kotlinter = { id = "org.jmailen.kotlinter", version = "4.4.1" }
-mavenPublish = { id = "com.vanniktech.maven.publish", version = "0.34.0" }
+mavenPublish = { id = "com.vanniktech.maven.publish", version = "0.37.0" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composejb" }
+poko = { id = "dev.drewhamilton.poko", version = "0.23.2" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 
 [libraries]
@@ -29,6 +30,7 @@ ktor-serialization = { module = "io.ktor:ktor-serialization-kotlinx-json", versi
 
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktorio" }
 ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktorio" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktorio" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktorio" }
 ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktorio" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktorio" }
@@ -37,4 +39,6 @@ ktor-client-contentNegotiation = { module = "io.ktor:ktor-client-content-negotia
 ktor-client-curl = { module = "io.ktor:ktor-client-curl", version.ref = "ktorio" }
 
 ktsoup-core = { module = "org.drewcarlson:ktsoup-core", version.ref = "ktsoup" }
-ktsoup-ktor = { module = "org.drewcarlson:ktsoup-ktor", version.ref = "ktsoup" }
+
+compose-html = { module = "org.jetbrains.compose.html:html-core", version.ref = "composejb" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composejb" }
