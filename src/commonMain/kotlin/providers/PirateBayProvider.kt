@@ -2,11 +2,7 @@ package torrentsearch.providers
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.takeFrom
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,44 +46,37 @@ internal class PirateBayProvider(
         }
 
         val categoryString = categories[query.category]
-        val response = try {
-            httpClient.get {
-                url {
-                    takeFrom(baseUrl)
-                    takeFrom(searchPath)
-                    parameter(searchParams.getValue(SearchParam.QUERY), queryString)
-                    if (!categoryString.isNullOrBlank()) {
-                        parameter(searchParams.getValue(SearchParam.CATEGORY), categoryString)
-                    }
+        val (response, error) = httpGet(httpClient) {
+            url {
+                takeFrom(baseUrl)
+                takeFrom(searchPath)
+                parameter(searchParams.getValue(SearchParam.QUERY), queryString)
+                if (!categoryString.isNullOrBlank()) {
+                    parameter(searchParams.getValue(SearchParam.CATEGORY), categoryString)
                 }
             }
-        } catch (e: ResponseException) {
-            return ProviderResult.Error.RequestError(name, e.response.status, e.response.bodyAsText())
         }
+        if (response == null) return error!!
 
-        return if (response.status == HttpStatusCode.OK) {
-            val torrents = response.body<List<TpbTorrent>>()
-            val noResults = torrents.singleOrNull()?.isBlank() == true
-            if (noResults) {
-                ProviderResult.Success(name, emptyList())
-            } else {
-                val torrentDescriptions = torrents.map { torrent ->
-                    TorrentDescription(
-                        provider = name,
-                        magnetUrl = formatMagnet(torrent.infoHash, torrent.name),
-                        title = torrent.name,
-                        size = torrent.size,
-                        seeds = torrent.seeders,
-                        peers = torrent.leechers,
-                        imdbId = torrent.imdb,
-                        infoUrl = "https://thepiratebay.org/description.php?id=${torrent.id}",
-                        hash = torrent.infoHash,
-                    )
-                }
-                ProviderResult.Success(name, torrentDescriptions)
-            }
+        val torrents = response.body<List<TpbTorrent>>()
+        val noResults = torrents.singleOrNull()?.isBlank() == true
+        return if (noResults) {
+            ProviderResult.Success(name, emptyList())
         } else {
-            ProviderResult.Error.RequestError(name, response.status, response.bodyAsText())
+            val torrentDescriptions = torrents.map { torrent ->
+                TorrentDescription(
+                    provider = name,
+                    magnetUrl = formatMagnet(torrent.infoHash, torrent.name),
+                    title = torrent.name,
+                    size = torrent.size,
+                    seeds = torrent.seeders,
+                    peers = torrent.leechers,
+                    imdbId = torrent.imdb,
+                    infoUrl = "https://thepiratebay.org/description.php?id=${torrent.id}",
+                    hash = torrent.infoHash,
+                )
+            }
+            ProviderResult.Success(name, torrentDescriptions)
         }
     }
 

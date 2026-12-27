@@ -1,7 +1,6 @@
 package torrentsearch.providers
 
 import io.ktor.client.*
-import io.ktor.client.plugins.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -39,27 +38,22 @@ internal class NyaaProvider(
     )
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
+        requireQueryContent(query)?.let { return it }
         val queryCategory = query.category
-        val queryContent = query.content
-        if (queryContent.isNullOrBlank()) {
-            return ProviderResult.Error.InvalidQueryError(name, "nyaa requires a query string")
-        }
-        val response = try {
-            httpClient.get {
-                url {
-                    takeFrom(baseUrl)
-                    takeFrom(searchPath)
-                    parameter(searchParams.getValue(SearchParam.QUERY), queryContent)
-                    parameter(searchParams.getValue(SearchParam.PAGE), query.page)
-                    parameter(
-                        searchParams.getValue(SearchParam.CATEGORY),
-                        categories[queryCategory] ?: categories[Category.ALL],
-                    )
-                }
+        val queryContent = query.content!!
+        val (response, error) = httpGet(httpClient) {
+            url {
+                takeFrom(baseUrl)
+                takeFrom(searchPath)
+                parameter(searchParams.getValue(SearchParam.QUERY), queryContent)
+                parameter(searchParams.getValue(SearchParam.PAGE), query.page)
+                parameter(
+                    searchParams.getValue(SearchParam.CATEGORY),
+                    categories[queryCategory] ?: categories[Category.ALL],
+                )
             }
-        } catch (e: ResponseException) {
-            return ProviderResult.Error.RequestError(name, e.response.status, e.response.bodyAsText())
         }
+        if (response == null) return error!!
         return try {
             parseResultsList(response.bodyAsText())
         } catch (e: Throwable) {
@@ -116,20 +110,4 @@ internal class NyaaProvider(
         )
     }
 
-    private fun parseFileSizeToBytes(fileSize: String): Long {
-        val parts = fileSize.split(' ')
-        require(parts.size == 2) { "Invalid file size format: $fileSize" }
-
-        val sizeValue = requireNotNull(parts[0].toDoubleOrNull()) {
-            "File size string did not contain a size number: $fileSize"
-        }
-        return when (val unit = parts[1].uppercase()) {
-            "B" -> sizeValue.toLong()
-            "KIB" -> (sizeValue * 1024).toLong()
-            "MIB" -> (sizeValue * 1024 * 1024).toLong()
-            "GIB" -> (sizeValue * 1024 * 1024 * 1024).toLong()
-            "TIB" -> (sizeValue * 1024 * 1024 * 1024 * 1024).toLong()
-            else -> throw IllegalArgumentException("Invalid file size unit: $unit")
-        }
-    }
 }

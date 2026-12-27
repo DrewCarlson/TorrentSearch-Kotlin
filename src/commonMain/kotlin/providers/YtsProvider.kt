@@ -2,11 +2,7 @@ package torrentsearch.providers
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.takeFrom
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -22,7 +18,7 @@ internal class YtsProvider(
 ) : BaseTorrentProvider(enabled) {
 
     override val name: String = "yts"
-    override val baseUrl: String = "https://yts.mx/api/v2/"
+    override val baseUrl: String = "https://yts.it/api/v2/"
     override val tokenPath: String = ""
     override val searchPath: String = "list_movies.json?sort_by=date_added"
     private val imdbIdPath: String = "movie_details.json?sort_by=date_added"
@@ -41,61 +37,54 @@ internal class YtsProvider(
             return ProviderResult.Error.InvalidQueryError(name, "Yts requires imdbId or a query content string.")
         }
 
-        val response = try {
-            httpClient.get {
-                url {
-                    takeFrom(baseUrl)
-                    if (!queryString.isNullOrBlank()) {
-                        takeFrom(searchPath)
-                        parameter(searchParams.getValue(SearchParam.QUERY), queryString)
-                    }
-                    if (!imdbId.isNullOrBlank()) {
-                        takeFrom(imdbIdPath)
-                        parameter(searchParams.getValue(SearchParam.IMDB_ID), imdbId)
-                    }
-                    if (query.limit > -1) {
-                        parameter(searchParams.getValue(SearchParam.LIMIT), query.limit)
-                    }
-                    parameter(searchParams.getValue(SearchParam.PAGE), query.page)
+        val (response, error) = httpGet(httpClient) {
+            url {
+                takeFrom(baseUrl)
+                if (!queryString.isNullOrBlank()) {
+                    takeFrom(searchPath)
+                    parameter(searchParams.getValue(SearchParam.QUERY), queryString)
                 }
+                if (!imdbId.isNullOrBlank()) {
+                    takeFrom(imdbIdPath)
+                    parameter(searchParams.getValue(SearchParam.IMDB_ID), imdbId)
+                }
+                if (query.limit > -1) {
+                    parameter(searchParams.getValue(SearchParam.LIMIT), query.limit)
+                }
+                parameter(searchParams.getValue(SearchParam.PAGE), query.page)
             }
-        } catch (e: ResponseException) {
-            return ProviderResult.Error.RequestError(name, e.response.status, e.response.bodyAsText())
         }
+        if (response == null) return error!!
 
-        return if (response.status == HttpStatusCode.OK) {
-            val ytsResponse = response.body<YtsResponse>()
-            val movies = if (ytsResponse.data.movie == null) {
-                ytsResponse.data.movies
-            } else {
-                listOf(ytsResponse.data.movie)
-            }.filter { movie -> movie.id > 0 }
-
-            val torrentDescriptions = movies.flatMap { movie ->
-                movie.torrents.map { torrent ->
-                    TorrentDescription(
-                        provider = name,
-                        magnetUrl = formatMagnet(torrent.hash, movie.title),
-                        hash = torrent.hash,
-                        seeds = torrent.seeds,
-                        peers = torrent.peers,
-                        title = "${movie.title} ${torrent.quality} ${torrent.type}",
-                        size = torrent.size,
-                        infoUrl = torrent.url,
-                        imdbId = movie.imdbId,
-                    )
-                }
-            }
-            ProviderResult.Success(
-                name,
-                torrentDescriptions,
-                totalTorrents = if (movies.isEmpty()) 0 else ytsResponse.data.movieCount,
-                pageSize = ytsResponse.data.limit,
-                page = ytsResponse.data.page,
-            )
+        val ytsResponse = response.body<YtsResponse>()
+        val movies = if (ytsResponse.data.movie == null) {
+            ytsResponse.data.movies
         } else {
-            ProviderResult.Error.RequestError(name, response.status, response.bodyAsText())
+            listOf(ytsResponse.data.movie)
+        }.filter { movie -> movie.id > 0 }
+
+        val torrentDescriptions = movies.flatMap { movie ->
+            movie.torrents.map { torrent ->
+                TorrentDescription(
+                    provider = name,
+                    magnetUrl = formatMagnet(torrent.hash, movie.title),
+                    hash = torrent.hash,
+                    seeds = torrent.seeds,
+                    peers = torrent.peers,
+                    title = "${movie.title} ${torrent.quality} ${torrent.type}",
+                    size = torrent.size,
+                    infoUrl = torrent.url,
+                    imdbId = movie.imdbId,
+                )
+            }
         }
+        return ProviderResult.Success(
+            name,
+            torrentDescriptions,
+            totalTorrents = if (movies.isEmpty()) 0 else ytsResponse.data.movieCount,
+            pageSize = ytsResponse.data.limit,
+            page = ytsResponse.data.page,
+        )
     }
 
     @Serializable

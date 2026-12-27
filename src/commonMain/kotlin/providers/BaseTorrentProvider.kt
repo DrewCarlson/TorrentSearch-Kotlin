@@ -1,7 +1,16 @@
 package torrentsearch.providers
 
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.ResponseException
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.get
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLQueryComponent
 import torrentsearch.TorrentProvider
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentQuery
 
 @Suppress("HttpUrlsUsage")
 internal val trackers = listOf(
@@ -60,5 +69,49 @@ public abstract class BaseTorrentProvider(
 
     protected fun hashFromMagnetUrl(magnetUrl: String): String {
         return magnetUrl.substringBefore("&").substringAfter("xt=urn:btih:").uppercase()
+    }
+
+    protected fun requireQueryContent(query: TorrentQuery): ProviderResult.Error.InvalidQueryError? {
+        return if (query.content.isNullOrBlank()) {
+            ProviderResult.Error.InvalidQueryError(name, "$name requires a query string")
+        } else null
+    }
+
+    protected fun requireImdbId(query: TorrentQuery): ProviderResult.Error.InvalidQueryError? {
+        return if (query.imdbId.isNullOrBlank()) {
+            ProviderResult.Error.InvalidQueryError(name, "$name requires an imdbId")
+        } else null
+    }
+
+    protected fun parseFileSizeToBytes(fileSize: String): Long {
+        val parts = fileSize.split(' ')
+        require(parts.size == 2) { "Invalid file size format: $fileSize" }
+        val sizeValue = requireNotNull(parts[0].toDoubleOrNull()) {
+            "File size string did not contain a size number: $fileSize"
+        }
+        return when (val unit = parts[1].uppercase()) {
+            "B" -> sizeValue.toLong()
+            "KB", "KIB" -> (sizeValue * 1024).toLong()
+            "MB", "MIB" -> (sizeValue * 1024 * 1024).toLong()
+            "GB", "GIB" -> (sizeValue * 1024 * 1024 * 1024).toLong()
+            "TB", "TIB" -> (sizeValue * 1024 * 1024 * 1024 * 1024).toLong()
+            else -> throw IllegalArgumentException("Invalid file size unit: $unit")
+        }
+    }
+
+    protected suspend fun httpGet(
+        httpClient: HttpClient,
+        block: HttpRequestBuilder.() -> Unit,
+    ): Pair<HttpResponse?, ProviderResult.Error.RequestError?> {
+        val response = try {
+            httpClient.get(block)
+        } catch (e: ResponseException) {
+            return null to ProviderResult.Error.RequestError(name, e.response.status, e.response.bodyAsText())
+        }
+        return if (response.status == HttpStatusCode.OK) {
+            response to null
+        } else {
+            null to ProviderResult.Error.RequestError(name, response.status, response.bodyAsText())
+        }
     }
 }

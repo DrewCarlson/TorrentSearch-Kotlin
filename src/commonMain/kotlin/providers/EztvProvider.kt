@@ -2,11 +2,7 @@ package torrentsearch.providers
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.takeFrom
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,52 +30,43 @@ internal class EztvProvider(
     override val searchPath: String = "get-torrents"
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
-        val imdbId = query.imdbId?.dropWhile { it == 't' }
-        if (imdbId.isNullOrBlank()) {
-            return ProviderResult.Error.InvalidQueryError(name, "Eztv requires imdbId")
-        }
+        requireImdbId(query)?.let { return it }
+        val imdbId = query.imdbId!!.dropWhile { it == 't' }
 
-        val response = try {
-            httpClient.get {
-                url {
-                    takeFrom(baseUrl)
-                    takeFrom(searchPath)
-                    parameter(searchParams.getValue(SearchParam.PAGE), query.page)
-                    parameter(searchParams.getValue(SearchParam.IMDB_ID), imdbId)
-                    if (query.limit > -1) {
-                        parameter(searchParams.getValue(SearchParam.LIMIT), query.limit)
-                    }
+        val (response, error) = httpGet(httpClient) {
+            url {
+                takeFrom(baseUrl)
+                takeFrom(searchPath)
+                parameter(searchParams.getValue(SearchParam.PAGE), query.page)
+                parameter(searchParams.getValue(SearchParam.IMDB_ID), imdbId)
+                if (query.limit > -1) {
+                    parameter(searchParams.getValue(SearchParam.LIMIT), query.limit)
                 }
             }
-        } catch (e: ResponseException) {
-            return ProviderResult.Error.RequestError(name, e.response.status, e.response.bodyAsText())
         }
+        if (response == null) return error!!
 
-        return if (response.status == HttpStatusCode.OK) {
-            val body = response.body<EztvResponse>()
-            val torrentDescriptions = body.torrents.map { eztvTorrent ->
-                TorrentDescription(
-                    provider = name,
-                    magnetUrl = eztvTorrent.magnetUrl,
-                    title = eztvTorrent.title,
-                    size = eztvTorrent.sizeBytes,
-                    seeds = eztvTorrent.seeds,
-                    peers = eztvTorrent.peers,
-                    imdbId = "tt${eztvTorrent.imdbId}",
-                    infoUrl = "${baseUrl.removeSuffix("/api/")}${eztvTorrent.episodePath}",
-                    hash = hashFromMagnetUrl(eztvTorrent.magnetUrl),
-                )
-            }
-            ProviderResult.Success(
-                name,
-                torrentDescriptions,
-                totalTorrents = body.torrentsCount,
-                pageSize = body.limit,
-                page = body.page,
+        val body = response.body<EztvResponse>()
+        val torrentDescriptions = body.torrents.map { eztvTorrent ->
+            TorrentDescription(
+                provider = name,
+                magnetUrl = eztvTorrent.magnetUrl,
+                title = eztvTorrent.title,
+                size = eztvTorrent.sizeBytes,
+                seeds = eztvTorrent.seeds,
+                peers = eztvTorrent.peers,
+                imdbId = "tt${eztvTorrent.imdbId}",
+                infoUrl = "${baseUrl.removeSuffix("/api/")}${eztvTorrent.episodePath}",
+                hash = hashFromMagnetUrl(eztvTorrent.magnetUrl),
             )
-        } else {
-            ProviderResult.Error.RequestError(name, response.status, response.bodyAsText())
         }
+        return ProviderResult.Success(
+            name,
+            torrentDescriptions,
+            totalTorrents = body.torrentsCount,
+            pageSize = body.limit,
+            page = body.page,
+        )
     }
 
     @Serializable

@@ -33,18 +33,13 @@ internal class X1337Provider(
     override val searchParams: Map<SearchParam, String> = emptyMap()
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
+        requireQueryContent(query)?.let { return it }
         val queryCategory = query.category
-        val queryContent = query.content
-        if (queryContent.isNullOrBlank()) {
-            return ProviderResult.Error.InvalidQueryError(name, "1337x requires a query string")
-        }
+        val queryContent = query.content!!
         val isCategorySearch = queryCategory != null && queryCategory != Category.ALL
         val page = query.page.toString()
-        val response = try {
-            httpClient.get { url { buildQueryUrl(isCategorySearch, queryContent, queryCategory, page) } }
-        } catch (e: ResponseException) {
-            return ProviderResult.Error.RequestError(name, e.response.status, e.response.bodyAsText())
-        }
+        val (response, error) = httpGet(httpClient) { url { buildQueryUrl(isCategorySearch, queryContent, queryCategory, page) } }
+        if (response == null) return error!!
         return try {
             parseResultsList(response.bodyAsText())
         } catch (e: Throwable) {
@@ -63,7 +58,7 @@ internal class X1337Provider(
             }
             val response = try {
                 httpClient.get { url(urlString = infoUrl) }
-            } catch (e: ResponseException) {
+            } catch (_: ResponseException) {
                 return@mapNotNull null
             }
 
@@ -149,20 +144,4 @@ internal class X1337Provider(
         appendPathSegments(page, "")
     }
 
-    private fun parseFileSizeToBytes(fileSize: String): Long {
-        val parts = fileSize.split(' ')
-        require(parts.size == 2) { "Invalid file size format: $fileSize" }
-
-        val sizeValue = requireNotNull(parts[0].toDoubleOrNull()) {
-            "File size string did not contain a size number: $fileSize"
-        }
-        return when (val unit = parts[1].uppercase()) {
-            "B" -> sizeValue.toLong()
-            "KB" -> (sizeValue * 1024).toLong()
-            "MB" -> (sizeValue * 1024 * 1024).toLong()
-            "GB" -> (sizeValue * 1024 * 1024 * 1024).toLong()
-            "TB" -> (sizeValue * 1024 * 1024 * 1024 * 1024).toLong()
-            else -> throw IllegalArgumentException("Invalid file size unit: $unit")
-        }
-    }
 }

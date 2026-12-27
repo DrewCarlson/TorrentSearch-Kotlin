@@ -64,11 +64,8 @@ internal class LibreProvider(
     )
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
-        val queryString = query.content
-        if (queryString.isNullOrBlank()) {
-            return ProviderResult.Error.InvalidQueryError(name, "Libre provider requires query content string.")
-        }
-        val results = torrents.filter { it.title.contains(query.content.orEmpty(), true) }
+        requireQueryContent(query)?.let { return it }
+        val results = torrents.filter { it.title.contains(query.content!!, true) }
         return ProviderResult.Success(name, results)
     }
 }

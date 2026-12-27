@@ -335,7 +335,11 @@ public abstract class torrentsearch/providers/BaseTorrentProvider : torrentsearc
 	protected final fun formatMagnet (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 	public fun getResultsPerPage ()I
 	protected final fun hashFromMagnetUrl (Ljava/lang/String;)Ljava/lang/String;
+	protected final fun httpGet (Lio/ktor/client/HttpClient;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun isEnabled ()Z
+	protected final fun parseFileSizeToBytes (Ljava/lang/String;)J
+	protected final fun requireImdbId (Ltorrentsearch/models/TorrentQuery;)Ltorrentsearch/models/ProviderResult$Error$InvalidQueryError;
+	protected final fun requireQueryContent (Ltorrentsearch/models/TorrentQuery;)Ltorrentsearch/models/ProviderResult$Error$InvalidQueryError;
 	public fun resolve (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

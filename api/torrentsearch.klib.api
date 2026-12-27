@@ -84,6 +84,10 @@ abstract class torrentsearch.providers/BaseTorrentProvider : torrentsearch/Torre
 
     final fun formatMagnet(kotlin/String, kotlin/String): kotlin/String // torrentsearch.providers/BaseTorrentProvider.formatMagnet|formatMagnet(kotlin.String;kotlin.String){}[0]
     final fun hashFromMagnetUrl(kotlin/String): kotlin/String // torrentsearch.providers/BaseTorrentProvider.hashFromMagnetUrl|hashFromMagnetUrl(kotlin.String){}[0]
+    final fun parseFileSizeToBytes(kotlin/String): kotlin/Long // torrentsearch.providers/BaseTorrentProvider.parseFileSizeToBytes|parseFileSizeToBytes(kotlin.String){}[0]
+    final fun requireImdbId(torrentsearch.models/TorrentQuery): torrentsearch.models/ProviderResult.Error.InvalidQueryError? // torrentsearch.providers/BaseTorrentProvider.requireImdbId|requireImdbId(torrentsearch.models.TorrentQuery){}[0]
+    final fun requireQueryContent(torrentsearch.models/TorrentQuery): torrentsearch.models/ProviderResult.Error.InvalidQueryError? // torrentsearch.providers/BaseTorrentProvider.requireQueryContent|requireQueryContent(torrentsearch.models.TorrentQuery){}[0]
+    final suspend fun httpGet(io.ktor.client/HttpClient, kotlin/Function1<io.ktor.client.request/HttpRequestBuilder, kotlin/Unit>): kotlin/Pair<io.ktor.client.statement/HttpResponse?, torrentsearch.models/ProviderResult.Error.RequestError?> // torrentsearch.providers/BaseTorrentProvider.httpGet|httpGet(io.ktor.client.HttpClient;kotlin.Function1<io.ktor.client.request.HttpRequestBuilder,kotlin.Unit>){}[0]
     open fun disable() // torrentsearch.providers/BaseTorrentProvider.disable|disable(){}[0]
     open fun enable(kotlin/String?) // torrentsearch.providers/BaseTorrentProvider.enable|enable(kotlin.String?){}[0]
     open fun enable(kotlin/String?, kotlin/String?, kotlin.collections/List<kotlin/String>) // torrentsearch.providers/BaseTorrentProvider.enable|enable(kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>){}[0]

@@ -1,12 +1,8 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
@@ -52,75 +48,55 @@ internal class NzbGeekProvider(
     }
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
-        val queryString = query.content?.encodeURLParameter()
-        if (queryString.isNullOrBlank()) {
-            return ProviderResult.Error.InvalidQueryError(
-                providerName = name,
-                message = "NzbGeek requires a query content string."
-            )
-        }
+        requireQueryContent(query)?.let { return it }
+        val queryString = query.content!!.encodeURLParameter()
         val categoryString = categories[query.category]
-        val response = try {
-            httpClient.get {
-                url {
-                    takeFrom(baseUrl)
-                    takeFrom(searchPath)
-                    parameter("t", "search")
-                    parameter("extended", "1")
-                    parameter(searchParams.getValue(SearchParam.QUERY), queryString)
-                    if (!categoryString.isNullOrBlank()) {
-                        parameter(searchParams.getValue(SearchParam.CATEGORY), categoryString)
-                    }
-                    parameter(searchParams.getValue(SearchParam.TOKEN), apiKey)
+        val (response, error) = httpGet(httpClient) {
+            url {
+                takeFrom(baseUrl)
+                takeFrom(searchPath)
+                parameter("t", "search")
+                parameter("extended", "1")
+                parameter(searchParams.getValue(SearchParam.QUERY), queryString)
+                if (!categoryString.isNullOrBlank()) {
+                    parameter(searchParams.getValue(SearchParam.CATEGORY), categoryString)
                 }
+                parameter(searchParams.getValue(SearchParam.TOKEN), apiKey)
             }
-        } catch (e: ResponseException) {
-            return ProviderResult.Error.RequestError(
-                providerName = name,
-                httpStatusCode = e.response.status,
-                body = e.response.bodyAsText()
-            )
         }
+        if (response == null) return error!!
 
-        return if (response.status == HttpStatusCode.OK) {
-            val channel = response.bodyAsChannel()
-            val document = KtSoupParser.parseChunkedAsync(1024) {
-                channel.readAvailable(it)
-            }
-            document.use { document ->
-                val totalItems = document.querySelector("newznab\\:response")?.attr("total")
-                val items = document.querySelectorAll("channel item")
-                val itemDescriptions = items.map { element ->
-                    val title = element.querySelector("title")?.textContent()
-                    val guid = element.querySelector("newznab\\:attr[name=guid]")?.attr("value")
-                    val size = element.querySelector("newznab\\:attr[name=size]")?.attr("value")
-                    val getUrl = element.querySelector("enclosure[type=application/x-nzb]")?.attr("url")
-                    val infoUrl = element.querySelector("comments")?.textContent()
-                    TorrentDescription(
-                        provider = name,
-                        title = title ?: "<Unknown>",
-                        size = size?.toLongOrNull() ?: 0L,
-                        hash = guid,
-                        seeds = 0,
-                        peers = 0,
-                        magnetUrl = getUrl,
-                        infoUrl = infoUrl,
-                    )
-                }
-
-                ProviderResult.Success(
-                    providerName = name,
-                    torrents = itemDescriptions,
-                    page = query.page,
-                    pageSize = query.limit,
-                    totalTorrents = totalItems?.toIntOrNull() ?: itemDescriptions.size,
+        val channel = response.bodyAsChannel()
+        val document = KtSoupParser.parseChunkedAsync(1024) {
+            channel.readAvailable(it)
+        }
+        return document.use { document ->
+            val totalItems = document.querySelector("newznab\\:response")?.attr("total")
+            val items = document.querySelectorAll("channel item")
+            val itemDescriptions = items.map { element ->
+                val title = element.querySelector("title")?.textContent()
+                val guid = element.querySelector("newznab\\:attr[name=guid]")?.attr("value")
+                val size = element.querySelector("newznab\\:attr[name=size]")?.attr("value")
+                val getUrl = element.querySelector("enclosure[type=application/x-nzb]")?.attr("url")
+                val infoUrl = element.querySelector("comments")?.textContent()
+                TorrentDescription(
+                    provider = name,
+                    title = title ?: "<Unknown>",
+                    size = size?.toLongOrNull() ?: 0L,
+                    hash = guid,
+                    seeds = 0,
+                    peers = 0,
+                    magnetUrl = getUrl,
+                    infoUrl = infoUrl,
                 )
             }
-        } else {
-            ProviderResult.Error.RequestError(
+
+            ProviderResult.Success(
                 providerName = name,
-                httpStatusCode = response.status,
-                body = response.bodyAsText()
+                torrents = itemDescriptions,
+                page = query.page,
+                pageSize = query.limit,
+                totalTorrents = totalItems?.toIntOrNull() ?: itemDescriptions.size,
             )
         }
     }
