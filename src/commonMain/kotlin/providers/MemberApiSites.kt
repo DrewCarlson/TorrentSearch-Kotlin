@@ -10,7 +10,7 @@ import torrentsearch.models.CredentialField.*
 internal val memberApiSites = listOf(
     member(
         "abnormal-api", "Abnormal (API)", listOf("https://api.abn.lol"),
-        Endpoint("/api/Release/Search", "name", category = "categoryId[]") {
+        Endpoint("/api/Release/Search", "name", category = "categoryId") {
             if (it.category.isNotEmpty()) it.category.split(',').forEach { id -> append("categoryId", id) }
             append("name", it.text)
             append("resultByPage", "100")
@@ -241,7 +241,7 @@ internal val memberApiSites = listOf(
         Endpoint("/api/v1/torrents", "q", page = "page") {
             append("q", it.text)
             append("page", it.page.toString())
-            append("limit", "50")
+            append("limit", it.limit.toString())
             append("include_pinned", "0")
             append("mode", "keyword")
             append("sort", "added")
@@ -426,7 +426,7 @@ internal val memberApiSites = listOf(
     member(
         "trackerzero", "TrackerZero", listOf("https://trackerzero.it"),
         Endpoint("/api/torrents", "q", page = "page") {
-            append("limit", "100")
+            append("limit", it.limit.toString())
             append("page", it.page.toString())
             append("q", it.text)
             append("sort_by", "created_at")

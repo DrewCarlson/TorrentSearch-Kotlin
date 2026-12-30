@@ -87,7 +87,8 @@ internal class GazelleProvider(
         if (rows.isNotEmpty() && items.isEmpty()) return unexpected()
         val limit = if (api.auth == ApiAuth.HEADER) pageSize(query.limit) else resultsPerPage
         return ProviderResult.Success(
-            name, items, page = query.page, pageSize = limit,
+            name, if (options.filter || ids.isEmpty()) items else items.filter { it.providerCategory?.toIntOrNull() in ids },
+            page = query.page, pageSize = limit,
             hasMoreResults = response.int("pages")?.let { query.page < it } ?: (rows.size >= limit),
         )
     }

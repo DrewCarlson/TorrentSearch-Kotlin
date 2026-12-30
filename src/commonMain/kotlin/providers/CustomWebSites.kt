@@ -12,10 +12,10 @@ private fun showPaths(body: String): List<String> = parseHtml(body).use { doc ->
     }
 }
 
-private fun animeFile(body: String): String? = parseHtml(body).use { doc ->
-    val node = doc.querySelector("#tabs .torrent_c > div[id^='torrent_']")
-    val id = node?.attr("id")?.removePrefix("torrent_")?.removeSuffix("_info")?.toLongOrNull()
-    id?.let { "/engine/download.php?id=$it" }
+private fun animeFiles(body: String): List<Pair<String, String>> = parseHtml(body).use { doc ->
+    doc.querySelectorAll("#tabs .torrent_c > div[id^='torrent_']").mapNotNull { node ->
+        node.attr("id")?.removePrefix("torrent_")?.removeSuffix("_info")?.toLongOrNull()?.takeIf { it > 0 }
+    }.distinct().map { it.toString() to "/engine/download.php?id=$it" }
 }
 
 private val otakuResults = jsonResults { root, _ ->
@@ -260,7 +260,7 @@ internal val customWebSites = listOf(
         },
         WebListing(".searchitem h3, #dle-content .story_h h2", "a"),
         login = LoginForm(null, "/", "login_name", "login_password", mapOf("login" to "submit")),
-        detail = Detail(extract = ::animeFile),
+        detail = Detail(variants = ::animeFiles),
         language = "ru-RU",
         categories = mapOf(ANIME to ""),
         access = ProviderAccess.SEMI_PRIVATE,

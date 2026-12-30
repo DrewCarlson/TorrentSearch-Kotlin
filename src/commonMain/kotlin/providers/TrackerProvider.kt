@@ -42,6 +42,7 @@ internal class TrackerOptions(
     val queryKey: String? = null,
     val minimumRatio: Double? = null,
     val seedMinutes: Int? = null,
+    val shortImdb: Boolean = false,
     val imdbArea: Int? = null,
     val searchArea: Int = 0,
     val special: Set<Int> = emptySet(),
@@ -166,7 +167,10 @@ internal abstract class TrackerProvider(
 
     final override suspend fun search(query: TorrentQuery): ProviderResult {
         val imdb = if (SearchParam.IMDB_ID in searchParams) normalizeImdbId(query.imdbId) else null
-        if (imdb != null) return load(query, imdb, options.imdbArea ?: 1)
+        if (imdb != null) {
+            val value = if (options.shortImdb) imdb.removePrefix("tt") else imdb
+            return load(query, value, options.imdbArea ?: 1)
+        }
         val hasId = (SearchParam.TMDB_ID in searchParams && (query.tmdbId ?: 0) > 0) ||
             (SearchParam.TVDB_ID in searchParams && (query.tvdbId ?: 0) > 0)
         val text = query.searchText() ?: if (hasId) "" else return invalid()

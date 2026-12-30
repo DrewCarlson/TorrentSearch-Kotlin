@@ -148,6 +148,7 @@ internal val nexusFormSites = listOf(
             login = LoginForm("/login", "/signinhandler", "nftsidl1c03b", "insf0urO0abl1i", selector = "form"),
             path = "/pt",
             queryKey = "iwannaseethis",
+            shortImdb = true,
             layout = Layout.MEDIA,
             imdbArea = 4,
         ),

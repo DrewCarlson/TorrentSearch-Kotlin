@@ -76,6 +76,7 @@ internal class ZnabOptions(
     val textSearch: Boolean = false,
     val year: Boolean = false,
     val filterCategories: Boolean = true,
+    val localFilter: Boolean = false,
     val extra: Map<String, String> = emptyMap(),
     val minimumRatio: Double? = null,
     val seedMinutes: Int? = null,
@@ -289,7 +290,7 @@ internal class ZnabProvider(
             val items = feed?.objects("item")
                 ?: return ProviderResult.Error.UnexpectedPage(name, "$name didn't answer with a feed")
             val total = feed.obj("response")?.int("total")
-            return pageResult(items.mapNotNull(::jsonItem), items.size, total, page, pageSize, offset)
+            return pageResult(items.mapNotNull(::jsonItem), items.size, total, page, pageSize, offset, category)
         }
         val document = parseXml(body)
         if (document?.name == "error") return toError(document)
@@ -300,7 +301,7 @@ internal class ZnabProvider(
         val items = channel.children.filter { it.name == "item" }
         val total = (channel.child("newznab:response") ?: channel.child("torznab:response"))
             ?.attributes?.get("total")?.toIntOrNull()
-        return pageResult(items.mapNotNull(::toDescription), items.size, total, page, pageSize, offset)
+        return pageResult(items.mapNotNull(::toDescription), items.size, total, page, pageSize, offset, category)
     }
 
     private fun pageResult(
@@ -310,13 +311,16 @@ internal class ZnabProvider(
         page: Int,
         pageSize: Int,
         offset: Long,
+        category: Category?,
     ): ProviderResult {
         if (results.isEmpty() && count > 0) {
             return ProviderResult.Error.UnexpectedPage(name, "The results of $name have no download links")
         }
         return ProviderResult.Success(
             providerName = name,
-            torrents = results,
+            torrents = if (options.localFilter && category != null && category != Category.ALL) {
+                results.filter { it.category == category }
+            } else results,
             page = page,
             pageSize = pageSize,
             totalTorrents = total ?: (offset + results.size).toInt(),

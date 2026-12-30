@@ -50,7 +50,8 @@ Another 74 opt-in providers cover [WordPress and DataLife sites](src/commonMain/
 These include 72 torrent sources and two Usenet sources. NZBIndex accepts an optional API key.
 Headphones VIP uses a username and password and sends the configured API key when supplied.
 Postman needs an HTTP client with I2P access. TorrentsCSV requires at least three characters
-and has no latest feed. showRSS searches the current feed locally.
+and has no latest feed. showRSS searches its own feed locally. Use `showrss` or
+`showrss-yml` to select it. The generic `torrent-rss-feed` key no longer selects showRSS.
 
 `TorrentProvider.capabilities` has the details. Sites move, change and block clients at any time, so expect errors.
 
@@ -142,6 +143,7 @@ search.enableProvider("animetosho")
 Use `ProviderDefinition.requiredCredentials` to determine which settings to request.
 NexusPHP JSON uses an API token for search and a separate passkey for download.
 Resolve selected results with `provider.resolve(selected)` before requesting files.
+A single AniDub result can resolve to several files with distinct download IDs.
 Check `alternativeCredentials` for other accepted combinations. Form-based trackers can also
 use a signed-in session via `ProviderConfig.cookies`. Supply cookies when a site asks for a
 CAPTCHA or two-factor code. XBTT TCG requires cookies.
@@ -243,7 +245,11 @@ Each `TorrentSearch` instance runs up to eight provider searches at once across 
 
 ## Errors
 
-A `ProviderResult.Success` without torrents always means that the site found nothing. Anything else is one of these:
+A successful page can be empty after local category filtering. Check `hasMoreResults`
+before stopping. Sites with a fixed page size can reuse one server page for up to
+30 seconds when a smaller `limit` splits it across calls. Set `skipCache` to fetch it again.
+
+Requests that fail return one of these errors.
 
 | `ProviderResult.Error` | Reason |
 |---|---|

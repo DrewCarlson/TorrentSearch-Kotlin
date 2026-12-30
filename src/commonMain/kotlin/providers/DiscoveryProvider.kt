@@ -12,6 +12,10 @@ import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.*
 import torrentsearch.models.SearchParam.*
+import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlin.time.Clock
 
 internal class Lookup(
@@ -25,6 +29,7 @@ internal class Lookup(
     val user: String,
     val query: TorrentQuery,
 ) {
+    var total: Int? = null
     val offset: Long get() = (page - 1L) * limit
     val latest: Boolean get() = text.isEmpty()
     val year: String get() = Clock.System.now().toString().take(4)
@@ -36,6 +41,7 @@ internal class Endpoint(
     val query: String,
     val category: String? = null,
     val page: String? = null,
+    val fixedPageSize: Boolean = false,
     val post: Boolean = false,
     val ajax: Boolean = false,
     val follow: ((String) -> List<String>)? = null,
@@ -63,6 +69,8 @@ internal class Detail(
     val thanksPath: String? = null,
     val comment: Boolean = false,
     val extract: ((String) -> String?)? = null,
+    val variants: ((String) -> List<Pair<String, String>>)? = null,
+    val encodedMagnet: Boolean = false,
 )
 
 internal fun interface Results {
@@ -187,8 +195,49 @@ internal class DiscoveryProvider(
             CredentialField.USERNAME in required && options.login == null && username.isNullOrBlank() ||
             CredentialField.PASSWORD in required && options.login == null && password.isNullOrEmpty()
         ) return login()
+        val limit = pageSize(query.limit)
+        if (!endpoint.fixedPageSize) return fetchPage(query, text, area, limit)
+        if (limit == resultsPerPage) {
+            continuation = null
+            return fetchPage(query, text, area, limit)
+        }
+
+        val slices = 1 + (resultsPerPage - 1) / limit
+        val serverQuery = query.copy(page = 1 + (query.page - 1) / slices)
+        val start = (query.page - 1) % slices * limit
+        val session = currentSession
+        val cached = continuation?.takeIf {
+            start > 0 && !query.skipCache && it.session === session && it.query == serverQuery &&
+                it.created.elapsedNow() < 30.seconds
+        }
+        if (cached == null) continuation = null
+        val result = cached?.page ?: fetchPage(serverQuery, text, area, resultsPerPage)
+        if (result !is ProviderResult.Success) return result
+        val items = result.torrents
+        if (cached == null && !query.skipCache && items.size > limit) {
+            continuation = ContinuationPage(session, serverQuery, result)
+        }
+        val end = minOf(start + limit, items.size)
+        return ProviderResult.Success(
+            name, items.subList(minOf(start, end), end), page = query.page, pageSize = limit,
+            totalTorrents = result.totalTorrents, requiresResolution = result.requiresResolution,
+            hasMoreResults = end < items.size || result.hasMoreResults,
+        )
+    }
+
+    private class ContinuationPage(
+        val session: ProviderSession,
+        val query: TorrentQuery,
+        val page: ProviderResult.Success,
+    ) {
+        val created = TimeSource.Monotonic.markNow()
+    }
+
+    @Volatile private var continuation: ContinuationPage? = null
+
+    private suspend fun fetchPage(query: TorrentQuery, text: String, area: Int, limit: Int): ProviderResult {
         val request = Lookup(
-            text, query.page, pageSize(query.limit), categories[query.category].orEmpty(), area != 0,
+            text, query.page, limit, categories[query.category].orEmpty(), area != 0,
             apiKey.orEmpty(), passkey.orEmpty(), username.orEmpty(), query,
         )
         val target = baseUrl + endpoint.route(request)
@@ -235,12 +284,14 @@ internal class DiscoveryProvider(
             options.login != null && body.contains("type=\"password\"", true) -> login()
             else -> unexpected()
         }
-        val distinct = items.asSequence().distinctBy { it.hash ?: it.id ?: it.preferredDownloadUrl() ?: it.infoUrl }
-            .take(request.limit).toList()
+        val distinct = items.asSequence()
+            .distinctBy { it.hash ?: it.id ?: it.preferredDownloadUrl() ?: it.infoUrl }
+            .take(limit)
+            .toList()
+        val more = request.total?.let { query.page.toLong() * limit < it } ?: (items.size >= limit)
         return ProviderResult.Success(
-            name, distinct, page = request.page, pageSize = request.limit,
-            requiresResolution = detail != null,
-            hasMoreResults = endpoint.page != null && items.size >= request.limit,
+            name, distinct, page = query.page, pageSize = limit, totalTorrents = request.total ?: distinct.size,
+            requiresResolution = detail != null, hasMoreResults = endpoint.page != null && more,
         )
     }
 
@@ -308,7 +359,24 @@ internal class DiscoveryProvider(
         return DownloadRequest(target.toString(), headers)
     }
 
-    override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult = resolveDownloads(torrents) { item ->
+    override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult {
+        val variants = detail?.variants ?: return resolveFiles(torrents)
+        return resolveVariants(torrents) { item ->
+            val details = origin.localLink(item.infoUrl) ?: return@resolveVariants emptyList<TorrentDescription>() to unexpected()
+            ensureLogin(client, options.login)?.let { return@resolveVariants emptyList<TorrentDescription>() to it }
+            val (body, error) = httpGet(client) { url.takeFrom(details) }
+            if (body == null) return@resolveVariants emptyList<TorrentDescription>() to error
+            variants(body).mapNotNull { (key, path) ->
+                val target = origin.localLink(path) ?: return@mapNotNull null
+                item.toBuilder().apply {
+                    id = key
+                    torrentUrl = target.toString()
+                }.build()
+            } to null
+        }
+    }
+
+    private suspend fun resolveFiles(torrents: List<TorrentDescription>): ResolveResult = resolveDownloads(torrents) { item ->
         if (detail?.tokenPath != null) {
             val id = item.id?.toLongOrNull() ?: return@resolveDownloads null to unexpected()
             val header = auth?.header ?: return@resolveDownloads null to unexpected()
@@ -370,6 +438,14 @@ internal class DiscoveryProvider(
                 }?.attr("href")
             }
             else -> parseHtml(body).use { doc ->
+                if (detail.encodedMagnet) {
+                    val data = doc.querySelector("button#magnet-button")?.attr("data-link")
+                    if (data != null) return@use try {
+                        Base64.decode(data).decodeToString().takeIf { it.startsWith("magnet:?") }
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
+                }
                 doc.querySelector(detail.selector ?: "a[href^='magnet:?']")?.attr("href")
                     ?: if (detail.selector == null) embeddedMagnet.find(body)?.value else null
             }

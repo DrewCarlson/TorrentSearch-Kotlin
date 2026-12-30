@@ -21,9 +21,17 @@ internal abstract class SiteProvider(
     protected suspend fun resolveDownloads(
         torrents: List<TorrentDescription>,
         resolveOne: suspend (TorrentDescription) -> Pair<TorrentDescription?, ProviderResult.Error?>,
+    ): ResolveResult = resolveVariants(torrents) { item ->
+        val (file, error) = resolveOne(item)
+        listOfNotNull(file) to error
+    }
+
+    protected suspend fun resolveVariants(
+        torrents: List<TorrentDescription>,
+        resolveOne: suspend (TorrentDescription) -> Pair<List<TorrentDescription>, ProviderResult.Error?>,
     ): ResolveResult {
         val resolved = ArrayList<TorrentDescription>(torrents.size)
-        val loaded = mutableMapOf<TorrentDescription, TorrentDescription>()
+        val loaded = mutableMapOf<TorrentDescription, List<TorrentDescription>>()
         var problem: ProviderResult.Error? = null
         var stopped = false
         for (item in torrents) {
@@ -31,16 +39,20 @@ internal abstract class SiteProvider(
                 problem = problem ?: ProviderResult.Error.InvalidQueryError(name, "Wrong provider")
                 continue
             }
-            val ready = if (item.isResolved) item else loaded[item]
+            if (item.isResolved) {
+                resolved.add(item)
+                continue
+            }
+            val ready = loaded[item]
             if (ready != null) {
-                resolved.add(ready)
+                resolved.addAll(ready)
                 continue
             }
             if (stopped) continue
             val (result, error) = resolveOne(item)
-            if (result != null && result.isResolved) {
+            if (result.isNotEmpty() && result.all { it.isResolved }) {
                 loaded[item] = result
-                resolved.add(result)
+                resolved.addAll(result)
             } else {
                 problem = error ?: ProviderResult.Error.UnexpectedPage(name, "Missing download link")
                 stopped = when (problem) {

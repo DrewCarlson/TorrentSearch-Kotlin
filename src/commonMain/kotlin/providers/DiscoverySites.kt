@@ -18,7 +18,7 @@ internal val discoverySites = listOf(
         rssResults("raw_title"),
         setOf(MAGNET),
         categories = mapOf(TV to ""),
-        aliases = setOf("showrss-yml", "torrent-rss-feed"),
+        aliases = setOf("showrss-yml"),
     ),
     discovery(
         "bangumi-moe", "Bangumi Moe", listOf("https://bangumi.moe"),

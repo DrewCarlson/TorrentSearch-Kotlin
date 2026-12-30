@@ -29,6 +29,7 @@ internal class SearchRoute(
     val post: Boolean = false,
     val charset: LegacyCharset? = null,
     val imdb: String? = null,
+    val shortImdb: Boolean = false,
     val imdbFields: Map<String, String> = emptyMap(),
     val pageSize: Int = 50,
     val delay: Int = 2,
@@ -40,7 +41,7 @@ internal class SearchRoute(
         fields.forEach { (key, value) -> append(key, value) }
         if (byImdb) imdbFields.forEach { (key, value) -> set(key, value) }
         val key = if (byImdb) imdb ?: query else query
-        set(key, if (key == "imdb") text.removePrefix("tt") else text)
+        set(key, if (byImdb && (shortImdb || key == "imdb")) text.removePrefix("tt") else text)
         if (key != query) set(query, "")
         val index = when (paging) {
             Paging.START, Paging.INDEX -> (page - 1L) * pageSize

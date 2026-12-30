@@ -52,7 +52,8 @@ internal fun memberSearch(
     zeroBased: Boolean = false,
     cookie: String? = null,
 ) = Endpoint(
-    path, query, category, page, charset = charset, referer = referer, post = post, imdb = imdb, cookie = cookie,
+    path, query, category, page, fixedPageSize = page != null, charset = charset, referer = referer,
+    post = post, imdb = imdb, cookie = cookie,
 ) { request ->
     if (request.imdb && imdbKey != null) {
         append(imdbKey, if (imdbKey == "imdb") request.text.removePrefix("tt") else request.text)
@@ -63,6 +64,11 @@ internal fun memberSearch(
         if (value.isEmpty()) remove(key) else set(key, value)
     }
     if (page != null) append(page, (if (zeroBased) request.page - 1 else request.page).toString())
+}
+
+internal inline fun JsonArray.releases(parse: (JsonObject) -> TorrentDescription?): List<TorrentDescription>? {
+    val results = mapNotNull { if (it is JsonObject) parse(it) else null }
+    return results.takeIf { isEmpty() || it.isNotEmpty() }
 }
 
 internal class JsonListing(
@@ -87,13 +93,12 @@ internal class JsonListing(
         val root = parseJson(body) ?: return null
         val array = if (rows.isEmpty()) root as? JsonArray else (root as? JsonObject)?.get(rows) as? JsonArray
         if (array == null) return null
-        val items = array.mapNotNull { element ->
-            val row = element as? JsonObject ?: return@mapNotNull null
+        return array.releases { row ->
             val id = row.text("id") ?: row.text("fid")
             val urls = links?.invoke(request, row, id?.encodeURLPathPart().orEmpty())
             val details = urls?.first ?: row.text(info)
             val download = urls?.second ?: row.text(file)
-            if (links != null && id == null) return@mapNotNull null
+            if (links != null && id == null) return@releases null
             release(row.text(title), details, download, magnet?.let(row::text), row.text(hash)) {
                 this.id = id
                 this.size = row.long(this@JsonListing.size) ?: row.text(this@JsonListing.size)?.let(::parseSize)
@@ -108,7 +113,6 @@ internal class JsonListing(
                     ?: free?.let { row.text(it)?.let { value -> value == "1" || value.equals("true", true) } }?.let { if (it) 0.0 else 1.0 }
             }
         }
-        return items.takeIf { array.isEmpty() || it.isNotEmpty() }
     }
 }
 

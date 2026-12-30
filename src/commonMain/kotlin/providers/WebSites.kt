@@ -103,7 +103,7 @@ internal val webSites = listOf(
     ),
     discovery(
         "blueroms", "BlueRoms", listOf("https://www.blueroms.ws"),
-        Endpoint("/search", "q", page = "page") {
+        Endpoint("/search", "q", page = "page", fixedPageSize = true) {
             append("page", it.page.toString())
             append("q", it.text)
             append("g", "0")
@@ -118,7 +118,7 @@ internal val webSites = listOf(
         ),
         setOf(MAGNET),
         categories = mapOf(GAMES to ""),
-        detail = Detail(),
+        detail = Detail(encodedMagnet = true),
     ),
     discovery(
         "btetree", "BT.etree", listOf("https://bt.etree.org"),
@@ -686,7 +686,7 @@ internal val webSites = listOf(
     ),
     discovery(
         "torrentsome", "Torrentsome", listOf("https://torrentsome276.com"),
-        Endpoint("/search/index", "keywords", page = "page") {
+        Endpoint("/search/index", "keywords", page = "page", fixedPageSize = true) {
             append("page", it.page.toString())
             append("keywords", it.text.ifEmpty { it.year })
             append("search_type", "0")
@@ -710,7 +710,7 @@ internal val webSites = listOf(
     ),
     discovery(
         "torrenttip", "Torrenttip", listOf("https://torrenttip256.top"),
-        Endpoint("/search", "q", page = "page") {
+        Endpoint("/search", "q", page = "page", fixedPageSize = true) {
             append("page", it.page.toString())
             append("q", it.text.ifEmpty { it.year })
             append("sort", "time")

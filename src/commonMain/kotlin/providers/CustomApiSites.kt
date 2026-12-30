@@ -7,10 +7,18 @@ import torrentsearch.models.Category.*
 import torrentsearch.models.CredentialField.*
 import torrentsearch.models.TorrentDescription
 
-private fun JsonObject.entriesAt(key: String): List<Pair<String?, JsonObject>>? = when (val value = get(key)) {
-    is JsonArray -> value.mapNotNull { (it as? JsonObject)?.let { row -> null to row } }
-    is JsonObject -> value.mapNotNull { (id, item) -> (item as? JsonObject)?.let { id to it } }
-    else -> null
+private inline fun JsonElement?.forEachEntry(read: (String?, JsonObject) -> Unit) {
+    when (this) {
+        is JsonArray -> for (row in this) if (row is JsonObject) read(null, row)
+        is JsonObject -> for ((key, row) in this) if (row is JsonObject) read(key, row)
+        else -> Unit
+    }
+}
+
+private fun JsonElement?.entryCount(): Int = when (this) {
+    is JsonArray -> size
+    is JsonObject -> size
+    else -> -1
 }
 
 private fun grouped(
@@ -18,17 +26,24 @@ private fun grouped(
     torrents: String,
     parse: DiscoveryProvider.(Lookup, JsonObject, JsonObject, String, String) -> TorrentDescription?,
 ) = jsonResults { root, request ->
-    val rows = (root as? JsonObject)?.entriesAt(groups) ?: return@jsonResults null
-    buildList {
-        for ((key, group) in rows) {
-            val groupId = key ?: group.text("GroupId") ?: group.text("ID").orEmpty()
-            for ((torrentKey, row) in group.entriesAt(torrents).orEmpty()) {
-                val id = torrentKey ?: row.text("ID") ?: row.text("Id") ?: continue
-                if (id.toLongOrNull() == null) continue
-                parse(request, group, row, groupId, id)?.let(::add)
-            }
+    if (root !is JsonObject) return@jsonResults null
+    if (root.text("status") == "failure" || root.text("Error") != null) return@jsonResults null
+    request.total = root.int("TotalResults")
+    val rows = root[groups]
+    if (rows == null && request.total == 0) return@jsonResults emptyList()
+    val releases = mutableListOf<TorrentDescription>()
+    var emptyGroups = 0
+    rows.forEachEntry { key, group ->
+        val groupId = key ?: group.text("GroupId") ?: group.text("ID").orEmpty()
+        val entries = group[torrents]
+        if (entries.entryCount() == 0) emptyGroups++
+        entries.forEachEntry torrent@{ torrentKey, row ->
+            val id = torrentKey ?: row.text("ID") ?: row.text("Id") ?: return@torrent
+            if ((id.toLongOrNull() ?: 0) <= 0) return@torrent
+            parse(request, group, row, groupId, id)?.let(releases::add)
         }
     }
+    releases.takeIf { it.isNotEmpty() || emptyGroups == rows.entryCount() }
 }
 
 private fun TorrentDescription.Builder.stats(row: JsonObject, key: String) {
@@ -84,7 +99,7 @@ internal val customApiSites = listOf(
     ),
     member(
         "beyondhd", "BeyondHD", listOf("https://beyond-hd.me"),
-        Endpoint("/api/torrents/", "search", category = "categories", page = "page", imdb = true, route = {
+        Endpoint("/api/torrents/", "search", category = "categories", page = "page", fixedPageSize = true, imdb = true, route = {
             "/api/torrents/" + key.encodeURLPathPart()
         }, json = {
             buildJsonObject {
@@ -116,14 +131,17 @@ internal val customApiSites = listOf(
         }),
         jsonResults { root, _ ->
             val result = (root as? JsonObject)?.obj("result")
-            result?.entriesAt("torrents")?.mapNotNull { (key, row) ->
-                val id = row.text("TorrentID") ?: key ?: return@mapNotNull null
+            val entries = result?.get("torrents")
+            val releases = mutableListOf<TorrentDescription>()
+            entries.forEachEntry { key, row ->
+                val id = row.text("TorrentID") ?: key ?: return@forEachEntry
                 val group = row.text("GroupID").orEmpty()
                 release(
                     row.text("ReleaseName"), "https://broadcasthe.net/torrents.php?id=$group&torrentid=$id",
                     row.text("DownloadURL")?.replaceFirst("http://", "https://"), hash = row.text("InfoHash"),
-                ) { stats(row, id) }
+                ) { stats(row, id) }?.let(releases::add)
             }
+            releases.takeIf { it.isNotEmpty() || entries.entryCount() == 0 }
         },
         auth = MemberAuth(setOf(API_KEY), website = "https://broadcasthe.net"),
         categories = mapOf(TV to ""), legacyHosts = setOf("broadcasthe.net"), aliases = setOf("btn"),
@@ -202,7 +220,7 @@ internal val customApiSites = listOf(
         "m-team---tp", "M-Team - TP", listOf("https://api.m-team.cc"),
         Endpoint("/api/torrent/search", "keyword", category = "categories", page = "pageNumber", imdb = true, json = {
             buildJsonObject {
-                put("mode", "normal")
+                put("mode", if (query.category == XXX) "adult" else "normal")
                 putJsonArray("categories") {
                     if (category.isNotEmpty()) category.split(',').forEach { add(it) }
                 }
@@ -211,9 +229,14 @@ internal val customApiSites = listOf(
                 if (!latest) put(if (imdb) "imdb" else "keyword", text)
             }
         }),
-        jsonResults { root, _ ->
-            (root as? JsonObject)?.obj("data")?.objects("data")?.mapNotNull { row ->
-                val key = row.text("id") ?: return@mapNotNull null
+        jsonResults { root, request ->
+            if (root !is JsonObject) return@jsonResults null
+            val message = root.text("message")
+            if (message != null && !message.equals("SUCCESS", true)) return@jsonResults null
+            val data = root.obj("data") ?: return@jsonResults null
+            request.total = data.int("total")
+            (data["data"] as? JsonArray)?.releases { row ->
+                val key = row.long("id")?.takeIf { it > 0 }?.toString() ?: return@releases null
                 val status = row.obj("status")
                 release(row.text("name"), "https://kp.m-team.cc/detail/$key") {
                     id = key
@@ -274,7 +297,7 @@ internal val customApiSites = listOf(
             append("page", it.page.toString())
         },
         jsonResults { root, _ ->
-            (root as? JsonObject)?.objects("items")?.mapNotNull { row ->
+            ((root as? JsonObject)?.get("items") as? JsonArray)?.releases { row ->
                 val id = row.text("torrentId") ?: row.text("torrent_id") ?: row.text("id")
                 release(row.text("rls_name") ?: row.text("group_name"), id?.let { "/torrents.php?id=$it" }, row.text("download")) {
                     this.id = id
@@ -290,7 +313,7 @@ internal val customApiSites = listOf(
     ),
     member(
         "passthepopcorn", "PassThePopcorn", listOf("https://passthepopcorn.me"),
-        Endpoint("/torrents.php", "searchstr", page = "page", imdb = true) {
+        Endpoint("/torrents.php", "searchstr", page = "page", fixedPageSize = true, imdb = true) {
             append("action", "advanced")
             append("json", "noredirect")
             append("grouping", "0")
@@ -305,7 +328,7 @@ internal val customApiSites = listOf(
                 "/torrents.php?action=download&id=$id",
             ) { stats(row, id) }
         },
-        categories = mapOf(MOVIES to ""), aliases = setOf("ptp"),
+        categories = mapOf(MOVIES to ""), aliases = setOf("ptp"), pageSize = 50,
         auth = MemberAuth(setOf(API_KEY, USERNAME), "ApiKey", userHeader = "ApiUser", downloadHeader = true),
     ),
     member(

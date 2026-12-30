@@ -298,7 +298,7 @@ internal val torznabSites = listOf(
         options = ZnabOptions(
             movieImdb = false,
             searchOnly = true,
-            filterCategories = false,
+            filterCategories = false, localFilter = true,
         ),
     ),
     znabDefinition(
@@ -533,7 +533,7 @@ internal val torznabSites = listOf(
             fullImdb = true,
             movieImdb = false,
             textSearch = true,
-            filterCategories = false,
+            filterCategories = false, localFilter = true,
         ),
     ),
     znabDefinition(

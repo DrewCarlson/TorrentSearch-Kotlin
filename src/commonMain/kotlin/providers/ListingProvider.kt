@@ -119,7 +119,15 @@ internal class ListingProvider(
                     return@use unexpected()
                 }
             }
-            val items = matches.distinctBy { it.id }
+            val localFilter = when (route.filter) {
+                CategoryFilter.SINGLE, CategoryFilter.CAT -> ids.size > 1
+                CategoryFilter.NONE -> ids.isNotEmpty() && categories.size > 2
+                else -> false
+            }
+            val items = matches.asSequence()
+                .filter { !localFilter || it.providerCategory?.toIntOrNull() in ids }
+                .distinctBy { it.id }
+                .toList()
             val key = route.paging.key
             val index = fields[key]?.toLongOrNull() ?: 0
             val more = doc.querySelectorAll("a[href*='$key=']").any {
@@ -177,10 +185,14 @@ internal class ListingProvider(
     }
 
     private fun categoryId(row: KtSoupElement): Int? {
-        val link = local(row.href("a[href*='cat='], a[href*='viewforum'], a[href*='filter_cat'], a[href*='category=']"))
-            ?: return null
+        val link = local(row.href(
+            "a[href*='cat='], a[href*='viewforum'], a[href*='filter_cat'], a[href*='category='], a[href*='/torrent-category-']",
+        )) ?: return null
+        if ("/torrent-category-" in link.encodedPath) {
+            return link.encodedPath.substringAfter("/torrent-category-").substringBefore('/').toIntOrNull()
+        }
         val params = link.parameters
-        return (params["cat"] ?: params["category"] ?: params["f"])?.toIntOrNull()
+        return (params["cat"] ?: params["category"] ?: params["f"])?.substringBefore(';')?.toIntOrNull()
             ?: params.names().firstNotNullOfOrNull { categoryKey.find(it)?.groupValues?.get(1)?.toIntOrNull() }
     }
 

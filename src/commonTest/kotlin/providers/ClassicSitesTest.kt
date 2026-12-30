@@ -113,7 +113,7 @@ class ClassicSitesTest {
         }
     }
 
-    private fun listing(name: String, family: String): String {
+    private fun listing(name: String, family: String, categoryId: String): String {
         if (family == "Forum" || family == "TorrentPier") return forum(name)
         if (family == "PhpBB") return phpbb(name)
         val hash = "1234567890abcdef1234567890abcdef12345678"
@@ -146,7 +146,14 @@ class ClassicSitesTest {
             <span title="Gönderen">18</span></div></div>"""
         if (family == "ThreeXt" && name != "goldengate") return """<div class=selection_wrap>$details$file
             <div class=selection_unter_ad>2 GiB</div><div class=selection_unter_aa>18</div></div>"""
-        val title = if (name == "aussierules") "<div>$details</div>" else details
+        val categoryUrl = when {
+            name == "arabtorrents" -> "/torrent-category-$categoryId/"
+            family == "TsSpecial" -> "/browse.php?category=$categoryId"
+            family == "Xbtit" -> "index.php?page=torrents&amp;category=$categoryId"
+            else -> "browse.php?cat=$categoryId"
+        }
+        val categoryLink = """<a href="$categoryUrl"></a>"""
+        val title = if (name == "aussierules") "<div>$details</div>" else details + categoryLink
         val columns = when {
             family == "NetVision" -> """<td class="content_wrap tablea"><table><tr><td>$title$file</td></tr>
                 <tr><td><b>2 GiB</b></td><td><b>18</b></td><td><b>2</b></td></tr></table></td>"""
@@ -166,13 +173,47 @@ class ClassicSitesTest {
         "matrix", "ztracker", "3dtorrents", "gigatorrents", "p2pbg", "extremebits", "kinorun", "libranet", "mdan",
     )
 
+    @Test
+    fun multiIdCategoriesSelectOnlyMatchingRows() = runTest {
+        val groups = mapOf(
+            "TsSpecial" to listOf(
+                "arabscene", "arabtorrents", "backups", "drugari", "futuretorrent",
+                "letseed", "tasmanit", "trackermk", "vault-network",
+            ),
+            "Xbtit" to listOf("arabp2p", "fenyarnyek-tracker"),
+            "ThreeXt" to listOf("goldengate"),
+            "TorrentTrader" to listOf("order66"),
+            "U232" to listOf("mdan", "peeratiko"),
+        )
+        var checked = 0
+        for ((family, names) in groups) for (name in names) {
+            val site = assertNotNull(BuiltInProviders.find(name))
+            for ((category, ids) in site.categories) {
+                if (category == ALL || (family != "U232" && ',' !in ids)) continue
+                val match = listing(name, family, ids.substringAfterLast(','))
+                val other = listing(name, family, "99999").replace("id=7", "id=8")
+                val server = serverWith(other + match)
+                val result = site.create(server.client, cookie).latest(category).success()
+                assertEquals(listOf(category), result.torrents.map { it.category }, "$name $category")
+                assertEquals("7", result.torrents.single().id)
+                assertEquals(1, server.requests.size)
+                if (family != "U232") checked++
+                server.client.close()
+            }
+        }
+        assertEquals(85, checked)
+    }
+
     private fun checkSite(
         name: String, family: String, host: String, path: String, key: String, category: Category, post: Boolean = false,
     ) = runTest {
+        val definition = assertNotNull(BuiltInProviders.find(name))
+        val categoryId = definition.categories.getValue(category).substringBefore(',')
         val server = TestServer { request ->
             val url = request.url
             when {
-                url.encodedPath == path && url.parameters["page"] !in setOf("downloadcheck", "torrent-details") -> respond(listing(name, family))
+                url.encodedPath == path && url.parameters["page"] !in setOf("downloadcheck", "torrent-details") ->
+                    respond(listing(name, family, categoryId))
                 request.method == HttpMethod.Post -> respond("ok")
                 name == "pier720" -> respond("""<a href="/download/torrent?id=71">File</a>""")
                 name == "hdturk" -> respond("""<a href="/torrents/7/download">File</a>""")
@@ -182,7 +223,6 @@ class ClassicSitesTest {
                 else -> respond("""<a href="download.php?id=7">File</a>""")
             }
         }
-        val definition = assertNotNull(BuiltInProviders.find(name))
         val public = definition.access == ProviderAccess.PUBLIC
         val site = definition.create(server.client, if (public) ProviderConfig() else cookie)
         val page = site.search(TorrentQuery(content = "Film & TV", category = category)).success()
