@@ -15,6 +15,7 @@ import io.ktor.http.takeFrom
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import ktsoup.KtSoupParser
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
@@ -25,7 +26,6 @@ import torrentsearch.internal.hasNextPage
 import torrentsearch.internal.localLink
 import torrentsearch.internal.normalizeInfoHash
 import torrentsearch.internal.pageOffset
-import torrentsearch.internal.parseHtml
 import torrentsearch.internal.parseJson
 import torrentsearch.internal.parseMailDate
 import torrentsearch.internal.parseXml
@@ -573,19 +573,19 @@ internal class DiscoveryProvider(
 
                 detail.hashApi != null -> hexHash.find(body)?.value
 
-                detail.hashText -> parseHtml(body).use { doc ->
+                detail.hashText -> KtSoupParser.parse(body).use { doc ->
                     doc.querySelectorAll(checkNotNull(detail.selector)).firstNotNullOfOrNull {
                         hexHash.find(it.textContent())?.value
                     }
                 }
 
-                detail.titlePrefix != null -> parseHtml(body).use { doc ->
+                detail.titlePrefix != null -> KtSoupParser.parse(body).use { doc ->
                     doc.querySelectorAll("a[title]").firstOrNull {
                         it.attr("title")?.startsWith(detail.titlePrefix) == true
                     }?.attr("href")
                 }
 
-                else -> parseHtml(body).use { doc ->
+                else -> KtSoupParser.parse(body).use { doc ->
                     if (detail.encodedMagnet) {
                         val data = doc.querySelector("button#magnet-button")?.attr("data-link")
                         if (data != null) {

@@ -8,12 +8,12 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
+import ktsoup.KtSoupParser
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.cell
 import torrentsearch.internal.href
 import torrentsearch.internal.localLink
 import torrentsearch.internal.parseCount
-import torrentsearch.internal.parseHtml
 import torrentsearch.internal.parseSize
 import torrentsearch.internal.titleOrText
 import torrentsearch.internal.trackerTime
@@ -74,7 +74,7 @@ internal class TrackerHtmlProvider(
             }
             ensureLogin(client, options.login)?.let { return@resolveDownloads null to it }
             val body = httpGet(client) { url.takeFrom(details) }.bodyOrElse { return@resolveDownloads null to it }
-            parseHtml(body).use { doc ->
+            KtSoupParser.parse(body).use { doc ->
                 if (doc.querySelector("input[type=password]") != null) return@use null to login()
                 val file = doc.querySelectorAll("a[href*='download.php?id=']").firstNotNullOfOrNull { link ->
                     fileLink(link.attr("href"))?.takeIf { it.parameters["id"] == item.id }
@@ -136,7 +136,7 @@ internal class TrackerHtmlProvider(
             parameter("page", query.page - 1)
             if (xbtt) xbttParams(ids) else nexusParams(ids, area)
         }.bodyOrElse { return it }
-        return parseHtml(body).use { document ->
+        return KtSoupParser.parse(body).use { document ->
             if (document.querySelector("input[type=password], form[action*=takelogin]") != null) return@use login()
             val candidates = document.querySelectorAll(rows)
             var filtered = false

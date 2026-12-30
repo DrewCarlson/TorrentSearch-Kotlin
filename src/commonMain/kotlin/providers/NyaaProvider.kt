@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
+import ktsoup.KtSoupParser
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
@@ -11,7 +12,6 @@ import torrentsearch.internal.cleanBaseUrl
 import torrentsearch.internal.findInfoHash
 import torrentsearch.internal.hasNextPage
 import torrentsearch.internal.parseCount
-import torrentsearch.internal.parseHtml
 import torrentsearch.internal.text
 import torrentsearch.internal.titleOrText
 import torrentsearch.models.Category
@@ -108,7 +108,7 @@ internal class NyaaProvider(
     }
 
     private fun parseResultsList(html: String, page: Int): ProviderResult {
-        return parseHtml(html).use { document ->
+        return KtSoupParser.parse(html).use { document ->
             val rows = document.querySelectorAll("table.torrent-list tbody tr")
             val torrents = rows.mapNotNull(::extractRowDetails)
             if (torrents.isEmpty()) {

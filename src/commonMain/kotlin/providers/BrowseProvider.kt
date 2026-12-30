@@ -5,6 +5,7 @@ import io.ktor.http.Url
 import io.ktor.http.parameters
 import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
+import ktsoup.KtSoupParser
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.cell
 import torrentsearch.internal.findMonth
@@ -12,7 +13,6 @@ import torrentsearch.internal.href
 import torrentsearch.internal.instantOf
 import torrentsearch.internal.localLink
 import torrentsearch.internal.parseCount
-import torrentsearch.internal.parseHtml
 import torrentsearch.internal.parseSize
 import torrentsearch.internal.text
 import torrentsearch.internal.titleOrText
@@ -70,7 +70,7 @@ internal class BrowseProvider(
             }
         }
         val body = reply.bodyOrElse { return it }
-        return parseHtml(body).use { doc ->
+        return KtSoupParser.parse(body).use { doc ->
             if (doc.querySelector("input[type=password]") != null) return@use login()
             val selector = when {
                 !tsue -> "table#torrent_table tr.torrent"

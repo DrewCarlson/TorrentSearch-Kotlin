@@ -3,8 +3,8 @@ package torrentsearch.providers
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.parseQueryString
 import ktsoup.KtSoupElement
+import ktsoup.KtSoupParser
 import torrentsearch.internal.href
-import torrentsearch.internal.parseHtml
 import torrentsearch.internal.text
 
 private val quoted = Regex("'([^']+)'")
@@ -60,12 +60,12 @@ internal val masterFile: (KtSoupElement, String?) -> String? = { _, href ->
     href?.let { digits.find(it.substringAfter("/details/"))?.value }?.let { "/download/$it/" }
 }
 
-internal fun buttonFile(html: String): String? = parseHtml(html).use { doc ->
+internal fun buttonFile(html: String): String? = KtSoupParser.parse(html).use { doc ->
     val action = doc.querySelector("button.border-success")?.attr("onclick") ?: return@use null
     quoted.find(action)?.groupValues?.get(1)
 }
 
-internal fun alertFile(html: String): String? = parseHtml(html).use { doc ->
+internal fun alertFile(html: String): String? = KtSoupParser.parse(html).use { doc ->
     doc.querySelector("a[href^='d.php?keyalert1=']")?.attr("href")
         ?.replace("d.php?keyalert1=", "/dI.php/")?.replace("&keyalert2=", "/")
 }

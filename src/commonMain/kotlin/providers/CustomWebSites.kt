@@ -5,10 +5,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import ktsoup.KtSoupParser
 import torrentsearch.ProviderAccess
 import torrentsearch.internal.href
 import torrentsearch.internal.parseCount
-import torrentsearch.internal.parseHtml
 import torrentsearch.internal.parseSize
 import torrentsearch.internal.text
 import torrentsearch.internal.titleOrText
@@ -26,14 +26,14 @@ import torrentsearch.models.Category.OTHER
 import torrentsearch.models.Category.TV
 import torrentsearch.models.Category.XXX
 
-private fun showPaths(body: String): List<String> = parseHtml(body).use { doc ->
+private fun showPaths(body: String): List<String> = KtSoupParser.parse(body).use { doc ->
     doc.querySelectorAll("div.show[data-id]").mapNotNull { show ->
         val id = show.attr("data-id")?.toLongOrNull() ?: return@mapNotNull null
         "/show?id=$id&show_mode=torrents&portlet=true&tab=true"
     }
 }
 
-private fun animeFiles(body: String): List<DownloadVariant> = parseHtml(body).use { doc ->
+private fun animeFiles(body: String): List<DownloadVariant> = KtSoupParser.parse(body).use { doc ->
     doc.querySelectorAll("#tabs .torrent_c > div[id^='torrent_']").mapNotNull { node ->
         node.attr("id")?.removePrefix("torrent_")?.removeSuffix("_info")?.toLongOrNull()?.takeIf { it > 0 }
     }.distinct().map { DownloadVariant(it.toString(), "/engine/download.php?id=$it") }
@@ -45,7 +45,7 @@ private val otakuResults = jsonResults { root, _ ->
         val cells = element as? JsonArray ?: return@mapNotNull null
         fun field(index: Int) = (cells.getOrNull(index) as? JsonPrimitive)?.contentOrNull
         val html = field(0) ?: return@mapNotNull null
-        parseHtml(html).use { doc ->
+        KtSoupParser.parse(html).use { doc ->
             val anchor = doc.querySelector("a[href^='torrents-details.php?id=']") ?: return@use null
             release(anchor.titleOrText(), anchor.attr("href")) {
                 size = field(2)?.let(::parseSize)
@@ -57,7 +57,7 @@ private val otakuResults = jsonResults { root, _ ->
 }
 
 private val libbleListings = Results { body, _ ->
-    parseHtml(body).use { doc ->
+    KtSoupParser.parse(body).use { doc ->
         val table = doc.querySelector("table#torrent_table") ?: return@use null
         var group: String? = null
         table.querySelectorAll("tr").mapNotNull { row ->

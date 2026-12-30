@@ -2,9 +2,9 @@ package torrentsearch.providers
 
 import io.ktor.http.parseQueryString
 import ktsoup.KtSoupElement
+import ktsoup.KtSoupParser
 import torrentsearch.internal.href
 import torrentsearch.internal.parseCount
-import torrentsearch.internal.parseHtml
 import torrentsearch.internal.parseSize
 import torrentsearch.internal.titleOrText
 import torrentsearch.models.TorrentDescription
@@ -75,7 +75,7 @@ internal class WebListing(
     private val detailTitle: Boolean = false,
 ) : Results {
     override fun DiscoveryProvider.parse(body: String, request: Lookup): List<TorrentDescription>? =
-        parseHtml(body).use { doc ->
+        KtSoupParser.parse(body).use { doc ->
             val rows = doc.querySelectorAll(row)
             val fields = if (request.latest) latestStats else stats
             val matches = buildList {

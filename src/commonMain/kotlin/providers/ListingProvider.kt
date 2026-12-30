@@ -6,6 +6,7 @@ import io.ktor.http.encodeURLParameter
 import io.ktor.http.parameters
 import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
+import ktsoup.KtSoupParser
 import torrentsearch.CategoryFiltering
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
@@ -14,7 +15,6 @@ import torrentsearch.internal.href
 import torrentsearch.internal.localLink
 import torrentsearch.internal.normalizeInfoHash
 import torrentsearch.internal.parseCount
-import torrentsearch.internal.parseHtml
 import torrentsearch.internal.parseMailDate
 import torrentsearch.internal.parseSize
 import torrentsearch.internal.titleOrText
@@ -134,7 +134,7 @@ internal class ListingProvider(
             emptyMap()
         }
         val html = browse(fields, headers).bodyOrElse { return it }
-        return parseHtml(html).use { doc ->
+        return KtSoupParser.parse(html).use { doc ->
             val matches = doc.querySelectorAll(listing.row).mapNotNull { parse(it, query.category) }
             if (matches.isEmpty()) {
                 if (doc.querySelector("input[type=password]") != null) return@use login()
@@ -247,7 +247,7 @@ internal class ListingProvider(
                 details
             }
             val body = httpGet(client) { url.takeFrom(target) }.bodyOrElse { return@resolveDownloads null to it }
-            val result = parseHtml(body).use { doc ->
+            val result = KtSoupParser.parse(body).use { doc ->
                 doc.querySelectorAll(DOWNLOAD_SELECTOR).firstNotNullOfOrNull { link ->
                     val href = link.attr("href") ?: return@firstNotNullOfOrNull null
                     val url = file(href.replace("index.php?page=downloadcheck&id=", "download.php?id="))

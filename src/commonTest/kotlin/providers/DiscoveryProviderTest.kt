@@ -34,7 +34,7 @@ class DiscoveryProviderTest {
     )
 
     @Test
-    fun readsLinksAfterMultipleChunksOfMultibyteText() = runTest {
+    fun readsLinksAfterLongMultibyteText() = runTest {
         val prefix = "世界".repeat(6000)
         val server = serverWith("<p>$prefix</p><article><a href='/last'>最後</a></article>")
         val item = site.create(server.client).latest().success().torrents.single()

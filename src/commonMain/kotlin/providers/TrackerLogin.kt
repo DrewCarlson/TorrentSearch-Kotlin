@@ -4,7 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.http.Url
 import io.ktor.http.parameters
 import kotlinx.coroutines.sync.withLock
-import torrentsearch.internal.parseHtml
+import ktsoup.KtSoupParser
 import torrentsearch.isSessionCookie
 import torrentsearch.models.ProviderResult
 
@@ -94,7 +94,7 @@ private class LoginSubmission(private val form: LoginForm, private val baseUrl: 
     var password = form.password
         private set
 
-    fun read(html: String, page: String, pin: String?): Boolean = parseHtml(html).use { doc ->
+    fun read(html: String, page: String, pin: String?): Boolean = KtSoupParser.parse(html).use { doc ->
         val element = doc.querySelector(form.selector) ?: return@use false
         val challenge = "img[alt=CAPTCHA], img.captcha, img[src*='captcha'], input[name=imagestring]"
         if (element.querySelector(challenge) != null) return@use false
