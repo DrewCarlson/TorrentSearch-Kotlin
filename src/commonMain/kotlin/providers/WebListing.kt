@@ -55,6 +55,8 @@ internal class WebListing(
     private val mode: WebLink = WebLink.DIRECT,
     private val stats: ListingStats = ListingStats(null, null, null),
     private val latestStats: ListingStats = stats,
+    private val titleAttribute: String? = null,
+    private val titleParameter: String? = null,
     private val attributeTitle: Boolean = false,
     private val matchWords: Boolean = false,
     private val paired: Boolean = false,
@@ -83,15 +85,19 @@ internal class WebListing(
         fields: ListingStats,
     ): TorrentDescription? {
         val label = item.querySelector(title) ?: return null
-        val name = if (attributeTitle) {
+        val name = if (titleParameter != null) {
+            parseQueryString(label.attr("href").orEmpty().substringAfter('?'))[titleParameter] ?: label.titleOrText()
+        } else if (titleAttribute != null) {
+            label.attr(titleAttribute) ?: label.titleOrText()
+        } else if (attributeTitle) {
             label.attr("title")?.takeIf { it.isNotBlank() }
                 ?: label.querySelector(info)?.titleOrText() ?: label.textContent().trim()
         } else label.textContent().trim()
         val href = if (detailTitle) item.querySelectorAll("a").firstOrNull {
             it.querySelector(title) != null
         }?.attr("href") else item.href(info) ?: second?.href(info)
-        val direct = file?.let { item.href(it) }
-        val download = download?.invoke(item, href) ?: when (mode) {
+        val direct = file?.let { item.href(it) ?: second?.href(it) }
+        val download = this@WebListing.download?.invoke(item, href) ?: when (mode) {
             WebLink.DOWNLOAD_PATH -> href?.replace("details.php?", "download.php?")
             WebLink.REDIRECT -> direct?.let { parseQueryString(it.substringAfter('?'))["url"] }
             else -> direct

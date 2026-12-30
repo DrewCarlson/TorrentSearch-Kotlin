@@ -12,6 +12,7 @@ internal class MemberAuth(
     val bearer: Boolean = false,
     val downloadHeader: Boolean = false,
     val downloadReferer: String? = null,
+    val hashOnly: Boolean = false,
     val website: String? = null,
 ) {
     fun value(key: String): String = if (bearer) "Bearer $key" else key

@@ -55,6 +55,7 @@ internal class Detail(
     val hashApi: String? = null,
     val intermediate: String? = null,
     val titlePrefix: String? = null,
+    val target: ((String) -> String)? = null,
     val thanksPath: String? = null,
     val extract: ((String) -> String?)? = null,
 )
@@ -188,7 +189,10 @@ internal class DiscoveryProvider(
         fun HttpRequestBuilder.prepare() {
             url.takeFrom(target)
             endpoint.referer?.let { headers[HttpHeaders.Referrer] = baseUrl + it }
-            endpoint.cookie?.let { headers[HttpHeaders.Cookie] = it }
+            endpoint.cookie?.let { extra ->
+                val cookies = headers[HttpHeaders.Cookie]
+                headers[HttpHeaders.Cookie] = if (cookies == null) extra else "$cookies; $extra"
+            }
             if (auth?.header != null) headers[auth.header] = auth.value(request.key)
         }
         val fields = parameters { endpoint.fields(this, request) }
@@ -238,7 +242,12 @@ internal class DiscoveryProvider(
         val supplied = magnet ?: file?.takeIf { it.startsWith("magnet:?") }
         val suppliedHash = supplied?.let(::findInfoHash)
         val digest = suppliedHash ?: hash?.let { normalizeInfoHash(it) ?: hexHash.find(it)?.value?.lowercase() }
-        val uri = if (suppliedHash != null) supplied else digest?.let { buildPublicMagnet(it, title) }
+        val uri = when {
+            suppliedHash != null -> supplied
+            digest == null -> null
+            auth?.hashOnly == true -> "magnet:?xt=urn:btih:$digest"
+            else -> buildPublicMagnet(digest, title)
+        }
         val download = if (file == supplied) null else link(file)
         val details = if (detail == null) link(info) else origin.localLink(info)?.toString() ?: return null
         if (detail == null && uri == null && download == null) return null
@@ -291,7 +300,8 @@ internal class DiscoveryProvider(
             if (failure != null) return@resolveDownloads null to failure
         }
         val (body, error) = httpGet(client) {
-            if (detail.intermediate != null) {
+            if (detail.target != null) url.takeFrom(detail.target.invoke(details.toString()))
+            else if (detail.intermediate != null) {
                 val id = details.encodedPath.substringAfterLast('-').removeSuffix(".html")
                 url.takeFrom(baseUrl + detail.intermediate + id.encodeURLParameter())
             } else if (detail.hashApi == null) url.takeFrom(details)

@@ -45,6 +45,8 @@ public object BuiltInProviders {
         addAll(webSites)
         addAll(discoverySites)
         addAll(memberApiSites)
+        addAll(memberBrowseSites)
+        addAll(memberWebSites)
     }
 
     public val names: List<String> = definitions.map { it.name }
