@@ -2,14 +2,45 @@ package torrentsearch.providers
 
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
-import io.ktor.http.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.Url
+import io.ktor.http.headersOf
+import io.ktor.http.parseQueryString
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.*
-import torrentsearch.*
-import torrentsearch.models.*
-import torrentsearch.models.Category.*
-import torrentsearch.models.SearchParam.*
-import kotlin.test.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import torrentsearch.BuiltInProviders
+import torrentsearch.ChallengeSolution
+import torrentsearch.ChallengeSolver
+import torrentsearch.TestServer
+import torrentsearch.internal.forEachEntry
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.XXX
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderCredentials
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.SearchParam.DOUBAN_ID
+import torrentsearch.models.TorrentQuery
+import torrentsearch.serverWith
+import torrentsearch.success
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class ProviderCoverageTest {
     private val cookies = ProviderConfig(cookies = listOf("sid=active"))
@@ -193,7 +224,10 @@ class ProviderCoverageTest {
         assertEquals(JsonPrimitive(2), tv["season"])
         assertEquals(JsonPrimitive("4"), tv["episode"])
         assertNull(fields["search"])
-        assertEquals(JsonPrimitive("2026-01-01"), body("hdbits", TorrentQuery(tvdbId = 321, airDate = "2026-01-01"))["search"])
+        assertEquals(
+            JsonPrimitive("2026-01-01"),
+            body("hdbits", TorrentQuery(tvdbId = 321, airDate = "2026-01-01"))["search"],
+        )
     }
 
     @Test
@@ -224,9 +258,13 @@ class ProviderCoverageTest {
 
     @Test
     fun specialCategoriesOnlyVisitTheSpecialSection() = runTest {
-        for ((name, category) in mapOf(
-            "1ptbar" to XXX, "ptskit" to XXX, "xloli" to XXX, "crabpt" to GAMES, "freefarm" to BOOKS,
-        )) {
+        mapOf(
+            "1ptbar" to XXX,
+            "ptskit" to XXX,
+            "xloli" to XXX,
+            "crabpt" to GAMES,
+            "freefarm" to BOOKS,
+        ).forEachEntry { name, category ->
             val url = request("$name-html", TorrentQuery("Title", category))
             assertEquals("/special.php", url.encodedPath, name)
         }
@@ -235,10 +273,13 @@ class ProviderCoverageTest {
     @Test
     fun seedingObligationsFollowTheRowMarker() = runTest {
         suspend fun check(name: String, mark: String, minutes: Int, ratio: Double?) {
-            val server = serverWith("""
+            val server =
+                serverWith(
+                    """
                 <table class=torrents><tr><td><a href="details.php?id=1">Test</a>
                 <a href="download.php?id=1">File</a>$mark</td></tr></table>
-            """)
+            """,
+                )
             val item = BuiltInProviders.create("$name-html", server.client, cookies)
                 .latest(MOVIES).success().torrents.single()
             assertEquals(minutes, item.minimumSeedMinutes, name)
@@ -278,15 +319,20 @@ class ProviderCoverageTest {
 
     private fun visitor(name: String, host: String) = runTest {
         var challenges = 0
-        val config = ProviderConfig(challengeSolver = ChallengeSolver {
-            challenges++
-            assertEquals("https://$host/addon.php?r=document/view&page=visitor-test", it.url)
-            ChallengeSolution(listOf("sid=visitor"), "browser")
-        })
+        val config = ProviderConfig(
+            challengeSolver = ChallengeSolver {
+                challenges++
+                assertEquals("https://$host/addon.php?r=document/view&page=visitor-test", it.url)
+                ChallengeSolution(listOf("sid=visitor"), "browser")
+            },
+        )
         val route = assertNotNull(BuiltInProviders.find(name))
         assertNotNull(route.authenticationFor(config))
-        val server = serverWith("""<table><tr><td>
-            <a href="show-0123456789abcdef0123456789abcdef01234567.html">Example</a></td></tr></table>""")
+        val server =
+            serverWith(
+                """<table><tr><td>
+            <a href="show-0123456789abcdef0123456789abcdef01234567.html">Example</a></td></tr></table>""",
+            )
         val site = route.create(server.client, config)
         repeat(2) { site.search(TorrentQuery("Example")).success() }
         assertEquals(1, challenges)
@@ -299,27 +345,38 @@ class ProviderCoverageTest {
     }
 
     @Test fun comicatVisitorSession() = visitor("comicat", "www.comicat.org")
+
     @Test fun mioBtVisitorSession() = visitor("miobt", "miobt.com")
 
     @Test
     fun unionFansubOnlyUsesItsOwnForumForLogin() = runTest {
         val server = TestServer { req ->
             when {
-                req.method == HttpMethod.Post -> respond("ok", headers = headersOf(
-                    HttpHeaders.SetCookie, "sid=active; Domain=unionfansub.com; Path=/; Secure",
-                ))
+                req.method == HttpMethod.Post -> respond(
+                    "ok",
+                    headers = headersOf(
+                        HttpHeaders.SetCookie,
+                        "sid=active; Domain=unionfansub.com; Path=/; Secure",
+                    ),
+                )
+
                 req.url.host == "foro.unionfansub.com" -> respond("""<form action="member.php"></form>""")
+
                 else -> respond("No torrents found")
             }
         }
         val account = ProviderCredentials(username = "member", password = "pw")
         val custom = ProviderConfig(account, baseUrl = "https://other.example")
-        assertIs<ProviderResult.Error.LoginRefused>(BuiltInProviders.create("unionfansub", server.client, custom).latest())
+        assertIs<ProviderResult.Error.LoginRefused>(
+            BuiltInProviders.create("unionfansub", server.client, custom).latest(),
+        )
         assertTrue(server.requests.isEmpty())
         val provider = BuiltInProviders.create("unionfansub", server.client, ProviderConfig(account))
         provider.latest()
-        assertEquals(listOf("foro.unionfansub.com", "foro.unionfansub.com", "torrent.unionfansub.com"),
-            server.urls.map { it.host })
+        assertEquals(
+            listOf("foro.unionfansub.com", "foro.unionfansub.com", "torrent.unionfansub.com"),
+            server.urls.map { it.host },
+        )
         val post = server.requests.single { it.method == HttpMethod.Post }
         val fields = parseQueryString(post.body.toByteArray().decodeToString())
         assertEquals("do_login", fields["action"])

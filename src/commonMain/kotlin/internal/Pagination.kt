@@ -31,8 +31,12 @@ internal class PageWindow(private val page: Int, private val limit: Int, serverS
         val from = minOf(start, items.size)
         val end = from + minOf(limit, items.size - from)
         return ProviderResult.Success(
-            result.providerName, items.subList(from, end), page = page, pageSize = limit,
-            totalTorrents = result.totalTorrents, requiresResolution = result.requiresResolution,
+            result.providerName,
+            items.subList(from, end),
+            page = page,
+            pageSize = limit,
+            totalTorrents = result.totalTorrents,
+            requiresResolution = result.requiresResolution,
             hasMoreResults = page < Int.MAX_VALUE && (end < items.size || result.hasMoreResults),
         )
     }

@@ -8,7 +8,13 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
+import torrentsearch.internal.cleanBaseUrl
+import torrentsearch.internal.int
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.normalizeInfoHash
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.text
 import torrentsearch.models.Category
 import torrentsearch.models.ProviderCapabilities
 import torrentsearch.models.ProviderConfig
@@ -21,7 +27,7 @@ import kotlin.time.Instant
 internal object PirateBaySite {
 
     /** The newest torrents of all categories, only covers the last hours. There's no other list by date. */
-    val latestPath = "/precompiled/data_top100_recent.json"
+    const val LATEST_PATH = "/precompiled/data_top100_recent.json"
 
     // HD and UHD have categories of their own. Those ending in 00 contain all others of the group.
     private val categories: Map<Category, String> = mapOf(
@@ -53,7 +59,11 @@ internal object PirateBaySite {
         addresses = listOf("https://apibay.org"),
         capabilities = ProviderCapabilities(
             searchParams = searchParams.keys + setOf(
-                SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR, SearchParam.LIMIT,
+                SearchParam.SEASON,
+                SearchParam.EPISODE,
+                SearchParam.AIR_DATE,
+                SearchParam.YEAR,
+                SearchParam.LIMIT,
             ),
             categories = categories.keys,
             latestCategories = categories.keys,
@@ -94,7 +104,7 @@ internal class PirateBayProvider(
     override suspend fun latest(category: Category, page: Int): ProviderResult {
         requireCategory(category)?.let { return it }
         if (page > 1) return emptyPage(page)
-        val result = load(limit = -1) { url.takeFrom(baseUrl + PirateBaySite.latestPath) }
+        val result = load(limit = -1) { url.takeFrom(baseUrl + PirateBaySite.LATEST_PATH) }
         if (category == Category.ALL || result !is ProviderResult.Success) return result
         val wanted = categories.getValue(category).split(',')
         val torrents = result.torrents.filter { torrent ->
@@ -107,8 +117,7 @@ internal class PirateBayProvider(
     private fun emptyPage(page: Int) = ProviderResult.Success(name, emptyList(), page = page)
 
     private suspend fun load(limit: Int, request: HttpRequestBuilder.() -> Unit): ProviderResult {
-        val (body, error) = httpGet(httpClient, request)
-        if (body == null) return error!!
+        val body = httpGet(httpClient, request).bodyOrElse { return it }
 
         val entries = (parseJson(body) as? JsonArray)
             ?: return ProviderResult.Error.UnexpectedPage(name, "$name didn't answer with a list of torrents")
@@ -146,7 +155,7 @@ internal class PirateBayProvider(
     }
 
     private fun findCategory(id: String): Category? {
-        val exact = categories.entries.firstOrNull { (_, ids) -> id in ids.split(',') }?.key
+        val exact = categories.entries.firstOrNull { id in it.value.split(',') }?.key
         return exact ?: when (id.firstOrNull()) {
             '1' -> Category.AUDIO
             '2' -> Category.VIDEO

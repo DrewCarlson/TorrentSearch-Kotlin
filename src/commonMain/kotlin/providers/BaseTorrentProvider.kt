@@ -13,11 +13,11 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.request
+import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.Url
 import io.ktor.http.contentType
@@ -35,13 +35,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
 import torrentsearch.ChallengeRequest
 import torrentsearch.ProviderAccess
-import torrentsearch.isSessionCookie
 import torrentsearch.TorrentProvider
 import torrentsearch.USER_AGENT
 import torrentsearch.internal.findInfoHash
 import torrentsearch.internal.normalizeInfoHash
 import torrentsearch.internal.parseMailDate
 import torrentsearch.internal.parseSize
+import torrentsearch.isSessionCookie
 import torrentsearch.models.BlockReason
 import torrentsearch.models.Category
 import torrentsearch.models.Protocol
@@ -86,7 +86,10 @@ public abstract class BaseTorrentProvider(
 
     private val account = MutableStateFlow<ProviderSession?>(
         ProviderSession(
-            config.credentials.username, config.credentials.password, config.cookies.toList(), config.userAgent ?: USER_AGENT,
+            config.credentials.username,
+            config.credentials.password,
+            config.cookies.toList(),
+            config.userAgent ?: USER_AGENT,
             config.apiKey?.trim()?.ifEmpty { null },
         ),
     )
@@ -124,11 +127,7 @@ public abstract class BaseTorrentProvider(
     private var enabled = enabledByDefault
     final override val isEnabled: Boolean get() = enabled && account.value != null
 
-    override fun enable(
-        username: String?,
-        password: String?,
-        cookies: List<String>,
-    ) {
+    override fun enable(username: String?, password: String?, cookies: List<String>) {
         val previous = session
         if (username != null || password != null || cookies.isNotEmpty()) {
             val next = ProviderSession(username, password, cookies.toList(), previous.userAgent, previous.apiKey)
@@ -157,7 +156,10 @@ public abstract class BaseTorrentProvider(
         return "magnet:?xt=urn:btih:$hash&dn=${name.encodeURLQueryComponent(encodeFull = true)}$publicTrackerQuery"
     }
 
-    @Deprecated("Use buildPublicMagnet and handle a missing link", ReplaceWith("buildPublicMagnet(infoHash, name).orEmpty()"))
+    @Deprecated(
+        "Use buildPublicMagnet and handle a missing link",
+        ReplaceWith("buildPublicMagnet(infoHash, name).orEmpty()"),
+    )
     protected fun formatMagnet(infoHash: String, name: String): String = buildPublicMagnet(infoHash, name).orEmpty()
 
     /**
@@ -168,47 +170,38 @@ public abstract class BaseTorrentProvider(
     @Deprecated("Use infoHashFromMagnetUrl", ReplaceWith("infoHashFromMagnetUrl(magnetUrl)"))
     protected fun hashFromMagnetUrl(magnetUrl: String): String = findInfoHash(magnetUrl).orEmpty()
 
-    protected fun requireQueryContent(query: TorrentQuery): ProviderResult.Error.InvalidQueryError? {
-        return if (query.content.isNullOrBlank()) {
-            ProviderResult.Error.InvalidQueryError(name, "$name requires a query string")
-        } else null
-    }
+    protected fun requireQueryContent(query: TorrentQuery): ProviderResult.Error.InvalidQueryError? =
+        if (query.content.isNullOrBlank()) missingQuery() else null
 
-    protected fun requireImdbId(query: TorrentQuery): ProviderResult.Error.InvalidQueryError? {
-        return if (query.imdbId.isNullOrBlank()) {
+    internal fun missingQuery(): ProviderResult.Error.InvalidQueryError =
+        ProviderResult.Error.InvalidQueryError(name, "$name requires a query string")
+
+    protected fun requireImdbId(query: TorrentQuery): ProviderResult.Error.InvalidQueryError? =
+        if (query.imdbId.isNullOrBlank()) {
             ProviderResult.Error.InvalidQueryError(name, "$name requires an imdbId")
-        } else null
-    }
+        } else {
+            null
+        }
 
     /** Refuses categories that would otherwise return results of all others. */
-    protected fun requireCategory(category: Category?): ProviderResult.Error.InvalidQueryError? {
-        return if (category == null || category == Category.ALL || category in categories) {
+    protected fun requireCategory(category: Category?): ProviderResult.Error.InvalidQueryError? =
+        if (category == null || category == Category.ALL || category in categories) {
             null
         } else {
             ProviderResult.Error.InvalidQueryError(name, "$name has no category $category")
         }
-    }
 
     /** Reads sizes like "1.4 GB" or "1,023.4 MiB", null when it can't be read. */
     protected fun parseFileSizeToBytes(fileSize: String): Long? = parseSize(fileSize)
 
-    /**
-     * Load a page as text. When the provider didn't answer with a normal page,
-     * the text is null and the error has the reason.
-     */
-    protected suspend fun httpGet(
-        httpClient: HttpClient,
-        block: HttpRequestBuilder.() -> Unit,
-    ): Pair<String?, ProviderResult.Error?> {
-        val (body, error, url) = request(httpClient, HttpMethod.Get, block)
-        if (error !is ProviderResult.Error.Blocked || error.reason != BlockReason.CHALLENGE) {
-            return body to error
-        }
+    protected suspend fun httpGet(httpClient: HttpClient, block: HttpRequestBuilder.() -> Unit): ProviderPage {
+        val page = request(httpClient, HttpMethod.Get, block)
+        val error = page.error
+        if (error !is ProviderResult.Error.Blocked || error.reason != BlockReason.CHALLENGE) return page
         val public = access == ProviderAccess.PUBLIC && apiKey == null && passkey == null &&
             session.tokens.value == null && username == null
-        if (!solveChallenge(if (public) url ?: baseUrl else baseUrl)) return null to error
-        val (secondBody, secondError) = request(httpClient, HttpMethod.Get, block)
-        return secondBody to secondError
+        val address = if (public) page.address ?: baseUrl else baseUrl
+        return if (solveChallenge(address)) request(httpClient, HttpMethod.Get, block) else page
     }
 
     internal suspend fun solveChallenge(address: String, requireCookies: Boolean = false): Boolean {
@@ -218,14 +211,21 @@ public abstract class BaseTorrentProvider(
             if (account !== session) return@withLock requireCookies && hasCookies
             val solution = try {
                 solver.solve(ChallengeRequest(name, address, account.userAgent))
-            } catch (e: Throwable) {
+            } catch (_: Exception) {
                 currentCoroutineContext().ensureActive()
                 null
             } ?: return@withLock false
-            if (account !== session || requireCookies && solution.cookies.none { it.isSessionCookie() }) return@withLock false
+            if (account !== session ||
+                (requireCookies && solution.cookies.none { it.isSessionCookie() })
+            ) {
+                return@withLock false
+            }
             val next = ProviderSession(
-                account.username, account.password, account.cookies + solution.cookies,
-                solution.userAgent ?: account.userAgent, account.apiKey,
+                account.username,
+                account.password,
+                account.cookies + solution.cookies,
+                solution.userAgent ?: account.userAgent,
+                account.apiKey,
             )
             replaceSession(account, next)
         }
@@ -235,39 +235,32 @@ public abstract class BaseTorrentProvider(
         httpClient: HttpClient,
         fields: Parameters,
         block: HttpRequestBuilder.() -> Unit,
-    ): Pair<String?, ProviderResult.Error?> = post(httpClient) {
+    ): ProviderPage = request(httpClient, HttpMethod.Post, {
         block()
         val charset = pageCharset
-        if (charset == null) setBody(FormDataContent(fields))
-        else {
+        if (charset == null) {
+            setBody(FormDataContent(fields))
+        } else {
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(charset.form(fields).encodeToByteArray())
         }
-    }
+    })
 
     protected suspend fun httpPostJson(
         httpClient: HttpClient,
         json: String,
         block: HttpRequestBuilder.() -> Unit,
-    ): Pair<String?, ProviderResult.Error?> = post(httpClient) {
+    ): ProviderPage = request(httpClient, HttpMethod.Post, {
         block()
         contentType(ContentType.Application.Json)
         setBody(json)
-    }
-
-    private suspend fun post(
-        httpClient: HttpClient,
-        block: HttpRequestBuilder.() -> Unit,
-    ): Pair<String?, ProviderResult.Error?> {
-        val (body, error) = request(httpClient, HttpMethod.Post, block)
-        return body to error
-    }
+    })
 
     internal suspend fun authenticatedGet(
         httpClient: HttpClient,
         refresh: suspend () -> AccessToken,
         block: HttpRequestBuilder.() -> Unit,
-    ): Pair<String?, ProviderResult.Error?> {
+    ): ProviderPage {
         val tokens = session.tokens
         suspend fun fetch(token: AccessToken) = httpGet(httpClient) {
             block()
@@ -275,24 +268,21 @@ public abstract class BaseTorrentProvider(
         }
         val token = tokens.get(refresh = refresh)
         val result = fetch(token)
-        val rejected = result.second is ProviderResult.Error.LoginRefused ||
-            (result.second as? ProviderResult.Error.RequestError)?.httpStatusCode == HttpStatusCode.PreconditionFailed
+        val rejected = result.error is ProviderResult.Error.LoginRefused ||
+            (result.error as? ProviderResult.Error.RequestError)?.httpStatusCode == HttpStatusCode.PreconditionFailed
         return if (rejected) fetch(tokens.get(token, refresh)) else result
     }
 
-    internal suspend fun forumLogin(
-        client: HttpClient, form: LoginForm, fields: Parameters? = null,
-    ): Pair<String?, ProviderResult.Error?> {
+    internal suspend fun forumLogin(client: HttpClient, form: LoginForm, fields: Parameters? = null): ProviderPage {
         val forum = checkNotNull(form.forum)
         val method = if (fields == null) HttpMethod.Get else HttpMethod.Post
-        val (body, error) = request(client, method, {
+        return request(client, method, {
             url.takeFrom(forum + if (fields == null) checkNotNull(form.page) else form.submit)
             if (fields != null) {
                 headers[HttpHeaders.Referrer] = forum + form.page
                 setBody(FormDataContent(fields))
             }
         }, Url(forum))
-        return body to error
     }
 
     private suspend fun request(
@@ -300,15 +290,19 @@ public abstract class BaseTorrentProvider(
         verb: HttpMethod,
         block: HttpRequestBuilder.() -> Unit,
         loginOrigin: Url? = null,
-    ): Triple<String?, ProviderResult.Error?, String?> {
+    ): ProviderPage {
         val session = session
         pacer.await(capabilities.minimumDelay)
         check(session === this.session) { "Session changed while waiting" }
         val scoped = loginOrigin != null || verb == HttpMethod.Post || access != ProviderAccess.PUBLIC ||
-            apiKey != null || passkey != null || hasCookies || session.username != null || session.tokens.value != null
-        if (httpClient.pluginOrNull(HttpCookies) != null || scoped && httpClient.pluginOrNull(HttpRedirect) != null) {
-            val error = ProviderResult.Error.InvalidQueryError(name, "Use a client without HttpCookies and set followRedirects = false")
-            return Triple(null, error, null)
+            apiKey != null || passkey != null || session.cookies.isNotEmpty() || session.username != null ||
+            session.tokens.value != null
+        if (httpClient.pluginOrNull(HttpCookies) != null || (scoped && httpClient.pluginOrNull(HttpRedirect) != null)) {
+            val error = ProviderResult.Error.InvalidQueryError(
+                name,
+                "Use a client without HttpCookies and set followRedirects = false",
+            )
+            return ProviderPage(error)
         }
         return try {
             // Always the real time, also when the caller runs with a virtual one.
@@ -322,7 +316,11 @@ public abstract class BaseTorrentProvider(
                         }
                         block()
                         method = verb
-                        if (scoped) require(url.build().sameOrigin(loginOrigin ?: origin)) { "Request outside provider origin" }
+                        if (scoped) {
+                            require(url.build().sameOrigin(loginOrigin ?: origin)) {
+                                "Request outside provider origin"
+                            }
+                        }
                     }
                     if (scoped) session.prepare(request)
                     check(session === account.value) { "Session changed before sending" }
@@ -334,19 +332,23 @@ public abstract class BaseTorrentProvider(
                         } else {
                             findError(response.status, response.headers, body)
                         }
-                        Triple(body.takeIf { error == null }, error, response.request.url.toString())
+                        if (error == null) {
+                            ProviderPage(checkNotNull(body))
+                        } else {
+                            ProviderPage(error, response.request.url.toString())
+                        }
                     }
                 }
-            } ?: Triple(null, ProviderResult.Error.NetworkError(name, "$name didn't answer within ${config.timeout}"), null)
+            } ?: ProviderPage(ProviderResult.Error.NetworkError(name, "$name didn't answer within ${config.timeout}"))
         } catch (e: Throwable) {
             // Clients also use CancellationException for closed connections and timeouts.
             currentCoroutineContext().ensureActive()
             if (session !== account.value) {
-                return Triple(null, ProviderResult.Error.LoginRefused(name, "Session changed"), null)
+                return ProviderPage(ProviderResult.Error.LoginRefused(name, "Session changed"))
             }
             // The message of the exception often has the whole address with the key.
             val message = "Couldn't connect to $name: ${hideSecrets(e.message ?: e.toString())}"
-            Triple(null, ProviderResult.Error.NetworkError(name, message, e.takeUnless { scoped }), null)
+            ProviderPage(ProviderResult.Error.NetworkError(name, message, e.takeUnless { scoped }))
         }
     }
 
@@ -363,21 +365,41 @@ public abstract class BaseTorrentProvider(
         val retryAfter = findRetryAfter(headers)
         return when {
             isChallenge(status, headers, body) -> ProviderResult.Error.Blocked(
-                name, BlockReason.CHALLENGE, status, "$name checks the browser before it answers", retryAfter,
+                name,
+                BlockReason.CHALLENGE,
+                status,
+                "$name checks the browser before it answers",
+                retryAfter,
             )
+
             status == HttpStatusCode.OK -> null
+
             status == HttpStatusCode.TooManyRequests ->
                 ProviderResult.Error.RateLimited(name, "$name got too many requests", retryAfter)
-            status.value in 300..399 && headers[HttpHeaders.Location]?.substringBefore('?')?.substringAfterLast('/') == "login.php" ->
+
+            status.value in 300..399 &&
+                headers[HttpHeaders.Location]?.substringBefore('?')?.substringAfterLast('/') == "login.php" ->
                 ProviderResult.Error.LoginRefused(name, "$name requires a new login")
+
             status == HttpStatusCode.Unauthorized ->
                 ProviderResult.Error.LoginRefused(name, "$name refused the login")
+
             status == HttpStatusCode.Forbidden -> ProviderResult.Error.Blocked(
-                name, BlockReason.FORBIDDEN, status, "$name refused the request", retryAfter,
+                name,
+                BlockReason.FORBIDDEN,
+                status,
+                "$name refused the request",
+                retryAfter,
             )
+
             status.value == 451 -> ProviderResult.Error.Blocked(
-                name, BlockReason.LEGAL, status, "$name isn't available for legal reasons", retryAfter,
+                name,
+                BlockReason.LEGAL,
+                status,
+                "$name isn't available for legal reasons",
+                retryAfter,
             )
+
             else -> ProviderResult.Error.RequestError(
                 providerName = name,
                 httpStatusCode = status,
@@ -411,14 +433,16 @@ public abstract class BaseTorrentProvider(
     }
 }
 
+private const val CF_MITIGATED = "cf-mitigated"
 private val CHALLENGE_TITLE = Regex(
     """<title>\s*(just a moment|attention required|ddos-guard|checking your browser)""",
     RegexOption.IGNORE_CASE,
 )
-private val CHALLENGE_PARTS = listOf("challenges.cloudflare.com", "/cdn-cgi/challenge-platform", "ddos-guard", "cf-chl-")
+private val CHALLENGE_PARTS =
+    listOf("challenges.cloudflare.com", "/cdn-cgi/challenge-platform", "ddos-guard", "cf-chl-")
 
 private fun isChallenge(status: HttpStatusCode, headers: Headers, body: String): Boolean {
-    if (headers["cf-mitigated"].equals("challenge", ignoreCase = true)) return true
+    if (headers[CF_MITIGATED].equals("challenge", ignoreCase = true)) return true
     if (CHALLENGE_TITLE.containsMatchIn(body)) return true
     // Normal pages of protected sites contain these as well.
     return (status == HttpStatusCode.Forbidden || status == HttpStatusCode.ServiceUnavailable) &&

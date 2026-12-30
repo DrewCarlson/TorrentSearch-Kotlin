@@ -1,9 +1,15 @@
 package torrentsearch.providers
 
 import kotlinx.coroutines.test.runTest
-import torrentsearch.*
-import torrentsearch.models.*
-import kotlin.test.*
+import torrentsearch.models.Category
+import torrentsearch.models.TorrentQuery
+import torrentsearch.serverWith
+import torrentsearch.success
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 internal const val NYAA_EMPTY_PAGE = """<!DOCTYPE html><html><head><title>zzz :: Nyaa</title></head><body>
@@ -30,7 +36,8 @@ class NyaaProviderTest {
 
     private val hash = "dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c"
     private val file = """<a href="/download/1.torrent"><i class="fa fa-download"></i></a>"""
-    private val magnet = """<a href="magnet:?xt=urn:btih:$hash&amp;dn=Bunny&amp;tr=udp"><i class="fa fa-magnet"></i></a>"""
+    private val magnet =
+        """<a href="magnet:?xt=urn:btih:$hash&amp;dn=Bunny&amp;tr=udp"><i class="fa fa-magnet"></i></a>"""
     private val comments = """<a href="/view/1#comments" class="comments" title="3 comments"><i></i>3</a>"""
 
     @Test
@@ -77,7 +84,8 @@ class NyaaProviderTest {
 
     @Test
     fun theLastPageHasNoMoreResults() = runTest {
-        val body = page(row(1, "default", "1_2", "", "1 GiB", magnet), info = "Displaying results 76-76 out of 76 results.")
+        val body =
+            page(row(1, "default", "1_2", "", "1 GiB", magnet), info = "Displaying results 76-76 out of 76 results.")
         val provider = NyaaProvider(serverWith(body).client)
         assertTrue(provider.search(TorrentQuery("bunny", page = 1)).success().hasMoreResults)
         assertFalse(provider.search(TorrentQuery("bunny", page = 2)).success().hasMoreResults)
@@ -96,7 +104,9 @@ class NyaaProviderTest {
         val provider = NyaaProvider(server.client)
         provider.search(TorrentQuery("Show", category = Category.ANIME, season = 1, episode = 2, page = 3))
         provider.latest(Category.BOOKS, page = 2)
-        val (search, latest) = server.urls
+        val urls = server.urls
+        val search = urls[0]
+        val latest = urls[1]
         assertEquals("Show S01E02", search.parameters["q"])
         assertEquals("1_0", search.parameters["c"])
         assertEquals("3", search.parameters["p"])

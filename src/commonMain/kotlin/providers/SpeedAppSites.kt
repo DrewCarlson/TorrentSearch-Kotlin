@@ -1,10 +1,21 @@
 package torrentsearch.providers
 
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 internal val speedAppSites = listOf(
     apiTracker(
-        "retroflix", "RetroFlix",
+        "retroflix",
+        "RetroFlix",
         addresses = listOf("https://retroflix.club"),
         legacyHosts = setOf("retroflix.net"),
         categories = mapOf(
@@ -18,7 +29,8 @@ internal val speedAppSites = listOf(
         options = TrackerOptions(seedMinutes = 7200),
     ),
     apiTracker(
-        "speedapp", "SpeedApp.io",
+        "speedapp",
+        "SpeedApp.io",
         addresses = listOf("https://speedapp.io"),
         categories = mapOf(
             MOVIES to listOf(2, 7, 8, 10, 17, 24, 29, 35, 38, 57, 59, 61),

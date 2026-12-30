@@ -1,9 +1,17 @@
 package torrentsearch.providers
 
 import kotlinx.coroutines.test.runTest
-import torrentsearch.*
-import torrentsearch.models.*
-import kotlin.test.*
+import torrentsearch.models.Category
+import torrentsearch.models.Protocol
+import torrentsearch.models.TorrentQuery
+import torrentsearch.serverWith
+import torrentsearch.success
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class PirateBayProviderTest {

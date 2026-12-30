@@ -2,7 +2,11 @@ package torrentsearch
 
 import torrentsearch.models.TorrentDescription
 import torrentsearch.models.TorrentQuery
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 
 class TorrentQueryTest {
 

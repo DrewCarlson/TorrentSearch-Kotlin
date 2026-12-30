@@ -2,7 +2,10 @@ package torrentsearch.providers
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import torrentsearch.internal.*
+import torrentsearch.internal.hasNextPage
+import torrentsearch.internal.int
+import torrentsearch.internal.releases
+import torrentsearch.internal.text
 import torrentsearch.models.ProviderResult
 import torrentsearch.models.TorrentDescription
 
@@ -24,7 +27,11 @@ internal inline fun JsonArray.releasePage(
         else -> null
     }
     return ProviderResult.Success(
-        name, results, page = page, pageSize = size, totalTorrents = total ?: results.size,
+        name,
+        results,
+        page = page,
+        pageSize = size,
+        totalTorrents = total ?: results.size,
         requiresResolution = requiresResolution,
         hasMoreResults = hasNextPage(page, size, this.size, total, metadata?.int("last_page"), next),
     )

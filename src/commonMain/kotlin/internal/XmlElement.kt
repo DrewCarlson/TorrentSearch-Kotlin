@@ -1,9 +1,6 @@
 package torrentsearch.internal
 
-internal class XmlElement(
-    val name: String,
-    val attributes: Map<String, String>,
-) {
+internal class XmlElement(val name: String, val attributes: Map<String, String>) {
     val children = mutableListOf<XmlElement>()
     private val content = StringBuilder()
 
@@ -42,15 +39,20 @@ internal fun parseXml(source: String): XmlElement? {
                 open.lastOrNull()?.append(source.substring(start + 9, end))
                 end + 3
             }
+
             source.startsWith("<!--", start) -> source.endOf("-->", start + 4) ?: return null
+
             source.startsWith("<?", start) -> source.endOf("?>", start) ?: return null
+
             source.startsWith("<!", start) -> source.endOf(">", start) ?: return null
+
             source.startsWith("</", start) -> {
                 val end = source.endOf(">", start) ?: return null
                 val name = source.substring(start + 2, end - 1).trim()
                 if (open.removeLastOrNull()?.name != name) return null
                 end
             }
+
             else -> {
                 if (root != null && open.isEmpty()) return null
                 val end = source.endOfTag(start) ?: return null
@@ -82,8 +84,7 @@ private fun readTag(tag: String): XmlElement? {
     return XmlElement(name, attributes)
 }
 
-private fun String.endOf(text: String, from: Int): Int? =
-    indexOf(text, from).takeIf { it >= 0 }?.plus(text.length)
+private fun String.endOf(text: String, from: Int): Int? = indexOf(text, from).takeIf { it >= 0 }?.plus(text.length)
 
 /** The end of a tag, whose attributes may contain a ">". */
 private fun String.endOfTag(from: Int): Int? {
@@ -106,10 +107,15 @@ private fun decodeXml(text: String): String {
     return ENTITY.replace(text) { match ->
         when (val entity = match.groupValues[1]) {
             "amp" -> "&"
+
             "lt" -> "<"
+
             "gt" -> ">"
+
             "quot" -> "\""
+
             "apos" -> "'"
+
             else -> {
                 val code = when {
                     entity.startsWith("#x") -> entity.drop(2).toIntOrNull(16)
@@ -124,9 +130,11 @@ private fun decodeXml(text: String): String {
 
 private fun codePointToString(code: Int): String? = when (code) {
     in 1..0xD7FF, in 0xE000..0xFFFF -> code.toChar().toString()
+
     in 0x10000..0x10FFFF -> {
         val offset = code - 0x10000
         charArrayOf((0xD800 + (offset shr 10)).toChar(), (0xDC00 + (offset and 0x3FF)).toChar()).concatToString()
     }
+
     else -> null
 }

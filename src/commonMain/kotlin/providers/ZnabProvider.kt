@@ -1,13 +1,11 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.basicAuth
 import io.ktor.client.request.bearerAuth
-import io.ktor.http.HttpHeaders
-import io.ktor.http.Url
-import kotlin.io.encoding.Base64
 import io.ktor.client.request.parameter
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.takeFrom
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -15,8 +13,36 @@ import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.SearchMode
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.XmlElement
+import torrentsearch.internal.cleanBaseUrl
+import torrentsearch.internal.findInfoHash
+import torrentsearch.internal.forEachEntry
+import torrentsearch.internal.hasNextPage
+import torrentsearch.internal.int
+import torrentsearch.internal.localLink
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.normalizeInfoHash
+import torrentsearch.internal.obj
+import torrentsearch.internal.pageOffset
+import torrentsearch.internal.parseCount
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.parseMailDate
+import torrentsearch.internal.parseXml
+import torrentsearch.internal.releases
+import torrentsearch.internal.takeIfWebAddress
+import torrentsearch.internal.text
+import torrentsearch.models.Category
+import torrentsearch.models.CredentialField
+import torrentsearch.models.DownloadRequest
+import torrentsearch.models.Protocol
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.SearchParam
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
+import kotlin.io.encoding.Base64
 
 private const val MOVIES = "2000,2010,2020,2030,2040,2045,2050,2060"
 private const val TV = "5000,5020,5030,5040,5045,5050,5060,5070,5080"
@@ -151,7 +177,10 @@ internal fun znabDefinition(
         resultsPerPage = pageSize,
         capabilities = ProviderCapabilities(
             searchParams = params.keys + setOf(
-                SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR,
+                SearchParam.SEASON,
+                SearchParam.EPISODE,
+                SearchParam.AIR_DATE,
+                SearchParam.YEAR,
             ),
             categories = mapping.keys,
             latestCategories = mapping.keys,
@@ -162,7 +191,9 @@ internal fun znabDefinition(
         serviceId = serviceId,
         optionalCredentials = if (!requiresApiKey && options.key != KeyLocation.NONE) {
             setOf(CredentialField.API_KEY)
-        } else emptySet(),
+        } else {
+            emptySet()
+        },
         movieCategories = MOVIE_CATEGORIES,
         movieSearch = movieIds,
         showSearch = showIds,
@@ -189,16 +220,23 @@ internal class ZnabProvider(
         val file = super.downloadRequest(torrent) ?: return null
         if (!options.basic) return file
         val url = Url(baseUrl).localLink(file.url) ?: return null
-        val user = username ?: return null
-        val secret = password ?: return null
+        val authorization = basicAuthorization() ?: return null
+        return DownloadRequest(url.toString(), mapOf(HttpHeaders.Authorization to authorization))
+    }
+
+    private fun basicAuthorization(): String? {
+        val user = username
+        val secret = password
+        if (user.isNullOrBlank() || secret.isNullOrEmpty()) return null
         val token = Base64.encode("$user:$secret".encodeToByteArray())
-        return DownloadRequest(url.toString(), mapOf(HttpHeaders.Authorization to "Basic $token"))
+        return "Basic $token"
     }
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         requireCategory(query.category)?.let { return it }
         val parameters = findParameters(query) ?: return ProviderResult.Error.InvalidQueryError(
-            name, "$name requires a title or a supported ID",
+            name,
+            "$name requires a title or a supported ID",
         )
         return load(parameters, query.category, query.page, query.limit)
     }
@@ -227,16 +265,21 @@ internal class ZnabProvider(
         return when {
             isShow && !options.episodes && (season != null || airDate != null) ->
                 mapOf("t" to "search", "q" to (query.searchText() ?: return null))
+
             isShow -> buildMap {
                 put("t", mode)
                 when {
                     tvdbId != null && SearchParam.TVDB_ID in ids -> put("tvdbid", tvdbId.toString())
+
                     imdbId != null && SearchParam.IMDB_ID in ids -> put("imdbid", imdbId)
+
                     tmdbId != null && SearchParam.TMDB_ID in ids -> put("tmdbid", tmdbId.toString())
+
                     text != null -> {
                         if (options.textSearch && season == null && airDate == null) put("t", "search")
                         put("q", text)
                     }
+
                     else -> return null
                 }
                 if (airDate != null) {
@@ -249,17 +292,27 @@ internal class ZnabProvider(
                     query.episode?.let { put("ep", it.toString()) }
                 }
             }
-            imdbId != null && SearchParam.IMDB_ID in ids -> mapOf("t" to mode, searchParams.getValue(SearchParam.IMDB_ID) to imdbId)
-            tmdbId != null && SearchParam.TMDB_ID in ids -> mapOf("t" to mode, searchParams.getValue(SearchParam.TMDB_ID) to tmdbId.toString())
+
+            imdbId != null && SearchParam.IMDB_ID in ids -> mapOf(
+                "t" to mode,
+                searchParams.getValue(SearchParam.IMDB_ID) to imdbId,
+            )
+
+            tmdbId != null && SearchParam.TMDB_ID in ids -> mapOf(
+                "t" to mode,
+                searchParams.getValue(SearchParam.TMDB_ID) to tmdbId.toString(),
+            )
+
             text != null -> buildMap {
                 put("t", if (query.category == Category.MOVIES && !options.textSearch) mode else "search")
                 if (options.year && query.year != null) {
                     put("q", text)
                     put("year", query.year.toString())
                 } else {
-                    put("q", query.searchText()!!)
+                    put("q", query.searchText(text))
                 }
             }
+
             else -> null
         }
     }
@@ -272,39 +325,41 @@ internal class ZnabProvider(
     ): ProviderResult {
         if (page < 1) return ProviderResult.Error.InvalidQueryError(name, "Page must be positive")
         val key = apiKey
-        if (key == null && capabilities.requiresApiKey) return ProviderResult.Error.LoginRefused(name, "$name requires an API key")
+        if (key == null && capabilities.requiresApiKey) {
+            return ProviderResult.Error.LoginRefused(name, "$name requires an API key")
+        }
         if (!capabilities.hasSearchPages && page > 1) return ProviderResult.Success(name, emptyList(), page = page)
         val pageSize = pageSize(limit)
         val offset = pageOffset(page, pageSize)
         if (offset > Int.MAX_VALUE - pageSize) return ProviderResult.Error.InvalidQueryError(name, "Page is too large")
-        val user = username
-        val secret = password
-        if (options.basic && (user.isNullOrBlank() || secret.isNullOrEmpty())) {
+        val authorization = if (options.basic) basicAuthorization() else null
+        if (options.basic && authorization == null) {
             return ProviderResult.Error.LoginRefused(name, "$name requires an account")
         }
-        val (body, error) = httpGet(httpClient) {
-            if (options.basic) basicAuth(user!!, secret!!)
+        val body = httpGet(httpClient) {
+            if (authorization != null) headers[HttpHeaders.Authorization] = authorization
             url.takeFrom(baseUrl + (options.feeds[category] ?: searchPath))
             if (options.feeds.isNotEmpty()) {
                 parameters["q"]?.let { parameter("q", it) }
                 return@httpGet
             }
-            parameters.forEach { (name, value) -> parameter(name, value) }
+            parameters.forEach { parameter(it.key, it.value) }
             if (!options.json) parameter("extended", "1")
             if (options.filterCategories) {
                 categories[category]?.ifEmpty { null }?.let { parameter("cat", it) }
             }
             parameter(searchParams.getValue(SearchParam.LIMIT), pageSize)
             parameter(searchParams.getValue(SearchParam.PAGE), offset)
-            options.extra.forEach { (field, value) -> parameter(field, value) }
-            if (key != null) when (options.key) {
-                KeyLocation.QUERY -> parameter("apikey", key)
-                KeyLocation.HEADER -> headers["X-API-Key"] = key
-                KeyLocation.BEARER -> bearerAuth(key)
-                KeyLocation.NONE -> Unit
+            options.extra.forEach { parameter(it.key, it.value) }
+            if (key != null) {
+                when (options.key) {
+                    KeyLocation.QUERY -> parameter("apikey", key)
+                    KeyLocation.HEADER -> headers["X-API-Key"] = key
+                    KeyLocation.BEARER -> bearerAuth(key)
+                    KeyLocation.NONE -> Unit
+                }
             }
-        }
-        if (body == null) return error!!
+        }.bodyOrElse { return it }
 
         if (options.json && body.trimStart().startsWith("{")) {
             val feed = parseJson(body) as? JsonObject
@@ -343,7 +398,9 @@ internal class ZnabProvider(
             providerName = name,
             torrents = if (options.localFilter && category != null && category != Category.ALL) {
                 results.filter { it.category == category }
-            } else results,
+            } else {
+                results
+            },
             page = page,
             pageSize = pageSize,
             totalTorrents = total ?: (offset + results.size).toInt(),
@@ -389,8 +446,11 @@ internal class ZnabProvider(
         return when {
             code == 429 || code in 500..599 || "limit reached" in description.lowercase() ->
                 ProviderResult.Error.RateLimited(name, message)
+
             code in 100..199 -> ProviderResult.Error.LoginRefused(name, message)
+
             code in 200..299 -> ProviderResult.Error.InvalidQueryError(name, message)
+
             else -> ProviderResult.Error.RequestError(name, HttpStatusCode.OK, body = null, message = message)
         }
     }
@@ -401,8 +461,10 @@ internal class ZnabProvider(
         val mime = if (torrent) "application/x-bittorrent" else "application/x-nzb"
         val file = item.children.firstOrNull { it.name == "enclosure" && it.attributes["type"] == mime }
             ?: item.children.firstOrNull {
-                it.name == "enclosure" && (it.attributes["type"].isNullOrEmpty() ||
-                    (torrent && it.attributes["url"]?.startsWith("magnet:?", true) == true))
+                it.name == "enclosure" && (
+                    it.attributes["type"].isNullOrEmpty() ||
+                        (torrent && it.attributes["url"]?.startsWith("magnet:?", true) == true)
+                    )
             }
         val enclosure = file?.attributes?.get("url")
         val link = item.child("link")?.text
@@ -424,7 +486,9 @@ internal class ZnabProvider(
 
         val supplied = if (torrent) {
             sequenceOf(find("magneturl"), link, enclosure).filterNotNull().firstOrNull { findInfoHash(it) != null }
-        } else null
+        } else {
+            null
+        }
         val hash = if (torrent) find("infohash")?.let(::normalizeInfoHash) ?: supplied?.let(::findInfoHash) else null
         val isPrivate = if (torrent) privateFlag(find("private")) else null
         val magnet = supplied ?: hash?.let { buildPublicMagnet(it, title, isPrivate) }
@@ -451,11 +515,14 @@ internal class ZnabProvider(
             },
             downloadFactor = find("downloadvolumefactor")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 },
             uploadFactor = find("uploadvolumefactor")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 },
-            minimumRatio = find("minimumratio")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: options.minimumRatio,
+            minimumRatio =
+            find("minimumratio")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: options.minimumRatio,
             minimumSeedMinutes = parseCount(find("minimumseedtime"))?.let { it / 60 + if (it % 60 == 0) 0 else 1 }
                 ?: options.seedMinutes,
-            size = (find("size") ?: item.child("size")?.text ?: item.child("fileSize")?.text
-                ?: file?.attributes?.get("length"))?.toLongOrNull()?.takeIf { it > 0 },
+            size = (
+                find("size") ?: item.child("size")?.text ?: item.child("fileSize")?.text
+                    ?: file?.attributes?.get("length")
+                )?.toLongOrNull()?.takeIf { it > 0 },
             // The day it was posted counts for the retention, not the day the site found it.
             publishedAt = (find("usenetdate") ?: item.child("pubDate")?.text)?.let(::parseMailDate),
             grabs = parseCount(find("grabs")),
@@ -478,7 +545,7 @@ internal class ZnabProvider(
     }
 
     private val categoryById = buildMap {
-        for ((category, ids) in categories) {
+        categories.forEachEntry { category, ids ->
             if (category != Category.ALL && (category != Category.VIDEO || options.feeds.isNotEmpty())) {
                 for (id in ids.split(',')) put(id, category)
             }

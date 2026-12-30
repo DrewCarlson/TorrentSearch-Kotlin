@@ -1,6 +1,18 @@
 package torrentsearch
 
-import torrentsearch.models.*
+import torrentsearch.models.Category
+import torrentsearch.models.Download
+import torrentsearch.models.DownloadRequest
+import torrentsearch.models.MagnetDownload
+import torrentsearch.models.Protocol
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ReleaseReference
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.SearchParam
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 
 /**
  * [TorrentProvider]s define how to communicate with a single torrent provider.
@@ -35,10 +47,6 @@ public interface TorrentProvider : AutoCloseable {
     public val capabilities: ProviderCapabilities
         get() = ProviderCapabilities(searchParams.keys, categories.keys)
 
-    /** The Provider's path to acquire a token. */
-    @Deprecated("No provider uses tokens")
-    public val tokenPath: String get() = ""
-
     /** The Provider's path to search data. */
     public val searchPath: String
 
@@ -69,9 +77,8 @@ public interface TorrentProvider : AutoCloseable {
      *
      * @see ProviderCapabilities.latestCategories for the supported categories.
      */
-    public suspend fun latest(category: Category = Category.ALL, page: Int = 1): ProviderResult {
-        return ProviderResult.Error.InvalidQueryError(name, "$name has no list of the newest entries")
-    }
+    public suspend fun latest(category: Category = Category.ALL, page: Int = 1): ProviderResult =
+        ProviderResult.Error.InvalidQueryError(name, "$name has no list of the newest entries")
 
     /**
      * Resolve missing details such as the torrent hash/magnetUrl for
@@ -83,9 +90,8 @@ public interface TorrentProvider : AutoCloseable {
      *
      * @see TorrentDescription.isResolved to determine if a torrent needs additional resolution.
      */
-    public suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult {
-        return ResolveResult.Success(name, torrents)
-    }
+    public suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult =
+        ResolveResult.Success(name, torrents)
 
     /** Refresh a saved release using this account, returning all variants unless one was selected. */
     public suspend fun resolve(reference: ReleaseReference): ResolveResult = reference.resolveWith(this)
@@ -94,8 +100,11 @@ public interface TorrentProvider : AutoCloseable {
     public fun download(torrent: TorrentDescription): Download? {
         if (!torrent.provider.equals(name, true) || protocol != torrent.protocol) return null
         val link = torrent.preferredDownloadUrl(access) ?: return null
-        return if (protocol == Protocol.TORRENT && link == torrent.magnetUrl) MagnetDownload(link)
-        else downloadRequest(torrent)
+        return if (protocol == Protocol.TORRENT && link == torrent.magnetUrl) {
+            MagnetDownload(link)
+        } else {
+            downloadRequest(torrent)
+        }
     }
 
     /** Call after resolving a selected file. Magnets do not need HTTP. */

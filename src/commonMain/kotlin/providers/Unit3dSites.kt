@@ -3,7 +3,19 @@ package torrentsearch.providers
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.models.Category
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private fun tracker(
     id: String,
@@ -31,7 +43,9 @@ private val moviesAndTv = mapOf(MOVIES to listOf(1), TV to listOf(2))
 
 internal val unit3dSites = listOf(
     tracker(
-        "0dayfiles", "0DayFiles", "0dayfiles.net",
+        "0dayfiles",
+        "0DayFiles",
+        "0dayfiles.net",
         categories = mapOf(
             MOVIES to listOf(9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 58, 62, 63),
             TV to listOf(21, 22, 23, 25, 26, 28, 30, 31, 32, 59),
@@ -52,7 +66,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "3dvault", "3D Vault", "3dvault.org",
+        "3dvault",
+        "3D Vault",
+        "3dvault.org",
         categories = moviesAndTv,
         options = Unit3dOptions(
             minimumRatio = 1.0,
@@ -60,7 +76,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "aither", "Aither", "aither.cc",
+        "aither",
+        "Aither",
+        "aither.cc",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 9),
@@ -68,12 +86,16 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 7200),
     ),
     tracker(
-        "animecove", "AnimeCove", "animecove.moe",
+        "animecove",
+        "AnimeCove",
+        "animecove.moe",
         categories = moviesAndTv,
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "animeworld", "AnimeWorld", "animeworld.cx",
+        "animeworld",
+        "AnimeWorld",
+        "animeworld.cx",
         categories = mapOf(
             MOVIES to listOf(1, 8, 13),
             ANIME to listOf(2),
@@ -92,7 +114,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "arabicsource", "ArabicSource", "arabicsource.net",
+        "arabicsource",
+        "ArabicSource",
+        "arabicsource.net",
         categories = mapOf(
             MOVIES to listOf(1, 2, 3, 4, 9, 14, 21),
             TV to listOf(5, 6, 7, 8, 22),
@@ -106,7 +130,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "asiancinema", "AsianCinema", "eiga.moi",
+        "asiancinema",
+        "AsianCinema",
+        "eiga.moi",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -115,9 +141,12 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "bitporn", "BitPorn", "bitporn.eu",
+        "bitporn",
+        "BitPorn",
+        "bitporn.eu",
         categories = mapOf(
-            XXX to listOf(4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55),
+            XXX to
+                (4..55).toList(),
         ),
         language = "hu-HU",
         options = Unit3dOptions(
@@ -128,7 +157,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "blutopia", "Blutopia", "blutopia.cc",
+        "blutopia",
+        "Blutopia",
+        "blutopia.cc",
         categories = mapOf(
             MOVIES to listOf(1, 3, 5),
             OTHER to listOf(8),
@@ -138,7 +169,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "capybarabr", "CapybaraBR", "capybarabr.com",
+        "capybarabr",
+        "CapybaraBR",
+        "capybarabr.com",
         categories = mapOf(
             MOVIES to listOf(1, 6),
             TV to listOf(2, 8),
@@ -153,7 +186,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "cinematik", "Cinematik", "cinematik.net",
+        "cinematik",
+        "Cinematik",
+        "cinematik.net",
         categories = mapOf(
             MOVIES to listOf(1, 3, 5, 6),
             TV to listOf(2, 4),
@@ -162,7 +197,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "clearjav", "ClearJAV", "clearjav.com",
+        "clearjav",
+        "ClearJAV",
+        "clearjav.com",
         categories = mapOf(
             XXX to listOf(1),
         ),
@@ -174,7 +211,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "concertos", "Concertos", "concertos.live",
+        "concertos",
+        "Concertos",
+        "concertos.live",
         categories = mapOf(
             MOVIES to listOf(1, 4, 7, 8),
             MUSIC to listOf(2, 5),
@@ -184,7 +223,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "danishbits", "DanishBits", "danishbits.me",
+        "danishbits",
+        "DanishBits",
+        "danishbits.me",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -202,7 +243,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "darkpeers", "Darkpeers", "darkpeers.org",
+        "darkpeers",
+        "Darkpeers",
+        "darkpeers.org",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -220,7 +263,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "datascene", "DataScene", "datascene.xyz",
+        "datascene",
+        "DataScene",
+        "datascene.xyz",
         categories = mapOf(
             MOVIES to listOf(1, 11, 12, 14, 15, 19, 20, 23, 27, 28),
             TV to listOf(2, 10, 18, 22, 25, 26, 29, 30, 31, 32, 33),
@@ -235,7 +280,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 2880),
     ),
     tracker(
-        "deep-water", "Deep-Water", "deep-water.info",
+        "deep-water",
+        "Deep-Water",
+        "deep-water.info",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 4, 5),
@@ -246,7 +293,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "desitorrents", "DesiTorrents", "torrent.desi",
+        "desitorrents",
+        "DesiTorrents",
+        "torrent.desi",
         mirrors = listOf("https://desitorrents.rocks", "https://desitorrents.tv"),
         categories = mapOf(
             MOVIES to listOf(1),
@@ -257,7 +306,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "dreadvault", "DreadVault", "dreadvault.org",
+        "dreadvault",
+        "DreadVault",
+        "dreadvault.org",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -268,7 +319,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 7200),
     ),
     tracker(
-        "emuwarez", "eMuwarez", "emu-warez.com",
+        "emuwarez",
+        "eMuwarez",
+        "emu-warez.com",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -284,7 +337,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "f1carreras", "F1Carreras", "f1carreras.xyz",
+        "f1carreras",
+        "F1Carreras",
+        "f1carreras.xyz",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13),
@@ -297,7 +352,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "funzone", "funZone", "myfunzone.org",
+        "funzone",
+        "funZone",
+        "myfunzone.org",
         categories = mapOf(
             MOVIES to listOf(1, 3, 11, 12, 20, 22, 23, 29, 32, 33, 34, 35),
             TV to listOf(2, 9, 25, 30),
@@ -316,7 +373,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "g3minitr4ck3r", "G3MINI TR4CK3R", "gemini-tracker.org",
+        "g3minitr4ck3r",
+        "G3MINI TR4CK3R",
+        "gemini-tracker.org",
         categories = mapOf(
             MOVIES to listOf(1, 7, 13),
             TV to listOf(2, 10, 15),
@@ -332,7 +391,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 2880),
     ),
     tracker(
-        "generationfree", "Generation-Free", "generation-free.org",
+        "generationfree",
+        "Generation-Free",
+        "generation-free.org",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 8),
@@ -345,7 +406,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "hawke-uno", "hawke-uno", "hawke.uno",
+        "hawke-uno",
+        "hawke-uno",
+        "hawke.uno",
         categories = moviesAndTv,
         options = Unit3dOptions(
             episodes = false,
@@ -357,7 +420,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "hd-unit3d", "HD-UNiT3D", "hd-united.vn",
+        "hd-unit3d",
+        "HD-UNiT3D",
+        "hd-united.vn",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -366,7 +431,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "hdolimpo", "HD-Olimpo", "hd-olimpo.club",
+        "hdolimpo",
+        "HD-Olimpo",
+        "hd-olimpo.club",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -377,7 +444,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 5760),
     ),
     tracker(
-        "hdtorrentsit", "HDTorrents.it", "hdtorrents.eu",
+        "hdtorrentsit",
+        "HDTorrents.it",
+        "hdtorrents.eu",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -388,7 +457,9 @@ internal val unit3dSites = listOf(
         language = "it-IT",
     ),
     tracker(
-        "hdzero", "HDZero", "hdzero.org",
+        "hdzero",
+        "HDZero",
+        "hdzero.org",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 5, 12, 13),
@@ -403,7 +474,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "hellenic-hd", "HELLENIC-HD", "hellenic-hd.cc",
+        "hellenic-hd",
+        "HELLENIC-HD",
+        "hellenic-hd.cc",
         categories = mapOf(
             MOVIES to listOf(1, 20),
             TV to listOf(2, 14, 21),
@@ -416,7 +489,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 20160),
     ),
     tracker(
-        "hhd", "HHD", "homiehelpdesk.net",
+        "hhd",
+        "HHD",
+        "homiehelpdesk.net",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -432,7 +507,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "infinityhd", "InfinityHD", "infinityhd.net",
+        "infinityhd",
+        "InfinityHD",
+        "infinityhd.net",
         categories = mapOf(
             MOVIES to listOf(1, 4),
             TV to listOf(2),
@@ -442,7 +519,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 7200),
     ),
     tracker(
-        "itatorrents", "ItaTorrents", "itatorrents.xyz",
+        "itatorrents",
+        "ItaTorrents",
+        "itatorrents.xyz",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -459,7 +538,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "jme-reunit3d", "JME-REUNIT3D", "jme-reunit3d.de",
+        "jme-reunit3d",
+        "JME-REUNIT3D",
+        "jme-reunit3d.de",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 7),
@@ -490,7 +571,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "jptv4us", "JPTV4us", "jptv4.us",
+        "jptv4us",
+        "JPTV4us",
+        "jptv4.us",
         categories = mapOf(
             ANIME to listOf(1, 2),
             DOCUMENTARIES to listOf(3),
@@ -503,7 +586,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "lastdigitalunderground", "Last Digital Underground", "theldu.to",
+        "lastdigitalunderground",
+        "Last Digital Underground",
+        "theldu.to",
         categories = mapOf(
             MOVIES to listOf(1, 8, 12, 17, 18, 19, 21, 24, 25, 27, 33, 42, 87),
             TV to listOf(2, 20, 31, 35, 38, 41),
@@ -522,7 +607,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "lat-team", "Lat-Team", "lat-team.com",
+        "lat-team",
+        "Lat-Team",
+        "lat-team.com",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 8, 16, 20, 22),
@@ -541,7 +628,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "locadora", "Locadora", "locadora.cc",
+        "locadora",
+        "Locadora",
+        "locadora.cc",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -552,7 +641,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "lst", "LST", "lst.gg",
+        "lst",
+        "LST",
+        "lst.gg",
         categories = mapOf(
             MOVIES to listOf(1, 11),
             TV to listOf(2),
@@ -567,12 +658,16 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "luminarr", "Luminarr", "luminarr.me",
+        "luminarr",
+        "Luminarr",
+        "luminarr.me",
         categories = moviesAndTv,
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "malayabits", "Malayabits", "malayabits.cc",
+        "malayabits",
+        "Malayabits",
+        "malayabits.cc",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -582,7 +677,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 1440),
     ),
     tracker(
-        "midnightscene", "MidnightScene", "midnightscene.cc",
+        "midnightscene",
+        "MidnightScene",
+        "midnightscene.cc",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -592,7 +689,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 2880),
     ),
     tracker(
-        "milnueve", "Milnueve", "tracker.milnueve.cc",
+        "milnueve",
+        "Milnueve",
+        "tracker.milnueve.cc",
         categories = mapOf(
             MOVIES to listOf(1, 3, 7, 10),
             TV to listOf(2, 14),
@@ -610,7 +709,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "monikadesign", "MonikaDesign", "monikadesign.uk",
+        "monikadesign",
+        "MonikaDesign",
+        "monikadesign.uk",
         categories = mapOf(
             ANIME to listOf(8, 11),
             MOVIES to listOf(1, 5, 6, 7),
@@ -625,7 +726,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "nightbloom", "NightBloom", "nightbloom.cx",
+        "nightbloom",
+        "NightBloom",
+        "nightbloom.cx",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -637,7 +740,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "nirvana", "Nirvana", "nirvana.li",
+        "nirvana",
+        "Nirvana",
+        "nirvana.li",
         categories = mapOf(
             MOVIES to listOf(1, 6, 8),
             TV to listOf(2),
@@ -648,7 +753,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "nobs", "NOBS", "nobs.rawsmoke.net",
+        "nobs",
+        "NOBS",
+        "nobs.rawsmoke.net",
         categories = mapOf(
             MOVIES to listOf(1, 4),
             TV to listOf(2),
@@ -661,7 +768,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 5760),
     ),
     tracker(
-        "nordicbytes", "NordicBytes", "nordicbytes.org",
+        "nordicbytes",
+        "NordicBytes",
+        "nordicbytes.org",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -678,7 +787,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "nordicquality", "NordicQuality", "nordicq.org",
+        "nordicquality",
+        "NordicQuality",
+        "nordicq.org",
         categories = mapOf(
             AUDIOBOOKS to listOf(8),
             BOOKS to listOf(7),
@@ -695,7 +806,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "oldtoonsworld", "OldToonsWorld", "oldtoons.world",
+        "oldtoonsworld",
+        "OldToonsWorld",
+        "oldtoons.world",
         categories = mapOf(
             MOVIES to listOf(1, 7),
             TV to listOf(2, 6),
@@ -707,12 +820,16 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 2880),
     ),
     tracker(
-        "onlyencodes", "OnlyEncodes+", "onlyencodes.cc",
+        "onlyencodes",
+        "OnlyEncodes+",
+        "onlyencodes.cc",
         categories = moviesAndTv,
         options = Unit3dOptions(seedMinutes = 2880),
     ),
     tracker(
-        "parabellumhd", "ParabellumHD", "parabellumhd.cx",
+        "parabellumhd",
+        "ParabellumHD",
+        "parabellumhd.cx",
         categories = mapOf(
             MOVIES to listOf(1, 7, 9, 11, 12),
             TV to listOf(2, 8, 13),
@@ -726,7 +843,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "peergarden", "PeerGarden", "peergarden.org",
+        "peergarden",
+        "PeerGarden",
+        "peergarden.org",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 10),
@@ -743,7 +862,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "podzemlje", "Podzemlje", "podzemlje.net",
+        "podzemlje",
+        "Podzemlje",
+        "podzemlje.net",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -755,7 +876,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "polishtorrent", "Polish Torrent", "polishtorrent.top",
+        "polishtorrent",
+        "Polish Torrent",
+        "polishtorrent.top",
         categories = mapOf(
             APPS to listOf(6),
             AUDIOBOOKS to listOf(25),
@@ -770,7 +893,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 14400),
     ),
     tracker(
-        "portugas", "Portugas", "portugas.org",
+        "portugas",
+        "Portugas",
+        "portugas.org",
         categories = mapOf(
             MOVIES to listOf(1, 10),
             TV to listOf(2),
@@ -785,9 +910,17 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "racing4everyone", "Racing4Everyone", "racing4everyone.eu",
+        "racing4everyone",
+        "Racing4Everyone",
+        "racing4everyone.eu",
         categories = mapOf(
-            TV to listOf(1, 3, 22, 23, 24, 25, 26, 31, 32, 50, 56, 57, 58, 60, 61, 62, 63, 67, 68, 69, 71, 72, 73, 74, 76, 77, 78, 80, 81, 82, 83, 84, 85, 86),
+            TV to
+                listOf(
+                    1, 3, 22, 23, 24, 25, 26, 31, 32,
+                    50, 56, 57, 58, 60, 61, 62, 63, 67,
+                    68, 69, 71, 72, 73, 74, 76, 77, 78,
+                    80, 81, 82, 83, 84, 85, 86,
+                ),
         ),
         options = Unit3dOptions(
             ids = false,
@@ -796,7 +929,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "rastastugan", "Rastastugan", "rastastugan.org",
+        "rastastugan",
+        "Rastastugan",
+        "rastastugan.org",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 10),
@@ -814,7 +949,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "reelflix", "ReelFLiX", "reelflix.cc",
+        "reelflix",
+        "ReelFLiX",
+        "reelflix.cc",
         categories = mapOf(
             MOVIES to listOf(1),
         ),
@@ -824,7 +961,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "retromoviesclub", "RetroMoviesClub", "retro-movies.club",
+        "retromoviesclub",
+        "RetroMoviesClub",
+        "retro-movies.club",
         categories = mapOf(
             MOVIES to listOf(1),
         ),
@@ -835,13 +974,17 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "rockethd", "RocketHD", "rocket-hd.cc",
+        "rockethd",
+        "RocketHD",
+        "rocket-hd.cc",
         categories = moviesAndTv,
         language = "de-DE",
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "sagmire", "Sagmire", "sagmire.org",
+        "sagmire",
+        "Sagmire",
+        "sagmire.org",
         categories = mapOf(
             XXX to listOf(10),
         ),
@@ -852,7 +995,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "samaritano", "SAMARITANO", "samaritano.cc",
+        "samaritano",
+        "SAMARITANO",
+        "samaritano.cc",
         categories = mapOf(
             MOVIES to listOf(1, 13),
             TV to listOf(2, 14),
@@ -869,7 +1014,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "sapibr", "SAPIbr", "sapibr.com",
+        "sapibr",
+        "SAPIbr",
+        "sapibr.com",
         categories = mapOf(
             BOOKS to listOf(1, 6),
             TV to listOf(2, 11),
@@ -888,7 +1035,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "seedcore", "SeedCore", "seedcore.net",
+        "seedcore",
+        "SeedCore",
+        "seedcore.net",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -904,7 +1053,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "seedpool", "seedpool", "seedpool.org",
+        "seedpool",
+        "seedpool",
+        "seedpool.org",
         categories = mapOf(
             TV to listOf(2, 8, 13, 20),
             MOVIES to listOf(1, 6, 10),
@@ -919,9 +1070,14 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 14400),
     ),
     tracker(
-        "sextorrent", "SexTorrent", "sextorrent.myds.me",
+        "sextorrent",
+        "SexTorrent",
+        "sextorrent.myds.me",
         categories = mapOf(
-            XXX to listOf(4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48),
+            XXX to buildList {
+                addAll(4..33)
+                addAll(36..48)
+            },
             GAMES to listOf(34),
             BOOKS to listOf(3, 35),
             MOVIES to listOf(1),
@@ -932,7 +1088,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "shadow", "Shadow", "shadow.vip3ra.org",
+        "shadow",
+        "Shadow",
+        "shadow.vip3ra.org",
         categories = mapOf(
             MOVIES to listOf(2, 12, 13, 14, 15, 16, 28, 29),
             TV to listOf(11, 17),
@@ -951,7 +1109,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "shareisland", "Shareisland", "shareisland.org",
+        "shareisland",
+        "Shareisland",
+        "shareisland.org",
         categories = mapOf(
             MOVIES to listOf(1, 28),
             TV to listOf(2, 24),
@@ -966,12 +1126,16 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 8640),
     ),
     tracker(
-        "skipthecommercials", "SkipTheCommercials", "skipthecommercials.xyz",
+        "skipthecommercials",
+        "SkipTheCommercials",
+        "skipthecommercials.xyz",
         categories = moviesAndTv,
         options = Unit3dOptions(seedMinutes = 5760),
     ),
     tracker(
-        "sportscora", "SportsCora", "sportscora.com",
+        "sportscora",
+        "SportsCora",
+        "sportscora.com",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -992,9 +1156,12 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "sportshd", "SportsHD", "www.sportshd.online",
+        "sportshd",
+        "SportsHD",
+        "www.sportshd.online",
         categories = mapOf(
-            TV to listOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41),
+            TV to
+                (3..41).toList(),
         ),
         options = Unit3dOptions(
             ids = false,
@@ -1003,7 +1170,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "teamflix", "TeamFlix", "tracker.teamflix.cc",
+        "teamflix",
+        "TeamFlix",
+        "tracker.teamflix.cc",
         categories = mapOf(
             MOVIES to listOf(1, 7),
             ANIME to listOf(8),
@@ -1019,7 +1188,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 6000),
     ),
     tracker(
-        "theleachzone", "TheLeachZone", "tlzdigital.com",
+        "theleachzone",
+        "TheLeachZone",
+        "tlzdigital.com",
         categories = mapOf(
             TV to listOf(2),
             MOVIES to listOf(1),
@@ -1036,7 +1207,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "theoldschool", "The Old School", "theoldschool.cc",
+        "theoldschool",
+        "The Old School",
+        "theoldschool.cc",
         categories = mapOf(
             MOVIES to listOf(1, 6),
             TV to listOf(2, 7, 8, 9, 10),
@@ -1048,7 +1221,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 2880),
     ),
     tracker(
-        "thorhub", "Thor HUB", "thorhub.eu",
+        "thorhub",
+        "Thor HUB",
+        "thorhub.eu",
         categories = mapOf(
             GAMES to listOf(4),
             MOVIES to listOf(1, 5),
@@ -1060,7 +1235,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "torrenteros", "Torrenteros", "torrenteros.org",
+        "torrenteros",
+        "Torrenteros",
+        "torrenteros.org",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -1071,7 +1248,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "torrenthr", "TorrentHR", "www.torrenthr.org",
+        "torrenthr",
+        "TorrentHR",
+        "www.torrenthr.org",
         categories = mapOf(
             ANIME to listOf(31),
             APPS to listOf(1, 38),
@@ -1093,7 +1272,9 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "turkseed", "TurkSeed", "turkseed.com",
+        "turkseed",
+        "TurkSeed",
+        "turkseed.com",
         categories = mapOf(
             MOVIES to listOf(1, 2, 24),
             TV to listOf(5, 6, 18),
@@ -1107,12 +1288,16 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 2880),
     ),
     tracker(
-        "uploadcx", "upload.cx", "upload.cx",
+        "uploadcx",
+        "upload.cx",
+        "upload.cx",
         categories = moviesAndTv,
         options = Unit3dOptions(seedMinutes = 2880),
     ),
     tracker(
-        "upscalevault", "Upscale Vault", "upscalevault.com",
+        "upscalevault",
+        "Upscale Vault",
+        "upscalevault.com",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -1124,13 +1309,17 @@ internal val unit3dSites = listOf(
         ),
     ),
     tracker(
-        "utopia", "UTOPIA", "utp.to",
+        "utopia",
+        "UTOPIA",
+        "utp.to",
         categories = moviesAndTv,
         language = "uk-UA",
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "vietmediaf", "VietMediaF", "tracker.vietmediaf.store",
+        "vietmediaf",
+        "VietMediaF",
+        "tracker.vietmediaf.store",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -1142,7 +1331,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 10080),
     ),
     tracker(
-        "yuscene", "YUSCENE", "yu-scene.net",
+        "yuscene",
+        "YUSCENE",
+        "yu-scene.net",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2, 11),
@@ -1156,7 +1347,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 7200),
     ),
     tracker(
-        "zenith", "Zenith", "znth.cx",
+        "zenith",
+        "Zenith",
+        "znth.cx",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),
@@ -1170,7 +1363,9 @@ internal val unit3dSites = listOf(
         options = Unit3dOptions(seedMinutes = 4320),
     ),
     tracker(
-        "zootoons", "ZooToons", "zootoons.org",
+        "zootoons",
+        "ZooToons",
+        "zootoons.org",
         categories = mapOf(
             MOVIES to listOf(1),
             TV to listOf(2),

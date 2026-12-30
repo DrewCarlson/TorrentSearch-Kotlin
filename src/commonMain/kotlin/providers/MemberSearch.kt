@@ -1,12 +1,25 @@
 package torrentsearch.providers
 
-import io.ktor.http.*
-import kotlinx.serialization.json.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.encodeURLPathPart
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
-import torrentsearch.internal.*
-import torrentsearch.models.*
-import torrentsearch.models.CredentialField.*
+import torrentsearch.internal.failed
+import torrentsearch.internal.int
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.obj
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.parseSize
+import torrentsearch.internal.releases
+import torrentsearch.internal.text
+import torrentsearch.models.Category
+import torrentsearch.models.CredentialField
+import torrentsearch.models.CredentialField.API_KEY
+import torrentsearch.models.CredentialField.PASSKEY
+import torrentsearch.models.TorrentDescription
 
 internal class MemberAuth(
     val required: Set<CredentialField> = cookieFields,
@@ -49,12 +62,17 @@ internal fun memberSearch(
     path, query, category, page, fixedPageSize = page != null, charset = charset, referer = referer,
     post = post, imdbKey = if (imdb) imdbKey ?: query else null, cookie = cookie,
 ) { request ->
-    if (request.imdb) append(imdbKey ?: query, imdbFormat.encode(request.text))
-    else append(query, request.text)
+    if (request.imdb) {
+        append(imdbKey ?: query, imdbFormat.encode(request.text))
+    } else {
+        append(query, request.text)
+    }
     if (category != null) categories(category, request.category)
     fields.forEach { (key, value) -> append(key, value) }
-    if (request.imdb) imdbFields.forEach { (key, value) ->
-        if (value.isEmpty()) remove(key) else set(key, value)
+    if (request.imdb) {
+        imdbFields.forEach { (key, value) ->
+            if (value.isEmpty()) remove(key) else set(key, value)
+        }
     }
     if (page != null) append(page, (if (zeroBased) request.page - 1 else request.page).toString())
 }
@@ -100,7 +118,9 @@ internal class JsonListing(
                 imdbId = normalizeImdbId(row.text("imdb_id") ?: row.text("imdb") ?: row.text("imdbID"))
                 providerCategory = row.text(this@JsonListing.category) ?: row.obj(this@JsonListing.category)?.text("id")
                 downloadFactor = discount?.invoke(row) ?: factor?.let { row.text(it)?.toDoubleOrNull() }
-                    ?: free?.let { row.text(it)?.let { value -> value == "1" || value.equals("true", true) } }?.let { if (it) 0.0 else 1.0 }
+                    ?: free?.let {
+                        row.text(it)?.let { value -> value == "1" || value.equals("true", true) }
+                    }?.let { if (it) 0.0 else 1.0 }
             }
         }
     }

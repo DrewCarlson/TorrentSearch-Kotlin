@@ -2,7 +2,19 @@ package torrentsearch.providers
 
 import torrentsearch.ProviderDefinition
 import torrentsearch.models.Category
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private val twoStepLogin = LoginForm(fields = loginFields + ("secret" to ""), twoStep = true)
 
@@ -23,24 +35,44 @@ private fun MutableList<ProviderDefinition>.nexus(
     htmlMinutes: Int? = seedMinutes,
     hitAndRun: HitAndRun? = null,
 ) {
-    add(tracker(
-        TrackerFormat.NEXUS_JSON, name, display, addresses, categories,
-        TrackerOptions(minimumRatio = minimumRatio, seedMinutes = seedMinutes),
-        legacyHosts = legacyHosts,
-    ))
-    add(tracker(
-        TrackerFormat.NEXUS_HTML, "$name-html", "$display (HTML)", addresses, categories,
-        TrackerOptions(
-            login = login, imdbArea = imdbArea, doubanArea = doubanArea, layout = layout, special = special,
-            minimumRatio = htmlRatio, seedMinutes = htmlMinutes, hitAndRun = hitAndRun,
+    add(
+        tracker(
+            TrackerFormat.NEXUS_JSON,
+            name,
+            display,
+            addresses,
+            categories,
+            TrackerOptions(minimumRatio = minimumRatio, seedMinutes = seedMinutes),
+            legacyHosts = legacyHosts,
         ),
-        legacyHosts = legacyHosts, serviceId = name,
-    ))
+    )
+    add(
+        tracker(
+            TrackerFormat.NEXUS_HTML,
+            "$name-html",
+            "$display (HTML)",
+            addresses,
+            categories,
+            TrackerOptions(
+                login = login,
+                imdbArea = imdbArea,
+                doubanArea = doubanArea,
+                layout = layout,
+                special = special,
+                minimumRatio = htmlRatio,
+                seedMinutes = htmlMinutes,
+                hitAndRun = hitAndRun,
+            ),
+            legacyHosts = legacyHosts,
+            serviceId = name,
+        ),
+    )
 }
 
 internal val pairedNexusSites = buildList {
     nexus(
-        "13city", "13City",
+        "13city",
+        "13City",
         addresses = listOf("https://13city.org"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -56,7 +88,8 @@ internal val pairedNexusSites = buildList {
         seedMinutes = 1440,
     )
     nexus(
-        "1ptbar", "1ptbar",
+        "1ptbar",
+        "1ptbar",
         addresses = listOf("https://1ptba.com"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -75,7 +108,8 @@ internal val pairedNexusSites = buildList {
         layout = Layout.TRAILING,
     )
     nexus(
-        "alingpt", "alingPT",
+        "alingpt",
+        "alingPT",
         addresses = listOf("https://pt.aling.de"),
         categories = mapOf(
             ANIME to listOf(405),
@@ -87,7 +121,8 @@ internal val pairedNexusSites = buildList {
         seedMinutes = 2880,
     )
     nexus(
-        "baozipt", "baoziPT",
+        "baozipt",
+        "baoziPT",
         addresses = listOf("https://p.t-baozi.cc"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -102,7 +137,8 @@ internal val pairedNexusSites = buildList {
         seedMinutes = 1440,
     )
     nexus(
-        "crabpt", "CrabPT (蟹黄堡)",
+        "crabpt",
+        "CrabPT (蟹黄堡)",
         addresses = listOf("https://crabpt.vip"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -123,7 +159,8 @@ internal val pairedNexusSites = buildList {
         special = setOf(410, 411, 412, 414, 415),
     )
     nexus(
-        "cyanbug", "cyanbug (大青虫)",
+        "cyanbug",
+        "cyanbug (大青虫)",
         addresses = listOf("https://cyanbug.net"),
         categories = mapOf(
             OTHER to listOf(409),
@@ -138,7 +175,8 @@ internal val pairedNexusSites = buildList {
         login = twoStepLogin,
     )
     nexus(
-        "daxiangjiao", "DaXiangJiao (大香蕉)",
+        "daxiangjiao",
+        "DaXiangJiao (大香蕉)",
         addresses = listOf("https://pt.daxiangjiao.org"),
         categories = mapOf(
             MOVIES to listOf(401, 410),
@@ -153,7 +191,8 @@ internal val pairedNexusSites = buildList {
         special = setOf(410, 411, 412),
     )
     nexus(
-        "depthstudio", "Depth Studio",
+        "depthstudio",
+        "Depth Studio",
         addresses = listOf("https://dstudio.me"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -183,7 +222,8 @@ internal val pairedNexusSites = buildList {
         doubanArea = null,
     )
     nexus(
-        "freefarm", "Free Farm (自由农场)",
+        "freefarm",
+        "Free Farm (自由农场)",
         addresses = listOf("https://pt.0ff.cc"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -201,7 +241,8 @@ internal val pairedNexusSites = buildList {
         hitAndRun = HitAndRun(10080),
     )
     nexus(
-        "hdbao", "HDBao",
+        "hdbao",
+        "HDBao",
         addresses = listOf("https://hdbao.cc"),
         categories = mapOf(
             TV to listOf(402, 403, 405, 407),
@@ -215,7 +256,8 @@ internal val pairedNexusSites = buildList {
         imdbArea = null,
     )
     nexus(
-        "hdvideo", "HDVideo",
+        "hdvideo",
+        "HDVideo",
         addresses = listOf("https://hdvideo.top"),
         categories = mapOf(
             AUDIO to listOf(406),
@@ -230,7 +272,8 @@ internal val pairedNexusSites = buildList {
         layout = Layout.SIXTH,
     )
     nexus(
-        "kufei", "Kufei (库非)",
+        "kufei",
+        "Kufei (库非)",
         addresses = listOf("https://kufei.org"),
         categories = mapOf(
             GAMES to listOf(410),
@@ -248,7 +291,8 @@ internal val pairedNexusSites = buildList {
         minimumRatio = 1.0,
     )
     nexus(
-        "lajidui", "lajidui",
+        "lajidui",
+        "lajidui",
         addresses = listOf("https://pt.lajidui.top"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -267,7 +311,8 @@ internal val pairedNexusSites = buildList {
         seedMinutes = 2880,
     )
     nexus(
-        "lemonhd-net", "LemonHD.net",
+        "lemonhd-net",
+        "LemonHD.net",
         addresses = listOf("https://lemonhd.net"),
         categories = mapOf(
             MOVIES to listOf(401, 408),
@@ -282,7 +327,8 @@ internal val pairedNexusSites = buildList {
         login = standardLogin,
     )
     nexus(
-        "longpt", "LongPT",
+        "longpt",
+        "LongPT",
         addresses = listOf("https://longpt.org"),
         categories = mapOf(
             MUSIC to listOf(406, 408),
@@ -296,7 +342,8 @@ internal val pairedNexusSites = buildList {
         login = LoginForm(fields = mapOf("secret" to ""), twoStep = true),
     )
     nexus(
-        "musopia", "Musopia (音乐乌托邦)",
+        "musopia",
+        "Musopia (音乐乌托邦)",
         addresses = listOf("https://www.musopia.vip"),
         categories = mapOf(
             MUSIC to listOf(406, 407, 408),
@@ -307,7 +354,8 @@ internal val pairedNexusSites = buildList {
         imdbArea = null,
     )
     nexus(
-        "nicept", "NicePT",
+        "nicept",
+        "NicePT",
         addresses = listOf("https://www.nicept.net"),
         categories = mapOf(
             XXX to listOf(401, 402, 403, 404, 500, 501, 503, 504),
@@ -317,7 +365,8 @@ internal val pairedNexusSites = buildList {
         imdbArea = null,
     )
     nexus(
-        "oshenpt", "OshenPT",
+        "oshenpt",
+        "OshenPT",
         addresses = listOf("https://www.oshen.win"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -333,7 +382,8 @@ internal val pairedNexusSites = buildList {
         imdbArea = 1,
     )
     nexus(
-        "phoenixpt", "PhoenixPT (凤凰PT)",
+        "phoenixpt",
+        "PhoenixPT (凤凰PT)",
         addresses = listOf("https://pt.521.best"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -349,7 +399,8 @@ internal val pairedNexusSites = buildList {
         seedMinutes = 2880,
     )
     nexus(
-        "ptcafe", "PTCafe (咖啡)",
+        "ptcafe",
+        "PTCafe (咖啡)",
         addresses = listOf("https://ptcafe.club"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -364,7 +415,8 @@ internal val pairedNexusSites = buildList {
         login = twoStepLogin,
     )
     nexus(
-        "ptgtk", "PT GTK",
+        "ptgtk",
+        "PT GTK",
         addresses = listOf("https://pt.gtkpw.xyz"),
         legacyHosts = setOf("pt.gtk.pw"),
         categories = mapOf(
@@ -380,7 +432,8 @@ internal val pairedNexusSites = buildList {
         login = twoStepLogin,
     )
     nexus(
-        "ptsbao", "PTSBAO",
+        "ptsbao",
+        "PTSBAO",
         addresses = listOf("https://ptsbao.club"),
         categories = mapOf(
             OTHER to listOf(409, 424),
@@ -393,7 +446,8 @@ internal val pairedNexusSites = buildList {
         doubanArea = null,
     )
     nexus(
-        "ptskit", "PTSKIT",
+        "ptskit",
+        "PTSKIT",
         addresses = listOf("https://www.ptskit.org"),
         categories = mapOf(
             TV to listOf(401, 402, 403, 405, 409),
@@ -408,7 +462,8 @@ internal val pairedNexusSites = buildList {
         special = (410..416).toSet(),
     )
     nexus(
-        "ptzone", "PTzone",
+        "ptzone",
+        "PTzone",
         addresses = listOf("https://ptzone.xyz"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -422,7 +477,8 @@ internal val pairedNexusSites = buildList {
         ),
     )
     nexus(
-        "railgunpt", "RailgunPT",
+        "railgunpt",
+        "RailgunPT",
         addresses = listOf("https://bilibili.download"),
         categories = mapOf(
             AUDIO to listOf(408),
@@ -441,7 +497,8 @@ internal val pairedNexusSites = buildList {
         login = twoStepLogin,
     )
     nexus(
-        "soulvoice", "SoulVoice (聆音Club)",
+        "soulvoice",
+        "SoulVoice (聆音Club)",
         addresses = listOf("https://pt.soulvoice.club"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -458,7 +515,8 @@ internal val pairedNexusSites = buildList {
         layout = Layout.TRAILING,
     )
     nexus(
-        "ultrahd", "UltraHD",
+        "ultrahd",
+        "UltraHD",
         addresses = listOf("https://ultrahd.net"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -473,7 +531,8 @@ internal val pairedNexusSites = buildList {
         hitAndRun = HitAndRun(20160, 3.0),
     )
     nexus(
-        "vc-lib", "VC-Lib",
+        "vc-lib",
+        "VC-Lib",
         addresses = listOf("https://pt.vclib.online"),
         categories = mapOf(
             OTHER to listOf(403, 405, 408),
@@ -488,7 +547,8 @@ internal val pairedNexusSites = buildList {
         htmlMinutes = null,
     )
     nexus(
-        "xdy", "XDY (修道院)",
+        "xdy",
+        "XDY (修道院)",
         addresses = listOf("https://xdypt.vip"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -503,7 +563,8 @@ internal val pairedNexusSites = buildList {
         seedMinutes = 1440,
     )
     nexus(
-        "xloli", "xloli",
+        "xloli",
+        "xloli",
         addresses = listOf("https://mua.xloli.cc"),
         legacyHosts = setOf("share.ilolicon.com"),
         categories = mapOf(
@@ -521,7 +582,8 @@ internal val pairedNexusSites = buildList {
         special = setOf(418, 419, 420, 422, 423, 424, 425, 426, 427, 428, 429),
     )
     nexus(
-        "zmpt", "ZmPT (织梦)",
+        "zmpt",
+        "ZmPT (织梦)",
         addresses = listOf("https://zmpt.cc"),
         categories = mapOf(
             OTHER to listOf(409),

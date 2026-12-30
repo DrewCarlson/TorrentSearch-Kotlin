@@ -13,7 +13,16 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import torrentsearch.models.*
+import torrentsearch.internal.forEachEntry
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ReleaseReference
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.ResolveResultSet
+import torrentsearch.models.SearchResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 
 internal const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
@@ -47,14 +56,16 @@ public class TorrentSearch public constructor(
     private val custom = providers.associateBy { it.name.lowercase() }
 
     private val configs = providerConfigs.mapKeys { BuiltInProviders.find(it.key)?.id ?: it.key.lowercase() }
-    private val instances = MutableStateFlow<Map<String, TorrentProvider>?>(buildMap {
-        if (enableDefaultProviders) {
-            for (site in BuiltInProviders.definitions) {
-                if (site.enabledByDefault && site.id !in custom) put(site.id, create(site, true))
+    private val instances = MutableStateFlow<Map<String, TorrentProvider>?>(
+        buildMap {
+            if (enableDefaultProviders) {
+                for (site in BuiltInProviders.definitions) {
+                    if (site.enabledByDefault && site.id !in custom) put(site.id, create(site, true))
+                }
             }
-        }
-        putAll(custom)
-    })
+            putAll(custom)
+        },
+    )
 
     private fun create(site: ProviderDefinition, enabled: Boolean) =
         site.create(http, configs[site.id].withUserAgent(userAgent), enabled)
@@ -103,7 +114,9 @@ public class TorrentSearch public constructor(
     /** Refresh a saved release with the configured provider for its route. */
     public suspend fun resolve(reference: ReleaseReference): ResolveResult {
         val site = provider(reference.providerId) ?: return ResolveResult.Error.ProviderError(
-            reference.providerId, emptyList(), ProviderResult.Error.InvalidQueryError(reference.providerId, "Unknown provider"),
+            reference.providerId,
+            emptyList(),
+            ProviderResult.Error.InvalidQueryError(reference.providerId, "Unknown provider"),
         )
         return requests.withPermit { site.resolve(reference) }
     }
@@ -120,7 +133,9 @@ public class TorrentSearch public constructor(
     public suspend fun resolve(torrents: List<TorrentDescription>): ResolveResultSet {
         active()
         val torrentsByProvider = torrents.groupBy { it.provider.lowercase() }
-        val results = torrentsByProvider.mapNotNull { (providerName, torrentsList) ->
+        val results = torrentsByProvider.mapNotNull { entry ->
+            val providerName = entry.key
+            val torrentsList = entry.value
             try {
                 provider(providerName)?.let { requests.withPermit { it.resolve(torrentsList) } }
             } catch (e: Throwable) {
@@ -139,16 +154,12 @@ public class TorrentSearch public constructor(
     /**
      * Returns a list of enabled providers.
      */
-    public fun enabledProviders(): List<TorrentProvider> {
-        return active().values.filter(TorrentProvider::isEnabled)
-    }
+    public fun enabledProviders(): List<TorrentProvider> = active().values.filter(TorrentProvider::isEnabled)
 
     /**
      * Returns a list of available [TorrentProvider] instances.
      */
-    public fun providers(): List<TorrentProvider> {
-        return initialize(BuiltInProviders.definitions).values.toList()
-    }
+    public fun providers(): List<TorrentProvider> = initialize(BuiltInProviders.definitions).values.toList()
 
     /**
      * Enable the provider [name] with the included credentials and [cookies].
@@ -159,10 +170,8 @@ public class TorrentSearch public constructor(
         password: String? = null,
         cookies: List<String> = emptyList(),
     ) {
-        provider(name)
-            ?.enable(username, password, cookies)
+        provider(name)?.enable(username, password, cookies)
     }
-
 
     /**
      * Enable the provider [name] with the provided API key.
@@ -185,7 +194,7 @@ public class TorrentSearch public constructor(
         val current = instances.getAndUpdate { null } ?: return
         onClientClose.dispose()
         scope.cancel()
-        for ((id, provider) in current) {
+        current.forEachEntry { id, provider ->
             if (id !in custom) provider.close()
         }
         if (ownsClient) http.close()

@@ -3,12 +3,28 @@ package torrentsearch.providers
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.parameter
-import io.ktor.http.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.URLBuilder
+import io.ktor.http.takeFrom
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.failed
+import torrentsearch.internal.int
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeInfoHash
+import torrentsearch.internal.obj
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.text
+import torrentsearch.internal.trackerTime
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ReleaseReference
+import torrentsearch.models.ReleaseRestorer
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 
 internal class NexusJsonProvider(
     definition: ProviderDefinition,
@@ -17,7 +33,8 @@ internal class NexusJsonProvider(
     options: TrackerOptions,
     categories: Map<Category, List<Int>>,
     private val client: HttpClient,
-) : TrackerProvider(definition, enabled, config, options, categories), ReleaseRestorer {
+) : TrackerProvider(definition, enabled, config, options, categories),
+    ReleaseRestorer {
     override fun restore(reference: ReleaseReference): TorrentDescription? {
         val id = reference.id?.toLongOrNull()?.takeIf { it > 0 } ?: return null
         return TorrentDescription(name, reference.title) {
@@ -29,7 +46,7 @@ internal class NexusJsonProvider(
     override suspend fun fetch(query: TorrentQuery, text: String, area: Int, ids: List<Int>): ProviderResult {
         val key = apiKey ?: return login()
         val limit = pageSize(query.limit)
-        val (body, error) = httpGet(client) {
+        val body = httpGet(client) {
             url.takeFrom(baseUrl + searchPath)
             headers[HttpHeaders.Accept] = "application/json"
             bearerAuth(key)
@@ -38,8 +55,7 @@ internal class NexusJsonProvider(
             parameter("sorts", "-id")
             parameter("per_page", limit)
             parameter("page", query.page)
-        }
-        if (body == null) return error!!
+        }.bodyOrElse { return it }
         val root = parseJson(body) as? JsonObject
             ?: return if ("login.php?returnto" in body || body.trim() == "Unauthenticated") login() else unexpected()
         if (root.int("code") == 401 || root.text("message")?.contains("unauthenticated", true) == true) return login()
@@ -76,13 +92,14 @@ internal class NexusJsonProvider(
         )
     }
 
-    override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult = resolveDownloads(torrents) { item ->
-        val key = passkey ?: return@resolveDownloads null to login()
-        val id = item.id?.toLongOrNull()?.takeIf { it > 0 } ?: return@resolveDownloads null to unexpected()
-        val url = URLBuilder("$baseUrl/download.php").apply {
-            parameters.append("id", id.toString())
-            parameters.append("passkey", key)
+    override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult =
+        resolveDownloads(torrents) { item ->
+            val key = passkey ?: return@resolveDownloads null to login()
+            val id = item.id?.toLongOrNull()?.takeIf { it > 0 } ?: return@resolveDownloads null to unexpected()
+            val url = URLBuilder("$baseUrl/download.php").apply {
+                parameters.append("id", id.toString())
+                parameters.append("passkey", key)
+            }
+            item.toBuilder().apply { torrentUrl = url.buildString() }.build() to null
         }
-        item.toBuilder().apply { torrentUrl = url.buildString() }.build() to null
-    }
 }

@@ -1,11 +1,25 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 internal val tsueSites = listOf(
     tracker(
-        TrackerFormat.TSUE, "bitturk", "BiTTuRK",
+        TrackerFormat.TSUE,
+        "bitturk",
+        "BiTTuRK",
         addresses = listOf("https://bitturk.net"),
         legacyHosts = setOf("www.bitturk.net"),
         categories = mapOf(
@@ -25,7 +39,9 @@ internal val tsueSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.TSUE, "bluraytracker", "BlurayTracker",
+        TrackerFormat.TSUE,
+        "bluraytracker",
+        "BlurayTracker",
         addresses = listOf("https://bluraytracker.cz"),
         categories = mapOf(
             MOVIES to listOf(1, 17, 31, 33, 34, 41, 45, 48, 49, 51),
@@ -47,7 +63,9 @@ internal val tsueSites = listOf(
         language = "cs-CZ",
     ),
     tracker(
-        TrackerFormat.TSUE, "btnext", "BTNext",
+        TrackerFormat.TSUE,
+        "btnext",
+        "BTNext",
         addresses = listOf("https://tracker.btnext.com"),
         categories = mapOf(
             OTHER to listOf(44, 61, 68, 86, 90, 100),
@@ -75,7 +93,9 @@ internal val tsueSites = listOf(
         language = "pt-PT",
     ),
     tracker(
-        TrackerFormat.TSUE, "learnflakes", "LearnFlakes",
+        TrackerFormat.TSUE,
+        "learnflakes",
+        "LearnFlakes",
         addresses = listOf("https://learnflakes.net"),
         categories = mapOf(
             BOOKS to listOf(
@@ -87,9 +107,14 @@ internal val tsueSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.TSUE, "magico", "Magico",
+        TrackerFormat.TSUE,
+        "magico",
+        "Magico",
         addresses = listOf("https://mpellas.me"),
-        legacyHosts = setOf("magico.club", "magico.fun", "magico.info", "magico.one", "magico.to", "trelas.club", "trellas.info", "trellas.me", "trellas.net"),
+        legacyHosts = setOf(
+            "magico.club", "magico.fun", "magico.info", "magico.one", "magico.to", "trelas.club",
+            "trellas.info", "trellas.me", "trellas.net",
+        ),
         categories = mapOf(
             MOVIES to listOf(1, 14, 16, 17, 38, 39, 44, 45, 55, 64, 76, 82, 84, 93, 94, 98),
             TV to listOf(52, 53, 54, 63, 70, 83, 86, 87, 92, 99),
@@ -127,7 +152,9 @@ internal val tsueSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.TSUE, "pornorip", "Pornorip",
+        TrackerFormat.TSUE,
+        "pornorip",
+        "Pornorip",
         addresses = listOf("https://www.pornorip.si"),
         categories = mapOf(
             XXX to listOf(1),
@@ -136,7 +163,9 @@ internal val tsueSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.TSUE, "tornado", "Tornado",
+        TrackerFormat.TSUE,
+        "tornado",
+        "Tornado",
         addresses = listOf("https://www.tornado.si"),
         categories = mapOf(
             MOVIES to listOf(32, 33, 34),
@@ -159,7 +188,9 @@ internal val tsueSites = listOf(
         language = "sl-SI",
     ),
     tracker(
-        TrackerFormat.TSUE, "torrent-turk", "TOrrent-tuRK",
+        TrackerFormat.TSUE,
+        "torrent-turk",
+        "TOrrent-tuRK",
         addresses = listOf("https://torrent-turk.de"),
         legacyHosts = setOf("torrent-turk.co", "torrent-turk.org"),
         categories = mapOf(
@@ -180,7 +211,9 @@ internal val tsueSites = listOf(
         language = "tr-TR",
     ),
     tracker(
-        TrackerFormat.TSUE, "turktorrent", "TurkTorrent",
+        TrackerFormat.TSUE,
+        "turktorrent",
+        "TurkTorrent",
         addresses = listOf("https://turktorrent.us"),
         legacyHosts = setOf("turktorrent1.in"),
         categories = mapOf(

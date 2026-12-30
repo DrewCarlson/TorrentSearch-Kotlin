@@ -1,11 +1,35 @@
 package torrentsearch
 
 import kotlinx.coroutines.test.runTest
-import torrentsearch.models.*
-import torrentsearch.models.Category.*
-import torrentsearch.models.CredentialField.*
-import torrentsearch.models.SearchParam.*
-import kotlin.test.*
+import torrentsearch.internal.forEachEntry
+import torrentsearch.models.Category.ALL
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
+import torrentsearch.models.CredentialField.API_KEY
+import torrentsearch.models.CredentialField.COOKIES
+import torrentsearch.models.CredentialField.PASSWORD
+import torrentsearch.models.CredentialField.PIN
+import torrentsearch.models.CredentialField.USERNAME
+import torrentsearch.models.Protocol
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderCredentials
+import torrentsearch.models.SearchParam.IMDB_ID
+import torrentsearch.models.SearchParam.TVDB_ID
+import torrentsearch.models.TorrentQuery
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class ProviderRegistryTest {
     private val cookies = ProviderConfig(cookies = listOf("sid=member"))
@@ -18,18 +42,22 @@ class ProviderRegistryTest {
     fun routesHaveStableIdentityAcrossNamesAndProtocols() {
         for (definition in BuiltInProviders.definitions) {
             assertContains(BuiltInProviders.routesFor(definition.serviceId), definition)
-            for (name in definition.aliases + definition.displayName + definition.id) {
+            for (name in buildSet {
+                addAll(definition.aliases)
+                add(definition.displayName)
+                add(definition.id)
+            }) {
                 assertSame(definition, site(name.uppercase()))
             }
         }
-        for ((service, ids) in mapOf(
+        mapOf(
             "animetosho" to setOf("animetosho", "animetosho-usenet"),
             "eztv" to setOf("eztv", "eztvl"),
             "hellashut" to setOf("hellashut", "hellashut-api"),
             "kinozal" to setOf("kinozal", "kinozal-magnet"),
             "mvgroup" to setOf("mvgroupforum", "mvgroupmain"),
             "postman" to setOf("postman", "postman-api"),
-        )) {
+        ).forEachEntry { service, ids ->
             assertEquals(ids, BuiltInProviders.routesFor(service.uppercase()).map { it.id }.toSet())
         }
         assertNotEquals(site("52pt").serviceId, site("nanyangpt").serviceId)
@@ -44,16 +72,19 @@ class ProviderRegistryTest {
             "mvgroupforum mvgroupmain" to "forums.mvgroup.org",
             "hellashut hellashut-api" to "hellashut.de hellashut.net",
             "kickasstorrents-to kickasstorrents-ws" to "katcr.to kickasstorrent.cr kickasstorrents.unblockninja.com",
-            "kinozal kinozal-magnet" to "kinozal-guru.appspot.com kinozal-tv.appspot.com kinozal.guru kinozal.me kinozal.tv",
+            "kinozal kinozal-magnet" to
+                "kinozal-guru.appspot.com kinozal-tv.appspot.com kinozal.guru kinozal.me kinozal.tv",
             "postman postman-api" to "tracker2.postman.i2p",
         )
-        for ((ids, hosts) in pairs) for (host in hosts.split(' ')) {
-            val candidates = BuiltInProviders.candidatesByHost(host.uppercase() + ".", Protocol.TORRENT)
-            assertEquals(ids.split(' ').toSet(), candidates.map { it.id }.toSet(), host)
-            assertEquals(2, candidates.size)
-            assertNull(BuiltInProviders.findByHost(host, Protocol.TORRENT))
-            for (candidate in candidates) {
-                assertSame(candidate, BuiltInProviders.resolveByHost(host, providerId = candidate.id))
+        pairs.forEachEntry { providers, hosts ->
+            for (host in hosts.split(' ')) {
+                val candidates = BuiltInProviders.candidatesByHost(host.uppercase() + ".", Protocol.TORRENT)
+                assertEquals(providers.split(' ').toSet(), candidates.map { it.id }.toSet(), host)
+                assertEquals(2, candidates.size)
+                assertNull(BuiltInProviders.findByHost(host, Protocol.TORRENT))
+                for (candidate in candidates) {
+                    assertSame(candidate, BuiltInProviders.resolveByHost(host, providerId = candidate.id))
+                }
             }
         }
     }
@@ -113,14 +144,20 @@ class ProviderRegistryTest {
         assertEquals(setOf(COOKIES), pin.authenticationFor(cookies)?.credentials)
         val complete = ProviderCredentials(username = "user", password = "pw", pin = "123")
         assertEquals(setOf(USERNAME, PASSWORD, PIN), pin.authenticationFor(ProviderConfig(complete))?.credentials)
-        assertEquals(setOf(COOKIES), pin.authenticationFor(ProviderConfig(complete, cookies = cookies.cookies))?.credentials)
+        assertEquals(
+            setOf(COOKIES),
+            pin.authenticationFor(ProviderConfig(complete, cookies = cookies.cookies))?.credentials,
+        )
         assertNull(pin.authenticationFor(ProviderConfig(cookies = listOf("=bad", "sid=", "invalid"))))
         assertNull(site("hdturk").authenticationFor(cookies))
         val csrf = ProviderConfig(ProviderCredentials(csrfToken = "csrf"), cookies = cookies.cookies)
         assertNotNull(site("hdturk").authenticationFor(csrf))
         assertNull(site("avistaz").authenticationFor(ProviderConfig(account)))
         assertEquals(setOf(API_KEY), site("avistaz").authenticationFor(token)?.credentials)
-        assertEquals(setOf(USERNAME, PASSWORD), site("speedapp").authenticationFor(ProviderConfig(account))?.credentials)
+        assertEquals(
+            setOf(USERNAME, PASSWORD),
+            site("speedapp").authenticationFor(ProviderConfig(account))?.credentials,
+        )
         assertNull(site("aither").authenticationFor(ProviderConfig(apiKey = " ")))
         assertEquals(setOf(API_KEY), site("nzbindex").optionalCredentials)
         assertEquals(setOf(API_KEY), site("headphones-vip").optionalCredentials)
@@ -154,7 +191,9 @@ class ProviderRegistryTest {
     fun alternateApiRemainsSelectableAfterConstruction() = runTest {
         val definition = site("dasunerwartete-api")
         assertEquals("/torrents_search.php", definition.authenticationFor(cookies)?.searchPath)
-        val path = definition.authenticationFor(ProviderConfig(account, apiKey = "xml", cookies = cookies.cookies))?.searchPath
+        val path = definition.authenticationFor(
+            ProviderConfig(account, apiKey = "xml", cookies = cookies.cookies),
+        )?.searchPath
         assertEquals("/api.php", path)
         val server = serverWith("<rss><channel/></rss>")
         val provider = definition.create(server.client)

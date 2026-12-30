@@ -1,7 +1,13 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderDefinition
-import torrentsearch.models.*
+import torrentsearch.internal.forEachEntry
+import torrentsearch.internal.httpPrefix
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.TorrentDescription
 
 internal abstract class SiteProvider(
     protected val definition: ProviderDefinition,
@@ -22,13 +28,20 @@ internal abstract class SiteProvider(
         torrents: List<TorrentDescription>,
         resolveOne: suspend (TorrentDescription) -> Pair<TorrentDescription?, ProviderResult.Error?>,
     ): ResolveResult = resolveVariants(torrents) { item ->
-        val (file, error) = resolveOne(item)
-        listOfNotNull(file) to error
+        Downloads(resolveOne(item))
+    }
+
+    protected class Downloads(
+        val items: List<TorrentDescription> = emptyList(),
+        val error: ProviderResult.Error? = null,
+    ) {
+        constructor(result: Pair<TorrentDescription?, ProviderResult.Error?>) :
+            this(listOfNotNull(result.first), result.second)
     }
 
     protected suspend fun resolveVariants(
         torrents: List<TorrentDescription>,
-        resolveOne: suspend (TorrentDescription) -> Pair<List<TorrentDescription>, ProviderResult.Error?>,
+        resolveOne: suspend (TorrentDescription) -> Downloads,
     ): ResolveResult {
         val resolved = ArrayList<TorrentDescription>(torrents.size)
         val loaded = mutableMapOf<TorrentDescription, List<TorrentDescription>>()
@@ -49,12 +62,13 @@ internal abstract class SiteProvider(
                 continue
             }
             if (stopped) continue
-            val (result, error) = resolveOne(item)
+            val resolution = resolveOne(item)
+            val result = resolution.items
             if (result.isNotEmpty() && result.all { it.isResolved }) {
                 loaded[item] = result
                 resolved.addAll(result)
             } else {
-                problem = error ?: ProviderResult.Error.UnexpectedPage(name, "Missing download link")
+                problem = resolution.error ?: ProviderResult.Error.UnexpectedPage(name, "Missing download link")
                 stopped = when (problem) {
                     is ProviderResult.Error.RequestError -> problem.httpStatusCode?.value != 404
                     is ProviderResult.Error.InvalidQueryError, is ProviderResult.Error.UnexpectedPage -> false
@@ -71,3 +85,13 @@ internal abstract class SiteProvider(
 
     protected fun pageSize(limit: Int): Int = if (limit < 0) resultsPerPage else limit.coerceIn(1, resultsPerPage)
 }
+
+/** An ID shared by several categories cannot identify one category. */
+internal fun <T> Map<Category, List<T>>.uniqueCategories(): Map<T, Category?> = buildMap {
+    this@uniqueCategories.forEachEntry { category, ids ->
+        for (id in ids) put(id, if (containsKey(id)) null else category)
+    }
+}
+
+/** Preserve HTTP-only sites and alternate addresses from the catalog. */
+internal fun legacyHttp(host: String): String = httpPrefix + host

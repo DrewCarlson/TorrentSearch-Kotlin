@@ -9,39 +9,32 @@ import org.jetbrains.compose.web.dom.Text
 import torrentsearch.models.Category
 
 @Composable
-fun CategorySelect(
-    selectedCategory: Category?,
-    onCategorySelected: (Category?) -> Unit,
-) {
+fun CategorySelect(selectedCategory: Category?, onCategorySelected: (Category?) -> Unit) {
     Select({
         onInput { event ->
             val selection = event.value?.takeUnless { it.startsWith("(") }?.run(Category::valueOf)
             onCategorySelected(selection)
         }
     }) {
-        val categories = remember { Category.values().toList() - Category.MOVIES - Category.TV }
+        val categories = remember {
+            buildList {
+                add(Category.MOVIES)
+                add(Category.TV)
+                Category.entries.filterTo(this) { it != Category.MOVIES && it != Category.TV }
+            }
+        }
         Option("(category)", {
             if (selectedCategory == null) {
                 selected()
             }
         }) { Text("(none)") }
-        Option("MOVIES", {
-            if (selectedCategory == Category.MOVIES) {
-                selected()
-            }
-        }) { Text("Movies") }
-        Option("TV", {
-            if (selectedCategory == Category.TV) {
-                selected()
-            }
-        }) { Text("Tv") }
-        (categories - Category.MOVIES - Category.TV).forEach { category ->
+        categories.forEach { category ->
             Option(category.name, {
                 if (category == selectedCategory) {
                     selected()
                 }
             }) {
-                val name = remember { category.name.lowercase().replaceFirstChar { it.uppercaseChar() } }
+                val name = remember(category) { category.name.lowercase().replaceFirstChar { it.uppercaseChar() } }
                 Text(name)
             }
         }

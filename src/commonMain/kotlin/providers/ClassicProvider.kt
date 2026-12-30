@@ -1,14 +1,34 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
-import io.ktor.http.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.Parameters
+import io.ktor.http.Url
+import io.ktor.http.encodeURLParameter
+import io.ktor.http.parameters
+import io.ktor.http.takeFrom
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.pageOffset
-import torrentsearch.models.*
-import torrentsearch.models.CredentialField.*
-import torrentsearch.models.SearchParam.*
+import torrentsearch.models.Category
+import torrentsearch.models.CredentialField.API_KEY
+import torrentsearch.models.CredentialField.CSRF_TOKEN
+import torrentsearch.models.CredentialField.PASSKEY
+import torrentsearch.models.CredentialField.PIN
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.SearchParam.AIR_DATE
+import torrentsearch.models.SearchParam.CATEGORY
+import torrentsearch.models.SearchParam.EPISODE
+import torrentsearch.models.SearchParam.IMDB_ID
+import torrentsearch.models.SearchParam.PAGE
+import torrentsearch.models.SearchParam.QUERY
+import torrentsearch.models.SearchParam.SEASON
+import torrentsearch.models.SearchParam.TMDB_ID
+import torrentsearch.models.SearchParam.TVDB_ID
+import torrentsearch.models.SearchParam.YEAR
+import torrentsearch.models.TorrentQuery
 import kotlin.time.Duration.Companion.seconds
 
 internal enum class CategoryFilter(val key: String, val encoding: CategoryEncoding = CategoryEncoding.CSV) {
@@ -28,7 +48,12 @@ internal enum class CategoryFilter(val key: String, val encoding: CategoryEncodi
 }
 
 internal enum class Paging(val key: String) {
-    ZERO("page"), ONE("page"), START("start"), INDEX("index"), XBT("pages"), SHORT("p"),
+    ZERO("page"),
+    ONE("page"),
+    START("start"),
+    INDEX("index"),
+    XBT("pages"),
+    SHORT("p"),
 }
 
 internal class SearchRoute(
@@ -117,7 +142,7 @@ internal fun classic(
         searchPath = route.path, searchParams = params, categories = mapping,
         resultsPerPage = route.pageSize, requiredCredentials = required,
         alternativeCredentials = buildList {
-            if (login != null || public && layout?.optionalCookies == true) add(cookieFields)
+            if (login != null || (public && layout?.optionalCookies == true)) add(cookieFields)
             if (public && login != null) add(accountFields)
             if (xmlApi) add(setOf(API_KEY))
         },
@@ -132,15 +157,20 @@ internal fun classic(
         requiresTrackerThanks = layout?.thanks != null,
         capabilities = ProviderCapabilities(
             searchParams = params.keys + setOf(SEASON, EPISODE, YEAR, AIR_DATE),
-            categories = mapping.keys, latestCategories = mapping.keys,
-            requiresApiKey = api, minimumDelay = route.delay.seconds,
+            categories = mapping.keys,
+            latestCategories = mapping.keys,
+            requiresApiKey = api,
+            minimumDelay = route.delay.seconds,
             requiresResolution = layout?.deferred == true || feed == Feed.RAR_PASSKEY,
         ),
         preferImdb = route.imdb != null,
         factory = { client, enabled, config ->
-            val ids = categories.mapValues { (_, value) -> value.split(',').mapNotNull(String::toIntOrNull) }
-            if (layout != null) ListingProvider(this, enabled, config, options, ids, client, route, layout)
-            else FeedProvider(this, enabled, config, options, ids, client, route, feed, xmlApi)
+            val ids = categories.mapValues { it.value.split(',').mapNotNull(String::toIntOrNull) }
+            if (layout != null) {
+                ListingProvider(this, enabled, config, options, ids, client, route, layout)
+            } else {
+                FeedProvider(this, enabled, config, options, ids, client, route, feed, xmlApi)
+            }
         },
     )
 }
@@ -161,18 +191,23 @@ internal abstract class ClassicProvider(
         fields: Parameters,
         headers: Map<String, String> = emptyMap(),
         path: String = searchPath,
-    ): Pair<String?, ProviderResult.Error?> {
-        if (route.post) return httpPostForm(client, fields) {
-            url.takeFrom(baseUrl + path)
-            this.headers[HttpHeaders.Referrer] = baseUrl + path
-            if (route.ajax) this.headers["X-Requested-With"] = "XMLHttpRequest"
+    ): ProviderPage {
+        if (route.post) {
+            return httpPostForm(client, fields) {
+                url.takeFrom(baseUrl + path)
+                this.headers[HttpHeaders.Referrer] = baseUrl + path
+                if (route.ajax) this.headers["X-Requested-With"] = "XMLHttpRequest"
+            }
         }
         return httpGet(client) {
             url.takeFrom(baseUrl + path)
             val charset = pageCharset
-            if (charset == null) url.parameters.appendAll(fields)
-            else fields.forEach { key, values ->
-                for (value in values) url.encodedParameters.append(key.encodeURLParameter(), charset.encode(value))
+            if (charset == null) {
+                url.parameters.appendAll(fields)
+            } else {
+                fields.forEach { key, values ->
+                    for (value in values) url.encodedParameters.append(key.encodeURLParameter(), charset.encode(value))
+                }
             }
             if (route.ajax) this.headers["X-Requested-With"] = "XMLHttpRequest"
             route.cookie?.let { this.headers.append(HttpHeaders.Cookie, it) }

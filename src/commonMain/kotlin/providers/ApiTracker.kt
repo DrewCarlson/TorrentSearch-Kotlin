@@ -4,14 +4,28 @@ import io.ktor.http.Url
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
+import torrentsearch.models.Category
+import torrentsearch.models.CredentialField.API_KEY
+import torrentsearch.models.CredentialField.PASSKEY
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.SearchParam.AIR_DATE
+import torrentsearch.models.SearchParam.CATEGORY
+import torrentsearch.models.SearchParam.EPISODE
+import torrentsearch.models.SearchParam.IMDB_ID
+import torrentsearch.models.SearchParam.LIMIT
+import torrentsearch.models.SearchParam.PAGE
+import torrentsearch.models.SearchParam.QUERY
+import torrentsearch.models.SearchParam.SEASON
+import torrentsearch.models.SearchParam.TMDB_ID
+import torrentsearch.models.SearchParam.TVDB_ID
+import torrentsearch.models.SearchParam.YEAR
 import torrentsearch.showIds
-import torrentsearch.models.*
-import torrentsearch.models.CredentialField.*
-import torrentsearch.models.SearchParam.*
 import kotlin.time.Duration.Companion.milliseconds
 
 internal enum class ApiFormat(val path: String) {
-    GAZELLE("/ajax.php"), AVISTAZ("/api/v1/jackett/torrents"), SPEED_APP("/api/torrent"),
+    GAZELLE("/ajax.php"),
+    AVISTAZ("/api/v1/jackett/torrents"),
+    SPEED_APP("/api/torrent"),
 }
 
 internal enum class ApiAuth { SESSION, RAW, TOKEN, QUERY, HEADER, BEARER }
@@ -29,7 +43,8 @@ internal class ApiOptions(
     val categoryNames: Map<String, Int> = emptyMap(),
 )
 
-internal val animeFormats = listOf("TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC", "MANGA", "NOVEL", "ONE_SHOT")
+internal val animeFormats =
+    listOf("TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC", "MANGA", "NOVEL", "ONE_SHOT")
 
 internal fun apiTracker(
     name: String,
@@ -52,19 +67,29 @@ internal fun apiTracker(
     val params = buildMap {
         put(QUERY, if (gazelle) "searchstr" else "search")
         put(PAGE, "page")
-        if (options.filter) put(CATEGORY, when {
-            api.anime -> "format[]"
-            speed -> "categories[]"
-            gazelle -> "filter_cat"
-            else -> "type"
-        })
+        if (options.filter) {
+            put(
+                CATEGORY,
+                when {
+                    api.anime -> "format[]"
+                    speed -> "categories[]"
+                    gazelle -> "filter_cat"
+                    else -> "type"
+                },
+            )
+        }
         if (!gazelle || api.auth == ApiAuth.HEADER) put(LIMIT, if (speed) "itemsPerPage" else "limit")
-        if (api.imdb) put(IMDB_ID, when {
-            speed -> "imdbId"
-            api.catalogueNumber -> "cataloguenumber"
-            gazelle -> "searchstr"
-            else -> "imdb"
-        })
+        if (api.imdb) {
+            put(
+                IMDB_ID,
+                when {
+                    speed -> "imdbId"
+                    api.catalogueNumber -> "cataloguenumber"
+                    gazelle -> "searchstr"
+                    else -> "imdb"
+                },
+            )
+        }
         if (api.tmdb) put(TMDB_ID, if (api.auth == ApiAuth.HEADER) "searchstr" else "tmdb")
         if (api.format == ApiFormat.AVISTAZ) put(TVDB_ID, "tvdb")
         if (speed) {
@@ -74,8 +99,8 @@ internal fun apiTracker(
     }
     val mapping = buildMap {
         put(Category.ALL, "")
-        categories.forEach { (category, ids) ->
-            put(category, ids.joinToString(",") { if (api.anime) animeFormats[it] else it.toString() })
+        categories.forEach { entry ->
+            put(entry.key, entry.value.joinToString(",") { if (api.anime) animeFormats[it] else it.toString() })
         }
     }
     return ProviderDefinition(
@@ -113,8 +138,11 @@ internal fun apiTracker(
         preferImdb = api.imdb,
         showSearch = if (api.catalogueNumber) emptySet() else params.keys.intersect(showIds),
         factory = { client, enabled, config ->
-            if (gazelle) GazelleProvider(this, enabled, config, options, categories, client, api)
-            else TokenProvider(this, enabled, config, options, categories, client, api)
+            if (gazelle) {
+                GazelleProvider(this, enabled, config, options, categories, client, api)
+            } else {
+                TokenProvider(this, enabled, config, options, categories, client, api)
+            }
         },
     )
 }

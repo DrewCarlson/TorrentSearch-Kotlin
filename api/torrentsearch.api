@@ -140,7 +140,6 @@ public abstract interface class torrentsearch/TorrentProvider : java/lang/AutoCl
 	public fun getResultsPerPage ()I
 	public abstract fun getSearchParams ()Ljava/util/Map;
 	public abstract fun getSearchPath ()Ljava/lang/String;
-	public fun getTokenPath ()Ljava/lang/String;
 	public abstract fun isEnabled ()Z
 	public fun latest (Ltorrentsearch/models/Category;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun latest$default (Ltorrentsearch/TorrentProvider;Ltorrentsearch/models/Category;ILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -160,7 +159,6 @@ public final class torrentsearch/TorrentProvider$DefaultImpls {
 	public static fun getKnownBaseUrls (Ltorrentsearch/TorrentProvider;)Ljava/util/List;
 	public static fun getProtocol (Ltorrentsearch/TorrentProvider;)Ltorrentsearch/models/Protocol;
 	public static fun getResultsPerPage (Ltorrentsearch/TorrentProvider;)I
-	public static fun getTokenPath (Ltorrentsearch/TorrentProvider;)Ljava/lang/String;
 	public static fun latest (Ltorrentsearch/TorrentProvider;Ltorrentsearch/models/Category;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun latest$default (Ltorrentsearch/TorrentProvider;Ltorrentsearch/models/Category;ILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun resolve (Ltorrentsearch/TorrentProvider;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -774,7 +772,6 @@ public abstract class torrentsearch/providers/BaseTorrentProvider : torrentsearc
 	protected final fun getPassword ()Ljava/lang/String;
 	public fun getProtocol ()Ltorrentsearch/models/Protocol;
 	public fun getResultsPerPage ()I
-	public fun getTokenPath ()Ljava/lang/String;
 	protected final fun getUsername ()Ljava/lang/String;
 	protected final fun hashFromMagnetUrl (Ljava/lang/String;)Ljava/lang/String;
 	protected final fun hideSecrets (Ljava/lang/String;)Ljava/lang/String;
@@ -790,6 +787,12 @@ public abstract class torrentsearch/providers/BaseTorrentProvider : torrentsearc
 	protected final fun requireQueryContent (Ltorrentsearch/models/TorrentQuery;)Ltorrentsearch/models/ProviderResult$Error$InvalidQueryError;
 	public fun resolve (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun resolve (Ltorrentsearch/models/ReleaseReference;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class torrentsearch/providers/ProviderPage {
+	public final fun bodyOrElse (Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getError ()Ltorrentsearch/models/ProviderResult$Error;
 }
 
 public final class torrentsearch/providers/Unit3dProviderKt {

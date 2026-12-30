@@ -1,7 +1,19 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private val arabsceneLogin = LoginForm(page = null, submit = "/takelogin.php")
 
@@ -12,7 +24,9 @@ private val sharedRoute = SearchRoute(
     query = "keywords",
     filter = CategoryFilter.SINGLE,
     fields = mapOf(
-        "do" to "search", "search_type" to "t_name", "category" to "0",
+        "do" to "search",
+        "search_type" to "t_name",
+        "category" to "0",
         "include_dead_torrents" to "true",
     ),
 )
@@ -24,11 +38,15 @@ internal val tsSpecialSites = listOf(
         language = "ar-AE",
         categories = mapOf(
             OTHER to "103,105",
-            TV to ("53,55,56,58,66,67,73,81,99,100,101,102,104,117,120,122,123,128," +
-                "133,136,138,139,140,160,172,173,174,175"),
+            TV to (
+                "53,55,56,58,66,67,73,81,99,100,101,102,104,117,120,122,123,128," +
+                    "133,136,138,139,140,160,172,173,174,175"
+                ),
             APPS to "106",
-            MOVIES to ("4,5,6,49,57,65,89,90,91,92,93,94,95,98,113,114,115,121," +
-                "125,137,143,144,145,146,148,149,161"),
+            MOVIES to (
+                "4,5,6,49,57,65,89,90,91,92,93,94,95,98,113,114,115,121," +
+                    "125,137,143,144,145,146,148,149,161"
+                ),
             ANIME to "54",
             AUDIO to "109,112",
             MUSIC to "110,111",
@@ -39,8 +57,12 @@ internal val tsSpecialSites = listOf(
             query = "keywords",
             filter = CategoryFilter.SINGLE,
             fields = mapOf(
-                "do" to "search", "search_type" to "t_both", "category" to "0",
-                "include_dead_torrents" to "true", "sort" to "added", "order" to "desc",
+                "do" to "search",
+                "search_type" to "t_both",
+                "category" to "0",
+                "include_dead_torrents" to "true",
+                "sort" to "added",
+                "order" to "desc",
             ),
         ),
         layout = Listing(
@@ -54,7 +76,7 @@ internal val tsSpecialSites = listOf(
                 "td:nth-child(2) > div:nth-child(3)",
             ),
             thanks = Thanks.TORRENT,
-            free = "img[src\$='torrent_flags/freedownload.gif']",
+            free = "img[src$='torrent_flags/freedownload.gif']",
         ),
         login = arabsceneLogin,
         minutes = 4320,
@@ -66,8 +88,10 @@ internal val tsSpecialSites = listOf(
         language = "ar-AE",
         categories = mapOf(
             MOVIES to "36,50,119,129,134,135,167,181,190,191,204,205,207,208,209,212",
-            TV to ("26,78,94,102,120,124,125,126,136,137,146,147,148,149,153,155,159,165," +
-                "166,168,169,171,179,180,182,185,186,187,188,189,197,200,201,211,213"),
+            TV to (
+                "26,78,94,102,120,124,125,126,136,137,146,147,148,149,153,155,159,165," +
+                    "166,168,169,171,179,180,182,185,186,187,188,189,197,200,201,211,213"
+                ),
             OTHER to "34,67,92,121,122,192,193,194,195,196,198,202,203,210,214",
             ANIME to "33,51",
             MUSIC to "17,19,91",
@@ -81,8 +105,12 @@ internal val tsSpecialSites = listOf(
             filter = CategoryFilter.SINGLE,
             charset = LegacyCharset.ARABIC,
             fields = mapOf(
-                "do" to "search", "search_type" to "t_both", "category" to "0",
-                "include_dead_torrents" to "true", "sort" to "added", "order" to "desc",
+                "do" to "search",
+                "search_type" to "t_both",
+                "category" to "0",
+                "include_dead_torrents" to "true",
+                "sort" to "added",
+                "order" to "desc",
             ),
         ),
         layout = Listing(
@@ -97,14 +125,15 @@ internal val tsSpecialSites = listOf(
             ),
             title = "td div.tooltip-target",
             thanks = Thanks.TORRENT,
-            free = "img[src\$='torrent_flags/freedownload.gif']",
+            free = "img[src$='torrent_flags/freedownload.gif']",
         ),
         login = arabsceneLogin,
         minutes = 4320,
         ratio = 1.05,
     ),
     classic(
-        "aussierules", "Aussierul.es",
+        "aussierules",
+        "Aussierul.es",
         addresses = listOf("https://aussierul.es"),
         language = "en-AU",
         categories = mapOf(
@@ -134,10 +163,14 @@ internal val tsSpecialSites = listOf(
         addresses = listOf("https://back-ups.me"),
         language = "en-US",
         categories = mapOf(
-            APPS to ("3,15,27,56,62,67,68,74,77,81,82,83,85,88,89,90,109,115," +
-                "116,151"),
-            GAMES to ("8,12,30,31,41,42,43,44,57,59,60,71,73,76,87,100,107,108," +
-                "110,112,117,118,139,140,142,143,144"),
+            APPS to (
+                "3,15,27,56,62,67,68,74,77,81,82,83,85,88,89,90,109,115," +
+                    "116,151"
+                ),
+            GAMES to (
+                "8,12,30,31,41,42,43,44,57,59,60,71,73,76,87,100,107,108," +
+                    "110,112,117,118,139,140,142,143,144"
+                ),
             ANIME to "35",
             COMICS to "63",
             DOCUMENTARIES to "16",
@@ -162,14 +195,14 @@ internal val tsSpecialSites = listOf(
                 offset = "+00:00",
             ),
             title = "div.tooltip-content > div",
-            free = "img[src\$='freedownload.gif']",
+            free = "img[src$='freedownload.gif']",
         ),
         login = arabsceneLogin,
         minutes = 2880,
     ),
     classic(
         "drugari", "Drugari",
-        addresses = listOf("https://drugari.org", "http://drugari.org"),
+        addresses = listOf("https://drugari.org", legacyHttp("drugari.org")),
         language = "hr-HR",
         categories = mapOf(
             ANIME to "3",
@@ -191,7 +224,9 @@ internal val tsSpecialSites = listOf(
             filter = CategoryFilter.SINGLE,
             imdb = "keywords",
             fields = mapOf(
-                "do" to "search", "search_type" to "t_name", "category" to "0",
+                "do" to "search",
+                "search_type" to "t_name",
+                "category" to "0",
                 "include_dead_torrents" to "true",
             ),
             imdbFields = mapOf("search_type" to "t_genre"),
@@ -209,7 +244,7 @@ internal val tsSpecialSites = listOf(
             title = "div.tooltip-content div",
             file = FileLink.DETAILS,
             thanks = Thanks.TORRENT,
-            free = "img[src\$='/freedownload.gif']",
+            free = "img[src$='/freedownload.gif']",
         ),
         login = LoginForm(
             page = "/login.php?",
@@ -222,13 +257,16 @@ internal val tsSpecialSites = listOf(
         ratio = 1.1,
     ),
     classic(
-        "futuretorrent", "FutureTorrent",
+        "futuretorrent",
+        "FutureTorrent",
         addresses = listOf("https://futuretorrent.org"),
         language = "it-IT",
         categories = mapOf(
             APPS to "3,4,26,27,28",
-            MOVIES to ("5,6,7,8,9,10,11,12,16,17,18,19,20,21,29,30,31,33," +
-                "34,35,52,53,56,58,59,60,61,62"),
+            MOVIES to (
+                "5,6,7,8,9,10,11,12,16,17,18,19,20,21,29,30,31,33," +
+                    "34,35,52,53,56,58,59,60,61,62"
+                ),
             COMICS to "32",
             DOCUMENTARIES to "22",
             BOOKS to "23,24,25",
@@ -244,8 +282,12 @@ internal val tsSpecialSites = listOf(
             query = "keywords",
             filter = CategoryFilter.SINGLE,
             fields = mapOf(
-                "do" to "search", "search_type" to "t_name", "category" to "0",
-                "include_dead_torrents" to "true", "sort" to "added", "order" to "desc",
+                "do" to "search",
+                "search_type" to "t_name",
+                "category" to "0",
+                "include_dead_torrents" to "true",
+                "sort" to "added",
+                "order" to "desc",
             ),
         ),
         layout = Listing(
@@ -281,7 +323,9 @@ internal val tsSpecialSites = listOf(
             filter = CategoryFilter.CATS,
             imdb = "keywords",
             fields = mapOf(
-                "do" to "search", "search_type" to "t_name", "f_sort" to "added",
+                "do" to "search",
+                "search_type" to "t_name",
+                "f_sort" to "added",
                 "f_order" to "desc",
             ),
             imdbFields = mapOf("search_type" to "t_genre"),
@@ -299,7 +343,7 @@ internal val tsSpecialSites = listOf(
             ),
             file = FileLink.DETAILS,
             thanks = Thanks.PATH,
-            free = "img[src\$='/freedownload.gif']",
+            free = "img[src$='/freedownload.gif']",
         ),
         minutes = 8400,
         ratio = 1.0,
@@ -324,7 +368,9 @@ internal val tsSpecialSites = listOf(
             post = true,
             imdb = "keywords",
             fields = mapOf(
-                "do" to "search", "search_type" to "t_name", "category" to "0",
+                "do" to "search",
+                "search_type" to "t_name",
+                "category" to "0",
                 "include_dead_torrents" to "true",
             ),
             imdbFields = mapOf("search_type" to "t_genre"),
@@ -341,7 +387,7 @@ internal val tsSpecialSites = listOf(
             ),
             title = "div.tooltip-content > div",
             thanks = Thanks.TORRENT,
-            free = "img[src\$='/freedownload.gif']",
+            free = "img[src$='/freedownload.gif']",
         ),
         login = LoginForm(
             page = "/login.php",
@@ -357,8 +403,10 @@ internal val tsSpecialSites = listOf(
         addresses = listOf("https://tasmanit.es"),
         language = "en-AU",
         categories = mapOf(
-            TV to ("7,8,9,10,11,12,13,15,16,17,18,21,23,36,47,48,49,50," +
-                "51,52,54,55,56,57,58,60,61,72,73,76,80,81"),
+            TV to (
+                "7,8,9,10,11,12,13,15,16,17,18,21,23,36,47,48,49,50," +
+                    "51,52,54,55,56,57,58,60,61,72,73,76,80,81"
+                ),
             DOCUMENTARIES to "14,53",
             AUDIO to "82",
             MOVIES to "22,59",
@@ -369,7 +417,9 @@ internal val tsSpecialSites = listOf(
             filter = CategoryFilter.SINGLE,
             post = true,
             fields = mapOf(
-                "do" to "search", "search_type" to "t_name", "category" to "0",
+                "do" to "search",
+                "search_type" to "t_name",
+                "category" to "0",
                 "include_dead_torrents" to "true",
             ),
         ),
@@ -384,7 +434,7 @@ internal val tsSpecialSites = listOf(
                 "td:nth-child(2) > div:last-child",
             ),
             title = "div.tooltip-content > div",
-            free = "img[src\$='/freedownload.gif']",
+            free = "img[src$='/freedownload.gif']",
         ),
         login = arabsceneLogin,
         ratio = 0.5,
@@ -418,7 +468,7 @@ internal val tsSpecialSites = listOf(
                 "td:nth-last-child(4)",
                 "td:nth-child(2)",
             ),
-            free = "img[src\$='/freedownload.gif']",
+            free = "img[src$='/freedownload.gif']",
         ),
         login = trackermkLogin,
         minutes = 1440,
@@ -454,7 +504,7 @@ internal val tsSpecialSites = listOf(
             title = "div.tooltip-content > div",
             file = FileLink.DETAILS,
             thanks = Thanks.TORRENT,
-            free = "img[src\$='freedownload.gif']",
+            free = "img[src$='freedownload.gif']",
         ),
         login = trackermkLogin,
         minutes = 1440,
@@ -483,7 +533,9 @@ internal val tsSpecialSites = listOf(
             charset = LegacyCharset.CENTRAL,
             imdb = "keywords",
             fields = mapOf(
-                "search_type" to "t_name", "ts_type" to "1", "sort" to "4",
+                "search_type" to "t_name",
+                "ts_type" to "1",
+                "sort" to "4",
                 "type" to "desc",
             ),
             imdbFields = mapOf("search_type" to "t_description"),

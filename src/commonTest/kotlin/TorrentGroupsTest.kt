@@ -1,7 +1,10 @@
 package torrentsearch
 
-import torrentsearch.models.*
-import kotlin.test.*
+import torrentsearch.models.Protocol
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentGroups
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class TorrentGroupsTest {
     private val hash = "0123456789abcdef0123456789abcdef01234567"
@@ -9,7 +12,13 @@ class TorrentGroupsTest {
     @Test
     fun keepsDistinctSourcesAndDoesNotChangeEarlierSnapshots() {
         val first = TorrentDescription(provider = "first", title = "Example", id = "1", hash = hash)
-        val second = TorrentDescription(provider = "second", title = "Other title", id = "1", magnetUrl = "magnet:?xt=urn:btih:${hash.uppercase()}")
+        val second =
+            TorrentDescription(
+                provider = "second",
+                title = "Other title",
+                id = "1",
+                magnetUrl = "magnet:?xt=urn:btih:${hash.uppercase()}",
+            )
         val groups = TorrentGroups()
         groups.add(first)
         val before = groups.results()

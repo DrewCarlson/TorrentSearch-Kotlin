@@ -7,7 +7,17 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
+import torrentsearch.internal.cleanBaseUrl
+import torrentsearch.internal.findInfoHash
+import torrentsearch.internal.hasNextPage
+import torrentsearch.internal.int
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.normalizeInfoHash
+import torrentsearch.internal.pageOffset
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.releases
+import torrentsearch.internal.text
 import torrentsearch.models.Category
 import torrentsearch.models.ProviderCapabilities
 import torrentsearch.models.ProviderConfig
@@ -121,13 +131,12 @@ internal class EztvProvider(
 
     private suspend fun load(imdbId: String?, page: Int, limit: Int): ProviderResult {
         val pageSize = pageSize(limit)
-        val (body, error) = httpGet(httpClient) {
+        val body = httpGet(httpClient) {
             url.takeFrom(baseUrl + searchPath)
             parameter(searchParams.getValue(SearchParam.PAGE), page)
             parameter(searchParams.getValue(SearchParam.LIMIT), pageSize)
             imdbId?.let { parameter(searchParams.getValue(SearchParam.IMDB_ID), ImdbFormat.DIGITS.encode(it)) }
-        }
-        if (body == null) return error!!
+        }.bodyOrElse { return it }
 
         val response = parseJson(body) as? JsonObject
         val total = response?.int("torrents_count")
@@ -135,8 +144,12 @@ internal class EztvProvider(
         if (total == null || (entries == null && total > 0)) {
             return ProviderResult.Error.UnexpectedPage(name, "$name didn't answer with a list of torrents")
         }
-        val torrents = if (entries == null) emptyList() else entries.releases(::toDescription)
-            ?: return ProviderResult.Error.UnexpectedPage(name, "The list of torrents from $name has changed")
+        val torrents = if (entries == null) {
+            emptyList()
+        } else {
+            entries.releases(::toDescription)
+                ?: return ProviderResult.Error.UnexpectedPage(name, "The list of torrents from $name has changed")
+        }
         return ProviderResult.Success(
             providerName = name,
             torrents = torrents,
@@ -180,7 +193,7 @@ internal class EztvProvider(
         private const val PAGES_PER_SEARCH = 5
 
         /** Added to each title by the site, behind the name of the group. */
-        private val SITE_NAME = Regex("""\s*\[?eztv(x?\.\w+)?\]?$""", RegexOption.IGNORE_CASE)
+        private val SITE_NAME = Regex("""\s*\[?eztv(x?\.\w+)?\x5D?$""", RegexOption.IGNORE_CASE)
         private val SEASON_0 = Regex("""\bS0+(E|\b)""", RegexOption.IGNORE_CASE)
         private val EPISODE_0 = Regex("""\bS\d+E0+(\D|$)""", RegexOption.IGNORE_CASE)
         private val AIR_DATE = Regex("""\b(\d{4})[ ._-](\d{2})[ ._-](\d{2})\b""")

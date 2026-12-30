@@ -4,8 +4,25 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.Url
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import torrentsearch.models.*
-import kotlin.test.*
+import torrentsearch.models.Category
+import torrentsearch.models.DownloadRequest
+import torrentsearch.models.MagnetDownload
+import torrentsearch.models.Protocol
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderCredentials
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ReleaseReference
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
+import torrentsearch.models.latestReference
+import torrentsearch.models.reference
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ReleaseReferenceTest {
     private fun ReleaseReference.roundTrip(): ReleaseReference = Json.decodeFromString(Json.encodeToString(this))
@@ -34,12 +51,19 @@ class ReleaseReferenceTest {
     fun newznabRefreshesTheOriginalPageWithoutStoringLinks() = runTest {
         val server = TestServer { request ->
             val token = request.url.parameters["apikey"]
-            respond("""<rss><channel><item><title>Film</title>
+            respond(
+                """<rss><channel><item><title>Film</title>
                 <enclosure type="application/x-nzb" url="https://files.example/$token" length="456"/>
-                <newznab:attr name="category" value="2000"/></item></channel></rss>""")
+                <newznab:attr name="category" value="2000"/></item></channel></rss>""",
+            )
         }
         fun site(key: String) = BuiltInProviders.create("abnzb", server.client, ProviderConfig(apiKey = key))
-        val query = TorrentQuery { content = "Film"; category = Category.MOVIES; page = 3; limit = 5 }
+        val query = TorrentQuery {
+            content = "Film"
+            category = Category.MOVIES
+            page = 3
+            limit = 5
+        }
         val item = site("old-secret").search(query).success().torrents.single()
         val ref = item.reference(query)
         query.page = 1
@@ -59,7 +83,8 @@ class ReleaseReferenceTest {
 
     @Test
     fun missingAmbiguousAndWrongProviderNeverSelectTheFirstResult() = runTest {
-        val row = """<item><title>Film</title><enclosure type="application/x-nzb" url="https://files.example/file"/></item>"""
+        val row =
+            """<item><title>Film</title><enclosure type="application/x-nzb" url="https://files.example/file"/></item>"""
         val server = serverWith("<rss><channel>$row$row</channel></rss>")
         val site = BuiltInProviders.create("abnzb", server.client, ProviderConfig(apiKey = "key"))
         val query = TorrentQuery { content = "Film" }

@@ -1,10 +1,30 @@
 package torrentsearch.providers
 
 import io.ktor.http.encodeURLPathPart
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import torrentsearch.ProviderAccess
-import torrentsearch.internal.*
-import torrentsearch.models.Category.*
+import torrentsearch.internal.href
+import torrentsearch.internal.parseCount
+import torrentsearch.internal.parseHtml
+import torrentsearch.internal.parseSize
+import torrentsearch.internal.text
+import torrentsearch.internal.titleOrText
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private fun showPaths(body: String): List<String> = parseHtml(body).use { doc ->
     doc.querySelectorAll("div.show[data-id]").mapNotNull { show ->
@@ -13,10 +33,10 @@ private fun showPaths(body: String): List<String> = parseHtml(body).use { doc ->
     }
 }
 
-private fun animeFiles(body: String): List<Pair<String, String>> = parseHtml(body).use { doc ->
+private fun animeFiles(body: String): List<DownloadVariant> = parseHtml(body).use { doc ->
     doc.querySelectorAll("#tabs .torrent_c > div[id^='torrent_']").mapNotNull { node ->
         node.attr("id")?.removePrefix("torrent_")?.removeSuffix("_info")?.toLongOrNull()?.takeIf { it > 0 }
-    }.distinct().map { it.toString() to "/engine/download.php?id=$it" }
+    }.distinct().map { DownloadVariant(it.toString(), "/engine/download.php?id=$it") }
 }
 
 private val otakuResults = jsonResults { root, _ ->
@@ -57,32 +77,50 @@ private val libbleListings = Results { body, _ ->
 
 internal val customWebSites = listOf(
     member(
-        "bakabt", "BakaBT", listOf("https://bakabt.me"),
+        "bakabt",
+        "BakaBT",
+        listOf("https://bakabt.me"),
         memberSearch(
             query = "q",
-            fields = mapOf("only" to "0", "incomplete" to "1", "lossless" to "1", "hd" to "1", "multiaudio" to "1", "bonus" to "1", "reorder" to "1"),
+            fields = mapOf(
+                "only" to "0",
+                "incomplete" to "1",
+                "lossless" to "1",
+                "hd" to "1",
+                "multiaudio" to "1",
+                "bonus" to "1",
+                "reorder" to "1",
+            ),
         ),
         WebListing(
-            "tr.torrent, tr.torrent_alt", "a.title, a.alt_title", file = ".peers a",
+            "tr.torrent, tr.torrent_alt",
+            "a.title, a.alt_title",
+            file = ".peers a",
             stats = ListingStats(".size", ".peers a:first-of-type", ".peers a:last-of-type"),
         ),
         login = LoginForm("/login.php", "/login.php", fields = mapOf("returnto" to "/index.php"), selector = "form"),
     ),
     member(
-        "bithdtv", "BitHDTV", listOf("https://www.bit-hdtv.com"),
+        "bithdtv",
+        "BitHDTV",
+        listOf("https://www.bit-hdtv.com"),
         memberSearch("/torrents.php", imdb = true),
         WebListing(
-            "tr", "td:nth-child(3) a",
+            "tr",
+            "td:nth-child(3) a",
             file = "a[href*='download.php']",
             stats = ListingStats(null, "td:nth-child(9)", "td:nth-child(10)"),
             attributeTitle = true,
         ),
     ),
     member(
-        "immortalseed", "ImmortalSeed", listOf("https://immortalseed.me"),
+        "immortalseed",
+        "ImmortalSeed",
+        listOf("https://immortalseed.me"),
         memberSearch(category = "selectedcats2", query = "keywords", fields = mapOf("search_type" to "t_name")),
         WebListing(
-            "tr", "a[href*='details.php?id=']",
+            "tr",
+            "a[href*='details.php?id=']",
             file = "a[href*='download.php']",
             stats = ListingStats(null, "td:nth-child(7)", "td:nth-child(8)"),
         ),
@@ -102,24 +140,30 @@ internal val customWebSites = listOf(
         ),
     ),
     member(
-        "xspeeds", "XSpeeds", listOf("https://www.xspeeds.eu"),
+        "xspeeds",
+        "XSpeeds",
+        listOf("https://www.xspeeds.eu"),
         memberSearch(query = "keywords", fields = mapOf("search_type" to "t_name")),
         WebListing(
-            "tr", "a[href*='details.php?id=']",
+            "tr",
+            "a[href*='details.php?id=']",
             file = "a[href*='download.php']",
             stats = ListingStats(null, "td:nth-child(7)", "td:nth-child(8)"),
         ),
         login = passwordLogin,
     ),
     member(
-        "iptorrents", "IPTorrents", listOf("https://iptorrents.com"),
+        "iptorrents",
+        "IPTorrents",
+        listOf("https://iptorrents.com"),
         Endpoint("/t", "q", category = "category", imdb = true) {
             if (it.category.isNotEmpty()) it.category.split(',').forEach { id -> append(id, "") }
             if (!it.latest) append("q", "+(" + it.text + ")")
             if (it.imdb) append("qf", "all")
         },
         WebListing(
-            "tr", "a.hv",
+            "tr",
+            "a.hv",
             file = "a[href^='/download.php/']",
         ),
         categories = mapOf(
@@ -138,14 +182,18 @@ internal val customWebSites = listOf(
         ),
     ),
     member(
-        "libble", "Libble", listOf("https://libble.me"),
+        "libble",
+        "Libble",
+        listOf("https://libble.me"),
         memberSearch("/torrents.php", "searchstr"),
         libbleListings,
         login = LoginForm(null, "/login.php", fields = mapOf("keeplogged" to "1")),
         categories = mapOf(MUSIC to ""),
     ),
     member(
-        "norbits", "NorBits", listOf("https://norbits.net"),
+        "norbits",
+        "NorBits",
+        listOf("https://norbits.net"),
         Endpoint("/browse.php", "search", imdbKey = "imdbsearch") {
             append(if (it.imdb) "imdbsearch" else "search", it.text)
             append("incldead", "1")
@@ -153,7 +201,8 @@ internal val customWebSites = listOf(
             append("scenerelease", "0")
         },
         WebListing(
-            "tr", "a[href*='details.php?id=']",
+            "tr",
+            "a[href*='details.php?id=']",
             file = "a[href*='download.php']",
             stats = ListingStats(null, "td:nth-child(9)", "td:nth-child(10)"),
             attributeTitle = true,
@@ -161,24 +210,30 @@ internal val customWebSites = listOf(
         login = LoginForm(null, "/login.php", fields = mapOf("logout" to "no", "returnto" to "/")),
     ),
     member(
-        "pixelhd", "PiXELHD", listOf("https://pixelhd.me"),
+        "pixelhd",
+        "PiXELHD",
+        listOf("https://pixelhd.me"),
         Endpoint("/torrents.php", "groupname", imdbKey = "imdbid") {
             append(if (it.imdb) "imdbid" else "groupname", it.text)
             append("order_by", "time")
             append("order_way", "desc")
         },
         WebListing(
-            "tr.group_torrent", "a[href^='torrents.php?id=']",
+            "tr.group_torrent",
+            "a[href^='torrents.php?id=']",
             file = "a[href^='torrents.php?action=download']",
             stats = ListingStats(null, "td:nth-child(7)", "td:nth-child(8)"),
         ),
         categories = mapOf(MOVIES to ""),
     ),
     member(
-        "pretome", "PreToMe", listOf("https://pretome.info"),
+        "pretome",
+        "PreToMe",
+        listOf("https://pretome.info"),
         memberSearch(fields = mapOf("incldead" to "1"), imdb = true),
         WebListing(
-            "tr", "a[href*='details.php?id=']",
+            "tr",
+            "a[href*='details.php?id=']",
             file = "a[href*='download.php']",
             stats = ListingStats(null, "td:nth-child(10)", "td:nth-child(11)"),
             attributeTitle = true,
@@ -186,10 +241,13 @@ internal val customWebSites = listOf(
         login = LoginForm(null, pinField = "login_pin"),
     ),
     member(
-        "revolutiontt", "RevolutionTT", listOf("https://revott.me"),
+        "revolutiontt",
+        "RevolutionTT",
+        listOf("https://revott.me"),
         memberSearch(category = "c#", fields = mapOf("incldead" to "1"), imdb = true),
         WebListing(
-            "tr", ".br_right > a",
+            "tr",
+            ".br_right > a",
             file = "td:nth-child(4) > a",
             stats = ListingStats(null, "td:nth-child(9)", "td:nth-child(10)"),
         ),
@@ -206,29 +264,37 @@ internal val customWebSites = listOf(
         ),
     ),
     member(
-        "speedcd", "SpeedCD", listOf("https://speed.cd"),
+        "speedcd",
+        "SpeedCD",
+        listOf("https://speed.cd"),
         Endpoint("/browse/", "q", imdb = true, route = {
             when {
                 latest -> "/browse/"
+
                 imdb -> {
                     val suffix = query.airDate ?: query.season?.let { query.episodeText() }
                     val term = if (suffix == null) text else "$text $suffix"
                     "/browse/deep/q/" + term.encodeURLPathPart()
                 }
+
                 else -> "/browse/q/$segment"
             }
         }) {},
         WebListing(
-            "tr", "a[href^='/t/']",
+            "tr",
+            "a[href^='/t/']",
             file = "a[href^='/download/']",
             stats = ListingStats(null, "td:nth-child(8)", "td:nth-child(9)"),
         ),
     ),
     member(
-        "torrent-bytes", "Torrent Bytes", listOf("https://www.torrentbytes.net"),
+        "torrent-bytes",
+        "Torrent Bytes",
+        listOf("https://www.torrentbytes.net"),
         memberSearch(category = "c#", fields = mapOf("incldead" to "1"), imdb = true),
         WebListing(
-            "tr", "td:nth-of-type(2) a:nth-of-type(2)",
+            "tr",
+            "td:nth-of-type(2) a:nth-of-type(2)",
             file = "td:nth-of-type(2) a",
             stats = ListingStats(null, "td:nth-child(9)", "td:nth-child(10)"),
         ),
@@ -246,13 +312,16 @@ internal val customWebSites = listOf(
         ),
     ),
     member(
-        "shazbat", "Shazbat", listOf("https://www.shazbat.tube"),
+        "shazbat",
+        "Shazbat",
+        listOf("https://www.shazbat.tube"),
         Endpoint("/search", "search", ajax = true, referer = "/", follow = ::showPaths) {
             append("search", it.text)
             append("portlet", "true")
         },
         WebListing(
-            "tr.eprow", "td:nth-of-type(3)",
+            "tr.eprow",
+            "td:nth-of-type(3)",
             info = "a[href^='torrent_info?']",
             file = "a[href^='load_torrent?']",
         ),

@@ -1,6 +1,17 @@
 package torrentsearch.providers
 
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private val sharedLogin = LoginForm(
     page = "/login.php",
@@ -17,7 +28,9 @@ private val sharedRoute = SearchRoute(
     query = "search",
     filter = CategoryFilter.CHECKBOX,
     fields = mapOf(
-        "showsearch" to "1", "incldead" to "1", "orderby" to "added",
+        "showsearch" to "1",
+        "incldead" to "1",
+        "orderby" to "added",
         "sort" to "desc",
     ),
 )

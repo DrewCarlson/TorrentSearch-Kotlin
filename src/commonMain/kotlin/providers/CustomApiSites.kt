@@ -1,16 +1,49 @@
 package torrentsearch.providers
 
-import io.ktor.http.*
-import kotlinx.serialization.json.*
-import torrentsearch.internal.*
-import torrentsearch.models.Category.*
-import torrentsearch.models.CredentialField.*
+import io.ktor.http.encodeURLParameter
+import io.ktor.http.encodeURLPathPart
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import torrentsearch.internal.forEachEntry
+import torrentsearch.internal.httpPrefix
+import torrentsearch.internal.int
+import torrentsearch.internal.long
+import torrentsearch.internal.obj
+import torrentsearch.internal.objects
+import torrentsearch.internal.releases
+import torrentsearch.internal.text
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
+import torrentsearch.models.CredentialField.API_KEY
+import torrentsearch.models.CredentialField.PASSKEY
+import torrentsearch.models.CredentialField.USERNAME
 import torrentsearch.models.TorrentDescription
 
-private inline fun JsonElement?.forEachEntry(read: (String?, JsonObject) -> Unit) {
+private inline fun JsonElement?.forEachRow(read: (String?, JsonObject) -> Unit) {
     when (this) {
         is JsonArray -> for (row in this) if (row is JsonObject) read(null, row)
-        is JsonObject -> for ((key, row) in this) if (row is JsonObject) read(key, row)
+
+        is JsonObject -> forEachEntry { key, value ->
+            if (value is JsonObject) read(key, value)
+        }
+
         else -> Unit
     }
 }
@@ -49,12 +82,14 @@ private fun Lookup.broadcastQuery() = buildJsonObject {
                 put("category", "Episode")
                 put("name", date.replace('-', '.') + "%")
             }
+
             season != null && episode != null -> {
                 val prefix = "S" + season.toString().padStart(2, '0') + "E"
                 val number = episode.toString().padStart(2, '0')
                 put("category", "Episode")
                 put("name", if (episode in 1..99) "$prefix%$number%" else "$prefix$number%")
             }
+
             season != null -> {
                 put("category", "Season")
                 put("name", "Season $season%")
@@ -76,11 +111,11 @@ private fun grouped(
     if (rows == null && request.total == 0) return@jsonResults emptyList()
     val releases = mutableListOf<TorrentDescription>()
     var emptyGroups = 0
-    rows.forEachEntry { key, group ->
+    rows.forEachRow { key, group ->
         val groupId = key ?: group.text("GroupId") ?: group.text("ID").orEmpty()
         val entries = group[torrents]
         if (entries.entryCount() == 0) emptyGroups++
-        entries.forEachEntry torrent@{ torrentKey, row ->
+        entries.forEachRow torrent@{ torrentKey, row ->
             val id = torrentKey ?: row.text("ID") ?: row.text("Id") ?: return@torrent
             if ((id.toLongOrNull() ?: 0) <= 0) return@torrent
             parse(request, group, row, groupId, id)?.let(releases::add)
@@ -117,7 +152,9 @@ private val keyAndPass = MemberAuth(setOf(API_KEY, PASSKEY))
 
 internal val customApiSites = listOf(
     member(
-        "animebytes", "AnimeBytes", listOf("https://animebytes.tv"),
+        "animebytes",
+        "AnimeBytes",
+        listOf("https://animebytes.tv"),
         Endpoint("/scrape.php", "searchstr", category = "type") {
             append("username", it.user)
             append("torrent_pass", it.passkey)
@@ -138,10 +175,13 @@ internal val customApiSites = listOf(
             }
         },
         categories = mapOf(ANIME to "anime", MUSIC to "music"),
-        auth = MemberAuth(setOf(USERNAME, PASSKEY)), pageSize = 50,
+        auth = MemberAuth(setOf(USERNAME, PASSKEY)),
+        pageSize = 50,
     ),
     member(
-        "beyondhd", "BeyondHD", listOf("https://beyond-hd.me"),
+        "beyondhd",
+        "BeyondHD",
+        listOf("https://beyond-hd.me"),
         Endpoint(
             "/api/torrents/", "search", category = "categories", page = "page", fixedPageSize = true,
             imdbKey = "imdb_id", tmdb = "tmdb_id", movieOnlyTmdb = true,
@@ -172,12 +212,14 @@ internal val customApiSites = listOf(
             val entries = result?.get("torrents")
             request.sourceCount = entries.entryCount()
             val releases = mutableListOf<TorrentDescription>()
-            entries.forEachEntry { key, row ->
-                val id = row.text("TorrentID") ?: key ?: return@forEachEntry
+            entries.forEachRow { key, row ->
+                val id = row.text("TorrentID") ?: key ?: return@forEachRow
                 val group = row.text("GroupID").orEmpty()
                 release(
-                    row.text("ReleaseName"), "https://broadcasthe.net/torrents.php?id=$group&torrentid=$id",
-                    row.text("DownloadURL")?.replaceFirst("http://", "https://"), hash = row.text("InfoHash"),
+                    row.text("ReleaseName"),
+                    "https://broadcasthe.net/torrents.php?id=$group&torrentid=$id",
+                    row.text("DownloadURL")?.replaceFirst(httpPrefix, "https://"),
+                    hash = row.text("InfoHash"),
                 ) { stats(row, id) }?.let(releases::add)
             }
             releases.takeIf { it.isNotEmpty() || entries.entryCount() == 0 }
@@ -186,7 +228,9 @@ internal val customApiSites = listOf(
         categories = mapOf(TV to ""), legacyHosts = setOf("broadcasthe.net"), aliases = setOf("btn"),
     ),
     member(
-        "filelist", "FileList.io", listOf("https://filelist.io"),
+        "filelist",
+        "FileList.io",
+        listOf("https://filelist.io"),
         Endpoint("/api.php", "query", category = "category", imdb = true) {
             categories("category", it.category)
             append("action", if (it.latest) "latest-torrents" else "search-torrents")
@@ -212,7 +256,9 @@ internal val customApiSites = listOf(
         ),
     ),
     member(
-        "gazellegames", "GazelleGames", listOf("https://gazellegames.net"),
+        "gazellegames",
+        "GazelleGames",
+        listOf("https://gazellegames.net"),
         Endpoint("/api.php", "searchstr") {
             append("request", "search")
             append("search_type", "torrents")
@@ -224,14 +270,21 @@ internal val customApiSites = listOf(
         grouped("response", "torrents") { request, _, row, group, id ->
             val file = "/torrents.php?action=download&id=$id&authkey=torrentsearch&torrent_pass=" +
                 request.passkey.encodeURLParameter()
-            release(row.text("releaseTitle") ?: row.text("ReleaseTitle"), "/torrents.php?id=$group&torrentid=$id", file) {
+            release(
+                row.text("releaseTitle") ?: row.text("ReleaseTitle"),
+                "/torrents.php?id=$group&torrentid=$id",
+                file,
+            ) {
                 stats(row, id)
             }
         },
-        categories = mapOf(GAMES to ""), auth = MemberAuth(setOf(API_KEY, PASSKEY), "X-API-Key"),
+        categories = mapOf(GAMES to ""),
+        auth = MemberAuth(setOf(API_KEY, PASSKEY), "X-API-Key"),
     ),
     member(
-        "hdbits", "HDBits", listOf("https://hdbits.org"),
+        "hdbits",
+        "HDBits",
+        listOf("https://hdbits.org"),
         Endpoint("/api/torrents", "search", "category", "page", imdbKey = "imdb", tvdb = "tvdb", json = {
             buildJsonObject {
                 put("username", user)
@@ -248,7 +301,9 @@ internal val customApiSites = listOf(
                         query.episode?.let { put("episode", it.toString()) }
                     }
                     query.airDate?.let { put("search", it) }
-                } else if (!imdb && !latest) put("search", text)
+                } else if (!imdb && !latest) {
+                    put("search", text)
+                }
             }
         }),
         JsonListing("data", date = "utadded") { _, id ->
@@ -266,17 +321,24 @@ internal val customApiSites = listOf(
     ),
     member(
         "m-team---tp", "M-Team - TP", listOf("https://api.m-team.cc"),
-        Endpoint("/api/torrent/search", "keyword", category = "categories", page = "pageNumber", imdbKey = "imdb", json = {
-            buildJsonObject {
-                put("mode", if (query.category == XXX) "adult" else "normal")
-                putJsonArray("categories") {
-                    if (category.isNotEmpty()) category.split(',').forEach { add(it) }
+        Endpoint(
+            "/api/torrent/search",
+            "keyword",
+            category = "categories",
+            page = "pageNumber",
+            imdbKey = "imdb",
+            json = {
+                buildJsonObject {
+                    put("mode", if (query.category == XXX) "adult" else "normal")
+                    putJsonArray("categories") {
+                        if (category.isNotEmpty()) category.split(',').forEach { add(it) }
+                    }
+                    put("pageNumber", page)
+                    put("pageSize", limit)
+                    if (!latest) put(if (imdb) "imdb" else "keyword", text)
                 }
-                put("pageNumber", page)
-                put("pageSize", limit)
-                if (!latest) put(if (imdb) "imdb" else "keyword", text)
-            }
-        }),
+            },
+        ),
         jsonResults { root, request ->
             if (root !is JsonObject) return@jsonResults null
             val message = root.text("message")
@@ -315,10 +377,14 @@ internal val customApiSites = listOf(
         ),
     ),
     member(
-        "myanonamouse", "MyAnonamouse", listOf("https://www.myanonamouse.net"),
+        "myanonamouse",
+        "MyAnonamouse",
+        listOf("https://www.myanonamouse.net"),
         Endpoint("/tor/js/loadSearchJSONbasic.php", "tor[text]", category = "tor[cat]", page = "tor[startNumber]") {
-            if (it.category.isNotEmpty()) it.category.split(',').forEachIndexed { index, id ->
-                append("tor[cat][$index]", id)
+            if (it.category.isNotEmpty()) {
+                it.category.split(',').forEachIndexed { index, id ->
+                    append("tor[cat][$index]", id)
+                }
             }
             append("tor[text]", it.text)
             append("tor[searchType]", "all")
@@ -330,13 +396,17 @@ internal val customApiSites = listOf(
         },
         JsonListing("data", title = "title") { _, id -> "/t/$id" to "/tor/download.php?tid=$id" },
         categories = mapOf(
-            AUDIOBOOKS to "13,15,16,39,49,50,83,51,97,40,41,106,42,52,98,54,55,43,99,84,44,56,45,57,85,87,119,88,58,59,46,47,53,89,100,108,48,111,19,20,24,126,22,113,114,17,26,27,30,31,127,130,128,132",
-            BOOKS to "14,60,71,72,90,73,101,62,63,107,64,74,102,76,77,65,103,115,91,66,78,67,79,80,92,118,94,120,95,81,82,68,69,75,96,104,109,70,112",
+            AUDIOBOOKS to
+                "13,15,16,39,49,50,83,51,97,40,41,106,42,52,98,54,55,43,99,84,44,56,45,57,85,87,119,88,58,59,46,47,53,89,100,108,48,111,19,20,24,126,22,113,114,17,26,27,30,31,127,130,128,132",
+            BOOKS to
+                "14,60,71,72,90,73,101,62,63,107,64,74,102,76,77,65,103,115,91,66,78,67,79,80,92,118,94,120,95,81,82,68,69,75,96,104,109,70,112",
             COMICS to "61",
         ),
     ),
     member(
-        "nebulance", "Nebulance", listOf("https://nebulance.io"),
+        "nebulance",
+        "Nebulance",
+        listOf("https://nebulance.io"),
         Endpoint("/api.php", "release", page = "page", key = "api_key", imdbKey = "imdb") {
             append("action", "search")
             append("age", ">0")
@@ -347,7 +417,13 @@ internal val customApiSites = listOf(
         jsonResults { root, request ->
             request.releases(root, "items") { row ->
                 val id = row.text("torrentId") ?: row.text("torrent_id") ?: row.text("id")
-                release(row.text("rls_name") ?: row.text("group_name"), id?.let { "/torrents.php?id=$it" }, row.text("download")) {
+                release(
+                    row.text("rls_name") ?: row.text("group_name"),
+                    id?.let {
+                        "/torrents.php?id=$it"
+                    },
+                    row.text("download"),
+                ) {
                     this.id = id
                     seeds = row.int("seed")
                     leechers = row.int("leech")
@@ -357,7 +433,8 @@ internal val customApiSites = listOf(
                 }
             }
         },
-        auth = apiAccount, categories = mapOf(TV to ""),
+        auth = apiAccount,
+        categories = mapOf(TV to ""),
     ),
     member(
         "passthepopcorn", "PassThePopcorn", listOf("https://passthepopcorn.me"),
@@ -372,7 +449,8 @@ internal val customApiSites = listOf(
         },
         grouped("Movies", "Torrents") { _, group, row, groupId, id ->
             release(
-                row.text("ReleaseName") ?: group.text("Title"), "/torrents.php?id=$groupId&torrentid=$id",
+                row.text("ReleaseName") ?: group.text("Title"),
+                "/torrents.php?id=$groupId&torrentid=$id",
                 "/torrents.php?action=download&id=$id",
             ) { stats(row, id) }
         },
@@ -380,7 +458,9 @@ internal val customApiSites = listOf(
         auth = MemberAuth(setOf(API_KEY, USERNAME), "ApiKey", userHeader = "ApiUser", downloadHeader = true),
     ),
     member(
-        "scenehd", "SceneHD", listOf("https://scenehd.org"),
+        "scenehd",
+        "SceneHD",
+        listOf("https://scenehd.org"),
         Endpoint("/browse.php", "search", category = "cat", imdb = true) {
             categories("cat", it.category)
             append("api", "")
@@ -400,9 +480,12 @@ internal val customApiSites = listOf(
         ),
     ),
     member(
-        "torrentday", "TorrentDay", listOf("https://tday.love"),
+        "torrentday",
+        "TorrentDay",
+        listOf("https://tday.love"),
         Endpoint("/t.json", "q", category = "categories", imdb = true, route = {
-            "/t.json?" + category.ifEmpty { allTorrentDayCategories }.replace(',', ';') + ";q=" + text.encodeURLParameter()
+            "/t.json?" + category.ifEmpty { allTorrentDayCategories }.replace(',', ';') + ";q=" +
+                text.encodeURLParameter()
         }) {},
         jsonResults { root, _ ->
             if (root !is JsonArray) return@jsonResults null
@@ -418,7 +501,9 @@ internal val customApiSites = listOf(
         categories = torrentDayCategories,
     ),
     member(
-        "torrentsyndikat", "TorrentSyndikat", listOf("https://torrent-syndikat.org"),
+        "torrentsyndikat",
+        "TorrentSyndikat",
+        listOf("https://torrent-syndikat.org"),
         Endpoint("/api_9djWe8Tb2NE3p6opyqnh/v1/browse.php", "searchstring", key = "apikey", imdbKey = "imdbId") {
             append("limit", "50")
             append("ponly", "false")
@@ -427,6 +512,8 @@ internal val customApiSites = listOf(
         JsonListing("rows") { _, id ->
             "/details.php?id=$id" to ("/download.php?id=$id&apikey=" + key.encodeURLParameter())
         },
-        auth = apiAccount, language = "de-DE", pageSize = 50,
+        auth = apiAccount,
+        language = "de-DE",
+        pageSize = 50,
     ),
 )

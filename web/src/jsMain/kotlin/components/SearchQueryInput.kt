@@ -6,11 +6,7 @@ import org.jetbrains.compose.web.attributes.placeholder
 import org.jetbrains.compose.web.dom.Input
 
 @Composable
-fun SearchQueryInput(
-    placeholder: String,
-    searchQuery: String?,
-    onQueryChanged: (String) -> Unit,
-) {
+fun SearchQueryInput(placeholder: String, searchQuery: String?, onQueryChanged: (String) -> Unit) {
     Input(InputType.Text) {
         placeholder(placeholder)
         defaultValue(searchQuery.orEmpty())

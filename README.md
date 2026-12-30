@@ -72,6 +72,11 @@ Custom caches now implement suspending `load` and `save` with complete pages. Up
 matches on `ResolveResult.Error` to handle `Unavailable` when a saved release has disappeared
 or no longer has a unique match.
 
+Custom providers can remove overrides of the deprecated `TorrentProvider.tokenPath`.
+The protected `BaseTorrentProvider` helpers `httpGet`, `httpPostForm` and `httpPostJson`
+now return a `ProviderPage`. Use `page.bodyOrElse { return it }` to propagate errors from
+a search, or inspect `page.body` and `page.error` directly.
+
 ## Usage
 
 ```kotlin

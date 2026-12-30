@@ -6,9 +6,23 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import torrentsearch.models.*
+import torrentsearch.models.Category
+import torrentsearch.models.Protocol
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.SearchParam
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 import torrentsearch.providers.BaseTorrentProvider
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class TorrentSearchTests {
@@ -42,8 +56,12 @@ class TorrentSearchTests {
 
     private val server = serverWith(OTHER_PAGE)
 
-    private fun searchWith(vararg providers: TorrentProvider, cache: TorrentProviderCache? = null) =
-        TorrentSearch(server.client, enableDefaultProviders = false, providers = providers.toList(), providerCache = cache)
+    private fun searchWith(vararg providers: TorrentProvider, cache: TorrentProviderCache? = null) = TorrentSearch(
+        server.client,
+        enableDefaultProviders = false,
+        providers = providers.toList(),
+        providerCache = cache,
+    )
 
     @Test
     fun searchesSharePermitsAndReplayEveryResult() = runTest {
@@ -101,6 +119,10 @@ class TorrentSearchTests {
         assertEquals("Big Buck Bunny", torrent.title)
         assertEquals("dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c", torrent.hash)
         assertEquals("libre", torrent.provider)
+        val magnet = checkNotNull(torrent.magnetUrl)
+        assertTrue("&dn=Big+Buck+Bunny&tr=" in magnet)
+        assertTrue("&ws=" in magnet && "&xs=" in magnet)
+        assertTrue(magnet.endsWith("big-buck-bunny.torrent"))
         assertNull(torrent.size)
         assertTrue(result.isCompleted())
         assertFalse(result.isCancelled())
@@ -127,7 +149,10 @@ class TorrentSearchTests {
     @Test
     fun closeCancelsSearchAndOnlyClosesOwnedProviders() = runTest {
         val started = CompletableDeferred<Unit>()
-        val custom = FakeProvider("custom") { started.complete(Unit); awaitCancellation() }
+        val custom = FakeProvider("custom") {
+            started.complete(Unit)
+            awaitCancellation()
+        }
         val search = searchWith(custom)
         val builtin = assertNotNull(search.provider("nyaa"))
         assertSame(builtin, search.provider("nyaasi"))
@@ -213,7 +238,10 @@ class TorrentSearchTests {
     fun cacheCanBeSkipped() = runTest {
         val cache = FakeCache()
         val torrentSearch = searchWith(FakeProvider("fake"), cache = cache)
-        torrentSearch.search { content = "a"; skipCache = true }.torrents().toList()
+        torrentSearch.search {
+            content = "a"
+            skipCache = true
+        }.torrents().toList()
         assertTrue(cache.saved.isEmpty())
         torrentSearch.search { content = "a" }.torrents().toList()
         assertEquals(1, cache.saved.size)
@@ -257,7 +285,12 @@ class TorrentSearchTests {
 
     @Test
     fun invalidPagesAreRefused() {
-        assertFailsWith<IllegalArgumentException> { searchWith().search { content = "a"; page = 0 } }
+        assertFailsWith<IllegalArgumentException> {
+            searchWith().search {
+                content = "a"
+                page = 0
+            }
+        }
     }
 
     @Test

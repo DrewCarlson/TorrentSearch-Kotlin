@@ -12,9 +12,29 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import torrentsearch.*
-import torrentsearch.models.*
-import kotlin.test.*
+import torrentsearch.BuiltInProviders
+import torrentsearch.CHALLENGE_PAGE
+import torrentsearch.ChallengeRequest
+import torrentsearch.ChallengeSolution
+import torrentsearch.ChallengeSolver
+import torrentsearch.OTHER_PAGE
+import torrentsearch.TestServer
+import torrentsearch.models.BlockReason
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderCredentials
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentQuery
+import torrentsearch.serverWith
+import torrentsearch.success
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -25,7 +45,9 @@ class ErrorTest {
     private val query = TorrentQuery(content = "Sintel", imdbId = "tt1727587", category = Category.ALL)
     private fun settings(url: String? = null) = ProviderConfig(
         ProviderCredentials(passkey = "test-passkey", username = "user", password = "secret", csrfToken = "csrf"),
-        url, "test-key", cookies = listOf("sid=test-cookie"),
+        url,
+        "test-key",
+        cookies = listOf("sid=test-cookie"),
     )
     private val config = settings()
     private val names = BuiltInProviders.names - "libre"
@@ -43,7 +65,7 @@ class ErrorTest {
         val servers = listOf(
             serverWith(CHALLENGE_PAGE, HttpStatusCode.Forbidden),
             serverWith(CHALLENGE_PAGE, HttpStatusCode.OK),
-            serverWith("", HttpStatusCode.Forbidden, "cf-mitigated" to "challenge"),
+            serverWith("", HttpStatusCode.Forbidden, headersOf("cf-mitigated", "challenge")),
         )
         servers.forEach { server ->
             searchAll(server) { name, result ->
@@ -73,7 +95,10 @@ class ErrorTest {
         searchAll(serverWith("no", HttpStatusCode.Unauthorized)) { name, result ->
             assertIs<ProviderResult.Error.LoginRefused>(result, name)
         }
-        searchAll(serverWith("down", HttpStatusCode.ServiceUnavailable, HttpHeaders.RetryAfter to "60")) { name, result ->
+        searchAll(serverWith("down", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.RetryAfter, "60"))) {
+                name,
+                result,
+            ->
             val error = assertIs<ProviderResult.Error.RequestError>(result, name)
             assertEquals(HttpStatusCode.ServiceUnavailable, error.httpStatusCode)
             assertEquals("down", error.body)
@@ -83,13 +108,20 @@ class ErrorTest {
 
     @Test
     fun limitsHaveTheTimeToWait() = runTest {
-        searchAll(serverWith("", HttpStatusCode.TooManyRequests, HttpHeaders.RetryAfter to "120")) { name, result ->
+        searchAll(serverWith("", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "120"))) {
+                name,
+                result,
+            ->
             assertEquals(2.minutes, assertIs<ProviderResult.Error.RateLimited>(result, name).retryAfter)
         }
         searchAll(serverWith("", HttpStatusCode.TooManyRequests)) { name, result ->
             assertNull(assertIs<ProviderResult.Error.RateLimited>(result, name).retryAfter)
         }
-        val past = serverWith("", HttpStatusCode.TooManyRequests, HttpHeaders.RetryAfter to "Fri, 02 Jan 2026 03:04:05 GMT")
+        val past = serverWith(
+            "",
+            HttpStatusCode.TooManyRequests,
+            headersOf(HttpHeaders.RetryAfter, "Fri, 02 Jan 2026 03:04:05 GMT"),
+        )
         searchAll(past) { name, result ->
             assertEquals(0.seconds, assertIs<ProviderResult.Error.RateLimited>(result, name).retryAfter)
         }
@@ -132,7 +164,8 @@ class ErrorTest {
 
     @Test
     fun clientsThatThrowForStatusesWork() = runTest {
-        val client = HttpClient(MockEngine { respond(CHALLENGE_PAGE, HttpStatusCode.Forbidden) }) { expectSuccess = true }
+        val client =
+            HttpClient(MockEngine { respond(CHALLENGE_PAGE, HttpStatusCode.Forbidden) }) { expectSuccess = true }
         assertIs<ProviderResult.Error.Blocked>(YtsProvider(client).search(query))
     }
 
@@ -175,7 +208,7 @@ class ErrorTest {
 
     @Test
     fun unsolvedChallengesStayAnError() = runTest {
-        listOf<ChallengeSolver>(
+        listOf(
             ChallengeSolver { null },
             ChallengeSolver { throw IllegalStateException() },
             ChallengeSolver { ChallengeSolution(emptyList()) },
@@ -204,10 +237,18 @@ class ErrorTest {
     @Test
     fun unknownCategoriesAreRefused() = runTest {
         val server = serverWith(OTHER_PAGE)
-        listOf("yts" to Category.GAMES, "eztv" to Category.MOVIES, "nyaa" to Category.XXX, "1337x" to Category.BOOKS)
-            .forEach { (name, category) ->
-                val provider = BuiltInProviders.create(name, server.client)
-                assertIs<ProviderResult.Error.InvalidQueryError>(provider.search(query.copy().also { it.category = category }))
+        mapOf("yts" to Category.GAMES, "eztv" to Category.MOVIES, "nyaa" to Category.XXX, "1337x" to Category.BOOKS)
+            .forEach { entry ->
+                val category = entry.value
+                val provider = BuiltInProviders.create(entry.key, server.client)
+                assertIs<ProviderResult.Error.InvalidQueryError>(
+                    provider.search(
+                        query.copy().also {
+                            it.category =
+                                category
+                        },
+                    ),
+                )
                 assertIs<ProviderResult.Error.InvalidQueryError>(provider.latest(category))
             }
         assertTrue(server.requests.isEmpty())

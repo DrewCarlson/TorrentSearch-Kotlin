@@ -2,12 +2,29 @@ package torrentsearch.providers
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
-import io.ktor.http.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
+import io.ktor.http.takeFrom
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.hasNextPage
+import torrentsearch.internal.int
+import torrentsearch.internal.localLink
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.obj
+import torrentsearch.internal.objects
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.text
+import torrentsearch.internal.trackerTime
+import torrentsearch.models.Category
+import torrentsearch.models.DownloadRequest
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 
 internal class GazelleProvider(
     definition: ProviderDefinition,
@@ -31,7 +48,11 @@ internal class GazelleProvider(
     override fun downloadRequest(torrent: TorrentDescription): DownloadRequest? {
         if (torrent.provider != name) return null
         val file = origin.localLink(torrent.torrentUrl) ?: return null
-        if (api.auth != ApiAuth.HEADER && !file.matchesFile(Url(baseUrl + downloadPath).encodedPath, torrent.id)) return null
+        if (api.auth != ApiAuth.HEADER &&
+            !file.matchesFile(Url(baseUrl + downloadPath).encodedPath, torrent.id)
+        ) {
+            return null
+        }
         if (api.auth == ApiAuth.SESSION) return cookieDownload(file.toString())
         val key = apiKey ?: return null
         if (api.auth == ApiAuth.QUERY) {
@@ -42,9 +63,12 @@ internal class GazelleProvider(
     }
 
     override suspend fun fetch(query: TorrentQuery, text: String, area: Int, ids: List<Int>): ProviderResult {
-        if (api.auth == ApiAuth.SESSION) ensureLogin(client, options.login)?.let { return it }
-        else if (apiKey == null) return login()
-        val (body, error) = httpGet(client) {
+        if (api.auth == ApiAuth.SESSION) {
+            ensureLogin(client, options.login)?.let { return it }
+        } else if (apiKey == null) {
+            return login()
+        }
+        val body = httpGet(client) {
             url.takeFrom(baseUrl + searchPath)
             headers[HttpHeaders.Accept] = "application/json"
             authHeaders().forEach { (key, value) -> headers[key] = value }
@@ -63,11 +87,22 @@ internal class GazelleProvider(
             }
             val tmdb = query.tmdbId?.takeIf { it > 0 && api.tmdb }
             if (tmdb != null && !endpoint) parameter("tmdb", tmdb)
-            if (endpoint && tmdb != null && area == 0) parameter("searchstr", tmdb)
-            else if (text.isNotEmpty()) parameter(if (area != 0 && api.catalogueNumber) "cataloguenumber" else "searchstr", text)
+            if (endpoint && tmdb != null && area == 0) {
+                parameter("searchstr", tmdb)
+            } else if (text.isNotEmpty()) {
+                parameter(
+                    if (area != 0 &&
+                        api.catalogueNumber
+                    ) {
+                        "cataloguenumber"
+                    } else {
+                        "searchstr"
+                    },
+                    text,
+                )
+            }
             options.extra.forEach { (key, value) -> parameter(key, value) }
-        }
-        if (body == null) return error!!
+        }.bodyOrElse { return it }
         val root = parseJson(body) as? JsonObject ?: return unexpected()
         if (root.text("status") == "failure" || root.text("error") != null) return login()
         val response = root.obj("response") ?: return unexpected()
@@ -87,8 +122,16 @@ internal class GazelleProvider(
         if (rows.isNotEmpty() && items.isEmpty()) return unexpected()
         val limit = if (api.auth == ApiAuth.HEADER) pageSize(query.limit) else resultsPerPage
         return ProviderResult.Success(
-            name, if (options.filter || ids.isEmpty()) items else items.filter { it.providerCategory?.toIntOrNull() in ids },
-            page = query.page, pageSize = limit,
+            name,
+            if (options.filter ||
+                ids.isEmpty()
+            ) {
+                items
+            } else {
+                items.filter { it.providerCategory?.toIntOrNull() in ids }
+            },
+            page = query.page,
+            pageSize = limit,
             hasMoreResults = hasNextPage(query.page, limit, rows.size, lastPage = response.int("pages")),
         )
     }
@@ -110,9 +153,16 @@ internal class GazelleProvider(
                 }
             } ?: return null
         val details = origin.localLink(row.text("detailsUrl"))?.toString()
-            ?: if (groupId == null) "$baseUrl/torrents.php?torrentid=$id" else "$baseUrl/torrents.php?id=$groupId&torrentid=$id"
-        val file = if (api.auth == ApiAuth.HEADER) origin.localLink(row.text("downloadUrl"))?.toString() ?: return null
-            else "$baseUrl$downloadPath?action=download&id=$id"
+            ?: if (groupId == null) {
+                "$baseUrl/torrents.php?torrentid=$id"
+            } else {
+                "$baseUrl/torrents.php?id=$groupId&torrentid=$id"
+            }
+        val file = if (api.auth == ApiAuth.HEADER) {
+            origin.localLink(row.text("downloadUrl"))?.toString() ?: return null
+        } else {
+            "$baseUrl$downloadPath?action=download&id=$id"
+        }
         fun flag(key: String) = row.text(key) in trueValues
         val neutral = flag("isNeutralLeech")
         return TorrentDescription(
@@ -138,9 +188,13 @@ internal class GazelleProvider(
             downloadFactor = when {
                 neutral || flag("isFreeleech") || flag("isFreeLeech") || flag("isPersonalFreeleech") ||
                     flag("isPersonalFreeLeech") || row.text("leechType") == "Freeleech" -> 0.0
+
                 row.text("leechType") == "-25%" -> 0.75
+
                 flag("isHalfFreeleech") || row.text("leechType") == "-50%" -> 0.5
+
                 flag("isQuarterLeech") || row.text("leechType") == "-75%" -> 0.25
+
                 else -> 1.0
             },
             uploadFactor = when {

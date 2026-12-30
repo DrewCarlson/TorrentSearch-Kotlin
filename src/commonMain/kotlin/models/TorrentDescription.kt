@@ -135,10 +135,7 @@ public class TorrentDescription internal constructor(
     }
 
     /** The properties are described in [TorrentDescription]. */
-    public class Builder(
-        public var provider: String,
-        public var title: String,
-    ) {
+    public class Builder(public var provider: String, public var title: String) {
         public var magnetUrl: String? = null
         public var size: Long? = null
         public var seeds: Int? = null

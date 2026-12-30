@@ -1,10 +1,13 @@
 package torrentsearch.providers
 
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
 
 internal val xbttSites = listOf(
     tracker(
-        TrackerFormat.XBTT, "theempire", "The Empire",
+        TrackerFormat.XBTT,
+        "theempire",
+        "The Empire",
         addresses = listOf("https://theempire.click"),
         categories = mapOf(
             TV to listOf(
@@ -17,7 +20,9 @@ internal val xbttSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.XBTT, "thegeeks", "The Geeks",
+        TrackerFormat.XBTT,
+        "thegeeks",
+        "The Geeks",
         addresses = listOf("https://thegeeks.click"),
         categories = mapOf(
             OTHER to listOf(
@@ -33,7 +38,9 @@ internal val xbttSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.XBTT, "thekitchen", "The Kitchen",
+        TrackerFormat.XBTT,
+        "thekitchen",
+        "The Kitchen",
         addresses = listOf("https://thekitchen.click"),
         categories = mapOf(
             OTHER to listOf(
@@ -47,7 +54,9 @@ internal val xbttSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.XBTT, "theoccult", "The Occult",
+        TrackerFormat.XBTT,
+        "theoccult",
+        "The Occult",
         addresses = listOf("https://theoccult.click"),
         categories = mapOf(
             OTHER to listOf(
@@ -61,7 +70,9 @@ internal val xbttSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.XBTT, "theplace", "The Place",
+        TrackerFormat.XBTT,
+        "theplace",
+        "The Place",
         addresses = listOf("https://theplace.click"),
         categories = mapOf(
             OTHER to listOf(39, 40, 41, 42, 43, 44, 45, 47, 57, 58, 59, 64, 200, 201),
@@ -70,7 +81,9 @@ internal val xbttSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.XBTT, "theshow", "The Show",
+        TrackerFormat.XBTT,
+        "theshow",
+        "The Show",
         addresses = listOf("https://theshow.click"),
         categories = mapOf(
             OTHER to listOf(
@@ -84,7 +97,9 @@ internal val xbttSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.XBTT, "thevault", "The Vault",
+        TrackerFormat.XBTT,
+        "thevault",
+        "The Vault",
         addresses = listOf("https://thevault.click"),
         categories = mapOf(
             OTHER to listOf(

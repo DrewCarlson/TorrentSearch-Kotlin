@@ -45,7 +45,8 @@ public class TorrentQuery internal constructor(
 
     init {
         require(page > 0) { "Search query page must be greater than zero." }
-        require(airDate == null || AIR_DATE.matches(airDate!!)) { "Air date must be formatted as yyyy-MM-dd." }
+        val date = airDate
+        require(date == null || AIR_DATE.matches(date)) { "Air date must be formatted as yyyy-MM-dd." }
         require(episode == null || season != null) { "An episode requires a season." }
     }
 
@@ -58,8 +59,13 @@ public class TorrentQuery internal constructor(
     public fun searchText(): String? {
         val text = content?.trim()
         if (text.isNullOrEmpty()) return null
+        return searchText(text)
+    }
+
+    internal fun searchText(text: String): String {
+        val date = airDate
         val addition = when {
-            airDate != null -> airDate!!.replace('-', ' ')
+            date != null -> date.replace('-', ' ')
             season != null -> episodeText()
             year != null -> year.toString()
             else -> return text

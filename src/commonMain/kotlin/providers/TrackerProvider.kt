@@ -10,7 +10,14 @@ import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.cleanBaseUrl
 import torrentsearch.internal.normalizeImdbId
-import torrentsearch.models.*
+import torrentsearch.models.Category
+import torrentsearch.models.CredentialField
+import torrentsearch.models.DownloadRequest
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.SearchParam
+import torrentsearch.models.TorrentQuery
 import kotlin.time.Duration.Companion.seconds
 
 internal val accountFields = setOf(CredentialField.USERNAME, CredentialField.PASSWORD)
@@ -25,8 +32,21 @@ internal enum class TrackerFormat(val path: String, val categoryKey: String) {
 }
 
 internal enum class Layout {
-    STANDARD, TRAILING, CARDS, HD_CHINA, STAFF, COMMENTS, OPEN_CD, AZUSA,
-    SIX_FROM_END, SIXTH, VIDEO, MEDIA, INFO, SLUG, DOWNLOAD_FORM,
+    STANDARD,
+    TRAILING,
+    CARDS,
+    HD_CHINA,
+    STAFF,
+    COMMENTS,
+    OPEN_CD,
+    AZUSA,
+    SIX_FROM_END,
+    SIXTH,
+    VIDEO,
+    MEDIA,
+    INFO,
+    SLUG,
+    DOWNLOAD_FORM,
 }
 
 internal class HitAndRun(val seedMinutes: Int, val minimumRatio: Double? = null)
@@ -80,12 +100,19 @@ internal fun tracker(
         if (json) put(SearchParam.LIMIT, "per_page")
         if (options.doubanArea != null) put(SearchParam.DOUBAN_ID, getValue(SearchParam.QUERY))
         if (options.imdbArea != null) {
-            put(SearchParam.IMDB_ID, if (format == TrackerFormat.LUMINANCE) "searchtext" else getValue(SearchParam.QUERY))
+            put(
+                SearchParam.IMDB_ID,
+                if (format == TrackerFormat.LUMINANCE) {
+                    "searchtext"
+                } else {
+                    getValue(SearchParam.QUERY)
+                },
+            )
         }
     }
     val mapping = buildMap {
         put(Category.ALL, "")
-        categories.forEach { (category, ids) -> put(category, ids.joinToString(",")) }
+        categories.forEach { put(it.key, it.value.joinToString(",")) }
     }
     return ProviderDefinition(
         name = name,
@@ -110,7 +137,10 @@ internal fun tracker(
         alternativeCredentials = if (options.login != null) listOf(cookieFields) else emptyList(),
         capabilities = ProviderCapabilities(
             searchParams = params.keys + setOf(
-                SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR,
+                SearchParam.SEASON,
+                SearchParam.EPISODE,
+                SearchParam.AIR_DATE,
+                SearchParam.YEAR,
             ),
             categories = mapping.keys,
             latestCategories = mapping.keys,
@@ -122,9 +152,19 @@ internal fun tracker(
         factory = { client, enabled, config ->
             when (format) {
                 TrackerFormat.NEXUS_JSON -> NexusJsonProvider(this, enabled, config, options, categories, client)
+
                 TrackerFormat.LUMINANCE, TrackerFormat.TSUE ->
                     BrowseProvider(this, enabled, config, options, categories, client, format == TrackerFormat.TSUE)
-                else -> TrackerHtmlProvider(this, enabled, config, options, categories, client, format == TrackerFormat.XBTT)
+
+                else -> TrackerHtmlProvider(
+                    this,
+                    enabled,
+                    config,
+                    options,
+                    categories,
+                    client,
+                    format == TrackerFormat.XBTT,
+                )
             }
         },
     )
@@ -139,11 +179,7 @@ internal abstract class TrackerProvider(
 ) : SiteProvider(definition, enabled, config) {
     final override val baseUrl = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath)
 
-    private val byId = buildMap<Int, Category?> {
-        for ((category, values) in ids) {
-            for (id in values) put(id, if (containsKey(id)) null else category)
-        }
-    }
+    private val byId = ids.uniqueCategories()
 
     internal val loginPin: String? get() = config.credentials.pin
 

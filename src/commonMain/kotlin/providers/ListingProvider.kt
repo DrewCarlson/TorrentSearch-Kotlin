@@ -1,13 +1,31 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
-import io.ktor.http.*
+import io.ktor.http.Url
+import io.ktor.http.encodeURLParameter
+import io.ktor.http.parameters
+import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
 import torrentsearch.CategoryFiltering
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.findInfoHash
+import torrentsearch.internal.href
+import torrentsearch.internal.localLink
+import torrentsearch.internal.normalizeInfoHash
+import torrentsearch.internal.parseCount
+import torrentsearch.internal.parseHtml
+import torrentsearch.internal.parseMailDate
+import torrentsearch.internal.parseSize
+import torrentsearch.internal.titleOrText
+import torrentsearch.internal.trackerTime
+import torrentsearch.models.Category
+import torrentsearch.models.DownloadRequest
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 import kotlin.time.Instant
 
 internal enum class Thanks { TORRENT, HASH, CHECK, PATH }
@@ -35,7 +53,8 @@ internal class ListingStats(
     val offset: String = "Z",
 )
 
-private const val downloadSelector = "a[href*='download'], a[href*='dl.php'], a[href*='/dl/'], a[href*='/dl?'], a.tr-dl"
+private const val DOWNLOAD_SELECTOR =
+    "a[href*='download'], a[href*='dl.php'], a[href*='/dl/'], a[href*='/dl?'], a.tr-dl"
 private val filePath = Regex("""(?:^|/)(?:dl|download(?:_ssl|-torrent-\d+)?)(?:\.php)?(?:/|$|-)""")
 private val hashPattern = Regex("""[a-fA-F0-9]{40}""")
 private val number = Regex("""\d+""")
@@ -49,8 +68,8 @@ internal fun listingTime(value: String?, offset: String): Instant? {
     if (text.length == 13) text.toLongOrNull()?.let { return Instant.fromEpochMilliseconds(it) }
     trackerTime(text, offset)?.let { return it }
     shortDate.find(text)?.let { return trackerTime(it.value, offset) }
-    val (day, month, year, time) = localTime.find(text)?.destructured ?: return parseMailDate(text)
-    return trackerTime("$year-$month-$day $time", offset)
+    val fields = localTime.find(text)?.groupValues ?: return parseMailDate(text)
+    return trackerTime("${fields[3]}-${fields[2]}-${fields[1]} ${fields[4]}", offset)
 }
 
 private fun KtSoupElement.field(selector: String): KtSoupElement? {
@@ -92,7 +111,7 @@ internal class ListingProvider(
         if (link.segments.any { it == ".." || '/' in it || '\\' in it }) return null
         return link.takeIf {
             filePath.containsMatchIn(it.encodedPath) ||
-                it.encodedPath.endsWith("/torrents.php") && it.parameters["action"] == "download"
+                (it.encodedPath.endsWith("/torrents.php") && it.parameters["action"] == "download")
         }
     }
 
@@ -111,9 +130,10 @@ internal class ListingProvider(
         val headers = if (route.csrf) {
             val token = config.credentials.csrfToken?.takeIf { it.isNotBlank() } ?: return login()
             mapOf("X-CSRF-Token" to token)
-        } else emptyMap()
-        val (html, error) = browse(fields, headers)
-        if (html == null) return error!!
+        } else {
+            emptyMap()
+        }
+        val html = browse(fields, headers).bodyOrElse { return it }
         return parseHtml(html).use { doc ->
             val matches = doc.querySelectorAll(listing.row).mapNotNull { parse(it, query.category) }
             if (matches.isEmpty()) {
@@ -133,8 +153,12 @@ internal class ListingProvider(
                 (local(it.attr("href"))?.parameters?.get(key)?.toLongOrNull() ?: -1) > index
             }
             ProviderResult.Success(
-                name, items, page = query.page, pageSize = resultsPerPage,
-                requiresResolution = listing.deferred, hasMoreResults = more,
+                name,
+                items,
+                page = query.page,
+                pageSize = resultsPerPage,
+                requiresResolution = listing.deferred,
+                hasMoreResults = more,
             )
         }
     }
@@ -144,23 +168,27 @@ internal class ListingProvider(
         val action = anchor.attr("onclick")
         val href = when {
             listing.file == FileLink.BY_HASH -> "torrents/" + (hashPattern.find(action.orEmpty())?.value ?: return null)
+
             listing.reverseDetails -> anchor.attr("href")?.replace("download.php?", "index.php?page=torrent-details&")
+
             anchor.attr("href").isNullOrBlank() && action != null ->
                 "details.php?id=" + (number.find(action)?.value ?: return null)
+
             else -> anchor.attr("href")
         }
         val info = local(href) ?: return null
         val titleNode = listing.title?.let { row.querySelector(it) } ?: anchor
         val title = titleNode.titleOrText().ifBlank { anchor.titleOrText() }.ifBlank { return null }
         val params = info.parameters
-        val id = params["torrentid"] ?: params["t"] ?: params["id"] ?: info.encodedPath.trimEnd('/').substringAfterLast('/')
+        val id =
+            params["torrentid"] ?: params["t"] ?: params["id"] ?: info.encodedPath.trimEnd('/').substringAfterLast('/')
         if (id.isBlank()) return null
         val direct = when (listing.file) {
             FileLink.BY_ID -> file("download.php?id=" + id.encodeURLParameter())
             FileLink.BY_TORRENT -> file("download.php?torrent=" + id.encodeURLParameter() + "&ssl=1")
             FileLink.BY_HASH -> file("download.php?id=$id&f=" + title.encodeURLParameter() + ".torrent")
             FileLink.DETAILS -> null
-            FileLink.DIRECT -> row.querySelectorAll(downloadSelector).firstNotNullOfOrNull { file(it.attr("href")) }
+            FileLink.DIRECT -> row.querySelectorAll(DOWNLOAD_SELECTOR).firstNotNullOfOrNull { file(it.attr("href")) }
         }
         if (direct == null && !listing.deferred) return null
         val category = categoryId(row)
@@ -178,16 +206,19 @@ internal class ListingProvider(
             category = categoryFor(category, requested), providerCategory = category?.toString(),
             size = size?.toLongOrNull() ?: size?.let(::parseSize) ?: parseSize(row.textContent()),
             seeds = row.count(stats.seeds), leechers = row.count(stats.leechers), grabs = row.count(stats.grabs),
-            publishedAt = listingTime(date?.attr("title"), stats.offset) ?: listingTime(row.value(stats.date), stats.offset),
+            publishedAt =
+            listingTime(date?.attr("title"), stats.offset) ?: listingTime(row.value(stats.date), stats.offset),
             minimumRatio = options.minimumRatio, minimumSeedMinutes = options.seedMinutes,
             downloadFactor = free?.let { if (it) 0.0 else 1.0 },
         )
     }
 
     private fun categoryId(row: KtSoupElement): Int? {
-        val link = local(row.href(
-            "a[href*='cat='], a[href*='viewforum'], a[href*='filter_cat'], a[href*='category='], a[href*='/torrent-category-']",
-        )) ?: return null
+        val link = local(
+            row.href(
+                "a[href*='cat='], a[href*='viewforum'], a[href*='filter_cat'], a[href*='category='], a[href*='/torrent-category-']",
+            ),
+        ) ?: return null
         if ("/torrent-category-" in link.encodedPath) {
             return link.encodedPath.substringAfter("/torrent-category-").substringBefore('/').toIntOrNull()
         }
@@ -202,7 +233,8 @@ internal class ListingProvider(
             val details = local(item.infoUrl) ?: return@resolveDownloads null to unexpected()
             val id = item.id ?: return@resolveDownloads null to unexpected()
             if (listing.thanks != null && !config.allowTrackerThanks) {
-                return@resolveDownloads null to ProviderResult.Error.InvalidQueryError(name, "$name requires opt-in tracker thanks")
+                return@resolveDownloads null to
+                    ProviderResult.Error.InvalidQueryError(name, "$name requires opt-in tracker thanks")
             }
             authenticate()?.let { return@resolveDownloads null to it }
             if (route.csrf && config.credentials.csrfToken.isNullOrBlank()) return@resolveDownloads null to login()
@@ -211,11 +243,12 @@ internal class ListingProvider(
             }
             val target = if (listing.thanks == Thanks.CHECK) {
                 Url("$baseUrl/index.php?page=downloadcheck&id=" + id.encodeURLParameter())
-            } else details
-            val (body, error) = httpGet(client) { url.takeFrom(target) }
-            if (body == null) return@resolveDownloads null to error
+            } else {
+                details
+            }
+            val body = httpGet(client) { url.takeFrom(target) }.bodyOrElse { return@resolveDownloads null to it }
             val result = parseHtml(body).use { doc ->
-                doc.querySelectorAll(downloadSelector).firstNotNullOfOrNull { link ->
+                doc.querySelectorAll(DOWNLOAD_SELECTOR).firstNotNullOfOrNull { link ->
                     val href = link.attr("href") ?: return@firstNotNullOfOrNull null
                     val url = file(href.replace("index.php?page=downloadcheck&id=", "download.php?id="))
                     url?.takeIf { it.parameters["id"] == null || it.parameters["id"] == id || listing.thanks == null }
@@ -231,24 +264,28 @@ internal class ListingProvider(
                 if (!details.encodedPath.startsWith("/torrents/")) return unexpected()
                 details.encodedPath.trimEnd('/') + "/thanks"
             }
+
             Thanks.TORRENT -> "/takethanks.php"
+
             else -> "/thanks.php"
         }
         val fields = parameters {
             when (kind) {
                 Thanks.TORRENT -> append("torrentid", id)
+
                 Thanks.HASH, Thanks.CHECK -> {
                     append("infohash", id)
                     append("thanks", "1")
                     if (kind == Thanks.CHECK) append("rndval", "1487013827343")
                 }
+
                 Thanks.PATH -> Unit
             }
         }
         return httpPostForm(client, fields) {
             url.takeFrom(baseUrl + path)
             if (route.csrf) headers["X-CSRF-Token"] = config.credentials.csrfToken.orEmpty()
-        }.second
+        }.error
     }
 }
 

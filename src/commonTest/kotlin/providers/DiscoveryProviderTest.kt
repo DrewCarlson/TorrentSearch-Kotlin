@@ -3,16 +3,34 @@ package torrentsearch.providers
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.test.runTest
-import torrentsearch.*
-import torrentsearch.models.*
-import kotlin.test.*
+import torrentsearch.DownloadType
+import torrentsearch.ProviderAccess
+import torrentsearch.TestServer
+import torrentsearch.models.Protocol
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderCredentials
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.TorrentQuery
+import torrentsearch.serverWith
+import torrentsearch.success
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DiscoveryProviderTest {
     private val addresses = listOf("https://site.example")
     private val hash = "0123456789abcdef0123456789abcdef01234567"
     private val site = discovery(
-        "sample", "Sample", addresses, wordpress(), WebListing("article", "a"),
-        setOf(DownloadType.MAGNET), detail = Detail(),
+        "sample",
+        "Sample",
+        addresses,
+        wordpress(),
+        WebListing("article", "a"),
+        setOf(DownloadType.MAGNET),
+        detail = Detail(),
     )
 
     @Test
@@ -28,12 +46,17 @@ class DiscoveryProviderTest {
     fun resolvesSelectedPostsOnceAndKeepsOriginalMagnet() = runTest {
         val magnet = "magnet:?xt=urn:btih:$hash&tr=https://site.example/announce"
         val server = TestServer {
-            if (it.url.encodedPath == "/post") respond("""<a href="$magnet">Get</a>""")
-            else respond("""
+            if (it.url.encodedPath == "/post") {
+                respond("""<a href="$magnet">Get</a>""")
+            } else {
+                respond(
+                    """
                 <article><a href="https://other.example/post">Ad</a></article>
                 <article><a href="/post">Sample</a></article>
                 <article><a href="/post">Sample</a></article>
-            """)
+            """,
+                )
+            }
         }
         val provider = site.create(server.client)
         val item = provider.search(TorrentQuery("A & B")).success().torrents.single()
@@ -59,12 +82,19 @@ class DiscoveryProviderTest {
     @Test
     fun newznabBasicAuthenticationStaysOnSite() = runTest {
         val definition = znabDefinition(
-            "sample", "Sample", addresses, Protocol.USENET, options = ZnabOptions(basic = true),
+            "sample",
+            "Sample",
+            addresses,
+            Protocol.USENET,
+            options = ZnabOptions(basic = true),
             access = ProviderAccess.PRIVATE,
         )
-        val server = serverWith("""
+        val server =
+            serverWith(
+                """
             <rss><channel><item><title>Test</title><link>https://site.example/get/7</link></item></channel></rss>
-        """)
+        """,
+            )
         val config = ProviderConfig(ProviderCredentials(username = "a", password = "b"), apiKey = "key")
         val provider = definition.create(server.client, config)
         val item = provider.latest().success().torrents.single()

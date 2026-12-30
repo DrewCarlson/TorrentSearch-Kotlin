@@ -1,7 +1,19 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private val sharedLogin = LoginForm(page = null, submit = "/index.php?page=login", user = "uid", password = "pwd")
 
@@ -11,15 +23,18 @@ private val sharedRoute = SearchRoute(
     filter = CategoryFilter.XBT,
     paging = Paging.XBT,
     fields = mapOf(
-        "page" to "torrents", "options" to "0", "active" to "0",
-        "order" to "3", "by" to "2",
+        "page" to "torrents",
+        "options" to "0",
+        "active" to "0",
+        "order" to "3",
+        "by" to "2",
     ),
 )
 
 internal val xbtitSites = listOf(
     classic(
         "3dtorrents", "3D Torrents",
-        addresses = listOf("https://www.3dtorrents.org", "http://www.3dtorrents.org"),
+        addresses = listOf("https://www.3dtorrents.org", legacyHttp("www.3dtorrents.org")),
         language = "en-US",
         categories = mapOf(
             MOVIES to "11,13,14,15,16,17,22,23,27,32,33,36,37,38,39",
@@ -34,8 +49,12 @@ internal val xbtitSites = listOf(
             filter = CategoryFilter.GAZELLE,
             paging = Paging.XBT,
             fields = mapOf(
-                "page" to "torrents", "category" to "0", "3dformat" to "0",
-                "active" to "0", "order" to "3", "by" to "2",
+                "page" to "torrents",
+                "category" to "0",
+                "3dformat" to "0",
+                "active" to "0",
+                "order" to "3",
+                "by" to "2",
             ),
         ),
         layout = Listing(
@@ -63,12 +82,15 @@ internal val xbtitSites = listOf(
         ratio = 1.0,
     ),
     classic(
-        "arabafenice", "ArabaFenice",
+        "arabafenice",
+        "ArabaFenice",
         addresses = listOf("https://www.arabafenice.me"),
         language = "it-IT",
         categories = mapOf(
-            MOVIES to ("1,2,3,4,5,6,7,33,34,36,39,41,44,46,47,50,54,55," +
-                "57"),
+            MOVIES to (
+                "1,2,3,4,5,6,7,33,34,36,39,41,44,46,47,50,54,55," +
+                    "57"
+                ),
             TV to "12,13,14,35,40,42,53",
             XXX to "38,48,49,58,59,60",
             ANIME to "8,9",
@@ -85,10 +107,14 @@ internal val xbtitSites = listOf(
             query = "search",
             filter = CategoryFilter.XBT,
             paging = Paging.XBT,
-            imdb = "search", imdbFormat = ImdbFormat.DIGITS,
+            imdb = "search",
+            imdbFormat = ImdbFormat.DIGITS,
             fields = mapOf(
-                "page" to "torrents", "options" to "0", "active" to "0",
-                "order" to "3", "by" to "2",
+                "page" to "torrents",
+                "options" to "0",
+                "active" to "0",
+                "order" to "3",
+                "by" to "2",
             ),
             imdbFields = mapOf("options" to "4"),
         ),
@@ -130,8 +156,12 @@ internal val xbtitSites = listOf(
             filter = CategoryFilter.SINGLE,
             paging = Paging.XBT,
             fields = mapOf(
-                "page" to "torrents", "category" to "0", "active" to "0",
-                "internel" to "0", "order" to "3", "by" to "2",
+                "page" to "torrents",
+                "category" to "0",
+                "active" to "0",
+                "internel" to "0",
+                "order" to "3",
+                "by" to "2",
             ),
         ),
         layout = Listing(
@@ -160,7 +190,7 @@ internal val xbtitSites = listOf(
     ),
     classic(
         "fenyarnyek-tracker", "Fenyarnyek-Tracker",
-        addresses = listOf("https://tracker.fenyarnyek.com", "http://tracker.fenyarnyek.com"),
+        addresses = listOf("https://tracker.fenyarnyek.com", legacyHttp("tracker.fenyarnyek.com")),
         language = "hu-HU",
         access = ProviderAccess.SEMI_PRIVATE,
         categories = mapOf(
@@ -180,8 +210,11 @@ internal val xbtitSites = listOf(
             filter = CategoryFilter.SINGLE,
             paging = Paging.XBT,
             fields = mapOf(
-                "page" to "torrents", "category" to "0", "active" to "0",
-                "order" to "3", "by" to "2",
+                "page" to "torrents",
+                "category" to "0",
+                "active" to "0",
+                "order" to "3",
+                "by" to "2",
             ),
         ),
         layout = Listing(
@@ -243,8 +276,10 @@ internal val xbtitSites = listOf(
             BOOKS to "13,15,70",
             COMICS to "16",
             AUDIOBOOKS to "72",
-            MOVIES to ("17,18,19,20,22,23,24,25,26,27,28,29,60,61,63,73,95,96," +
-                "98"),
+            MOVIES to (
+                "17,18,19,20,22,23,24,25,26,27,28,29,60,61,63,73,95,96," +
+                    "98"
+                ),
             TV to "36,37,38,39,59,77,99",
             DOCUMENTARIES to "40",
             ANIME to "32,33,34,62",
@@ -290,8 +325,11 @@ internal val xbtitSites = listOf(
             filter = CategoryFilter.XBT,
             paging = Paging.XBT,
             fields = mapOf(
-                "page" to "torrents", "category" to "0", "active" to "0",
-                "order" to "3", "by" to "2",
+                "page" to "torrents",
+                "category" to "0",
+                "active" to "0",
+                "order" to "3",
+                "by" to "2",
             ),
         ),
         layout = Listing(
@@ -329,10 +367,15 @@ internal val xbtitSites = listOf(
             query = "search",
             filter = CategoryFilter.XBT,
             paging = Paging.XBT,
-            imdb = "search", imdbFormat = ImdbFormat.DIGITS,
+            imdb = "search",
+            imdbFormat = ImdbFormat.DIGITS,
             fields = mapOf(
-                "page" to "torrents", "category" to "0", "options" to "0",
-                "active" to "0", "order" to "3", "by" to "2",
+                "page" to "torrents",
+                "category" to "0",
+                "options" to "0",
+                "active" to "0",
+                "order" to "3",
+                "by" to "2",
             ),
             imdbFields = mapOf("options" to "2"),
         ),
@@ -377,8 +420,12 @@ internal val xbtitSites = listOf(
             filter = CategoryFilter.XBT,
             paging = Paging.XBT,
             fields = mapOf(
-                "page" to "torrents", "category" to "0", "options" to "0",
-                "active" to "0", "order" to "3", "by" to "2",
+                "page" to "torrents",
+                "category" to "0",
+                "options" to "0",
+                "active" to "0",
+                "order" to "3",
+                "by" to "2",
             ),
         ),
         layout = Listing(
@@ -402,7 +449,8 @@ internal val xbtitSites = listOf(
         ),
     ),
     classic(
-        "mousebits", "MouseBits",
+        "mousebits",
+        "MouseBits",
         addresses = listOf("https://mousebits.com"),
         language = "en-US",
         categories = mapOf(
@@ -417,8 +465,11 @@ internal val xbtitSites = listOf(
             filter = CategoryFilter.GAZELLE,
             paging = Paging.XBT,
             fields = mapOf(
-                "page" to "torrents", "category" to "0", "active" to "0",
-                "order" to "3", "by" to "2",
+                "page" to "torrents",
+                "category" to "0",
+                "active" to "0",
+                "order" to "3",
+                "by" to "2",
             ),
         ),
         layout = Listing(
@@ -444,8 +495,10 @@ internal val xbtitSites = listOf(
             APPS to "3,4,5,6,7",
             MUSIC to "9,10,11,12,115,116",
             AUDIO to "68,71,72,86,87,92",
-            MOVIES to ("16,20,42,43,45,46,47,48,49,50,51,66,105,106,112,119,122,129," +
-                "130,132,133,134,136,138,139,140,141,145,146"),
+            MOVIES to (
+                "16,20,42,43,45,46,47,48,49,50,51,66,105,106,112,119,122,129," +
+                    "130,132,133,134,136,138,139,140,141,145,146"
+                ),
             BOOKS to "23,24",
             COMICS to "27",
             AUDIOBOOKS to "69,114",
@@ -460,8 +513,11 @@ internal val xbtitSites = listOf(
             filter = CategoryFilter.XBT,
             paging = Paging.XBT,
             fields = mapOf(
-                "page" to "torrents", "options" to "0", "active" to "0",
-                "order" to "added", "by" to "desc",
+                "page" to "torrents",
+                "options" to "0",
+                "active" to "0",
+                "order" to "added",
+                "by" to "desc",
             ),
         ),
         layout = Listing(
@@ -568,7 +624,7 @@ internal val xbtitSites = listOf(
                 offset = "+01:00",
             ),
             reverseDetails = true,
-            free = "img[src\$='golden.gif']",
+            free = "img[src$='golden.gif']",
         ),
         login = sharedLogin,
     ),
@@ -578,9 +634,11 @@ internal val xbtitSites = listOf(
         language = "en-US",
         legacyHosts = setOf("f1gp.site", "f1gp.xyz", "sportz247.bar"),
         categories = mapOf(
-            TV to ("1,2,3,5,6,7,8,9,11,14,16,17,18,19,22,25,29,33," +
-                "34,35,37,40,41,42,43,44,45,46,47,48,51,54,55,56,57,61," +
-                "62,64,65,66,67,70,72,77,78"),
+            TV to (
+                "1,2,3,5,6,7,8,9,11,14,16,17,18,19,22,25,29,33," +
+                    "34,35,37,40,41,42,43,44,45,46,47,48,51,54,55,56,57,61," +
+                    "62,64,65,66,67,70,72,77,78"
+                ),
             DOCUMENTARIES to "4",
             MOVIES to "15",
             BOOKS to "24",
@@ -607,12 +665,14 @@ internal val xbtitSites = listOf(
         addresses = listOf("https://sportscult.org"),
         language = "en-US",
         categories = mapOf(
-            TV to ("1,2,3,4,5,6,7,9,11,12,15,16,17,18,19,20,21,22," +
-                "23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,41," +
-                "42,43,44,45,46,47,48,50,51,52,53,54,55,56,57,58,59,60," +
-                "61,63,64,65,67,68,69,70,71,72,73,74,75,76,77,78,79,80," +
-                "81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98," +
-                "99,100,101,102,103,104"),
+            TV to (
+                "1,2,3,4,5,6,7,9,11,12,15,16,17,18,19,20,21,22," +
+                    "23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,41," +
+                    "42,43,44,45,46,47,48,50,51,52,53,54,55,56,57,58,59,60," +
+                    "61,63,64,65,67,68,69,70,71,72,73,74,75,76,77,78,79,80," +
+                    "81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98," +
+                    "99,100,101,102,103,104"
+                ),
         ),
         route = SearchRoute(
             path = "/index.php",
@@ -620,8 +680,12 @@ internal val xbtitSites = listOf(
             filter = CategoryFilter.XBT,
             paging = Paging.XBT,
             fields = mapOf(
-                "page" to "torrents", "category" to "0", "active" to "0",
-                "gold" to "0", "order" to "3", "by" to "2",
+                "page" to "torrents",
+                "category" to "0",
+                "active" to "0",
+                "gold" to "0",
+                "order" to "3",
+                "by" to "2",
             ),
         ),
         layout = Listing(

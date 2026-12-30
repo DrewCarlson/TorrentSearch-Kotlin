@@ -5,10 +5,21 @@ import kotlinx.coroutines.test.runTest
 import torrentsearch.BuiltInProviders
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
-import torrentsearch.models.*
+import torrentsearch.models.Category
+import torrentsearch.models.Protocol
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentQuery
 import torrentsearch.serverWith
 import torrentsearch.success
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class ApiProvidersTest {
@@ -24,7 +35,12 @@ class ApiProvidersTest {
         val server = serverWith("")
         val sites = BuiltInProviders.definitions
         assertEquals(sites.size, sites.map { it.id }.distinct().size)
-        assertEquals(setOf("piratebay", "yts", "eztv", "1337x"), sites.filter { it.enabledByDefault }.map { it.id }.toSet())
+        assertEquals(
+            setOf("piratebay", "yts", "eztv", "1337x"),
+            sites.filter {
+                it.enabledByDefault
+            }.map { it.id }.toSet(),
+        )
         assertEquals("nyaa", BuiltInProviders.find("NyaaSi")?.id)
         assertEquals("piratebay", BuiltInProviders.find("ThePirateBay")?.id)
         assertEquals("libre", sites.single { it.isSample }.id)
@@ -61,7 +77,9 @@ class ApiProvidersTest {
 
     @Test
     fun torznabUnderstandsBothNamespacesAndPreservesRules() = runTest {
-        val server = serverWith("""
+        val server =
+            serverWith(
+                """
             <rss><channel><newznab:response total="13"/>
               <item><title>Example S01E02</title><guid>123</guid>
                 <enclosure type="application/x-bittorrent" url="https://tracker.example/key/secret/file" length="12345"/>
@@ -73,9 +91,10 @@ class ApiProvidersTest {
               </item>
               <item><title>Second</title><link>magnet:?xt=urn:btih:$hash</link></item>
             </channel></rss>
-        """)
+        """,
+            )
         val result = torrentSite.create(server.client, config).search(
-            TorrentQuery(imdbId = "tt0080339", category = Category.TV, season = 1, episode = 2, limit = 5, page = 2)
+            TorrentQuery(imdbId = "tt0080339", category = Category.TV, season = 1, episode = 2, limit = 5, page = 2),
         ).success()
         val url = server.urls.single()
         assertEquals("/search/api", url.encodedPath)
@@ -100,7 +119,9 @@ class ApiProvidersTest {
 
     @Test
     fun unit3dUsesTrackerCategoriesAndBearerToken() = runTest {
-        val server = serverWith("""
+        val server =
+            serverWith(
+                """
             {"data":[{"id":"75","attributes":{
                 "name":"Example","category_id":4,"size":"5000000000","files":[{},{}],
                 "seeders":"5","leechers":2,"times_completed":"12","freeleech":"50%","double_upload":true,
@@ -108,9 +129,12 @@ class ApiProvidersTest {
                 "download_link":"https://tracker.example/download/75/secret",
                 "magnet_link":"magnet:?xt=urn:btih:$hash&tr=secret"}}],
              "meta":{"per_page":5,"total":10,"last_page":2}}
-        """)
+        """,
+            )
         val result = jsonSite.create(server.client, config)
-            .search(TorrentQuery(tvdbId = 9, category = Category.TV, season = 0, episode = 2, page = 2, limit = 5)).success()
+            .search(
+                TorrentQuery(tvdbId = 9, category = Category.TV, season = 0, episode = 2, page = 2, limit = 5),
+            ).success()
         val request = server.requests.single()
         assertEquals("Bearer private-key", request.headers[HttpHeaders.Authorization])
         assertFalse("private-key" in request.url.toString())
@@ -139,12 +163,15 @@ class ApiProvidersTest {
     @Test
     fun publicFeedKeepsBothLinksAndUsesConfiguredLimits() = runTest {
         val site = znab("public", "Public", addresses, Protocol.TORRENT, requiresApiKey = false, pageSize = 1)
-        val server = serverWith("""
+        val server =
+            serverWith(
+                """
             <rss><channel><torznab:response total="2"/><item>
               <title>Example</title><link>magnet:?xt=urn:btih:$hash</link>
               <enclosure type="application/x-bittorrent" url="https://tracker.example/file"/>
             </item></channel></rss>
-        """)
+        """,
+            )
         val result = site.create(server.client).latest(page = 2).success()
         assertFalse(result.hasMoreResults)
         assertEquals(hash, result.torrents.single().hash)

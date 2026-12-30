@@ -3,11 +3,23 @@ package torrentsearch.providers
 import io.ktor.http.parameters
 import kotlinx.coroutines.test.runTest
 import torrentsearch.BuiltInProviders
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.PageWindow
+import torrentsearch.internal.hasNextPage
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.pageOffset
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 import torrentsearch.serverWith
 import torrentsearch.success
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ProviderPipelineTest {
     private val config = ProviderConfig(apiKey = "token")
@@ -26,13 +38,20 @@ class ProviderPipelineTest {
     @Test
     fun emptyAndCorruptArraysHaveDifferentOutcomes() = runTest {
         val cases = listOf(
-            Triple("internetarchive", """{"response":{"docs":[%]}}""", """{"identifier":"7","title":"Example"}"""),
-            Triple("nzbindex", """{"data":{"content":[%]}}""", row),
-            Triple("aither", """{"data":[%]}""", unitRow),
-            Triple("13city", """{"data":{"data":[%]}}""", row),
-            Triple("speedapp", """[%]""", row),
+            ResponseCase(
+                "internetarchive",
+                """{"response":{"docs":[%]}}""",
+                """{"identifier":"7","title":"Example"}""",
+            ),
+            ResponseCase("nzbindex", """{"data":{"content":[%]}}""", row),
+            ResponseCase("aither", """{"data":[%]}""", unitRow),
+            ResponseCase("13city", """{"data":{"data":[%]}}""", row),
+            ResponseCase("speedapp", """[%]""", row),
         )
-        for ((name, template, valid) in cases) {
+        for (case in cases) {
+            val name = case.name
+            val template = case.template
+            val valid = case.valid
             suspend fun load(rows: String) = search(name, template.replace("%", rows))
             assertTrue(load("").success().torrents.isEmpty(), name)
             assertIs<ProviderResult.Error.UnexpectedPage>(load("null,42"), name)
@@ -151,4 +170,5 @@ class ProviderPipelineTest {
         assertEquals("0012345", digits.parameters(id, emptyList(), query, true)["q"])
         assertEquals(id, digits.parameters(id, emptyList(), TorrentQuery(id), false)["q"])
     }
+    private class ResponseCase(val name: String, val template: String, val valid: String)
 }

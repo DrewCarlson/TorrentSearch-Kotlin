@@ -1,12 +1,33 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
-import io.ktor.http.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.URLBuilder
+import io.ktor.http.appendPathSegments
+import io.ktor.http.parameters
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.failed
+import torrentsearch.internal.hasNextPage
+import torrentsearch.internal.int
+import torrentsearch.internal.localLink
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.parseCount
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.parseMailDate
+import torrentsearch.internal.parseSize
+import torrentsearch.internal.parseXml
+import torrentsearch.internal.releases
+import torrentsearch.internal.text
+import torrentsearch.models.Category
+import torrentsearch.models.DownloadRequest
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 
 internal class FeedProvider(
     definition: ProviderDefinition,
@@ -30,14 +51,15 @@ internal class FeedProvider(
         }
         val headers = when (feed) {
             Feed.RAR_KEY -> mapOf("X-API-KEY" to (apiKey ?: return login()))
+
             Feed.RAR_PASSKEY -> mapOf(HttpHeaders.Authorization to "Bearer " + (apiKey ?: return login()))
+
             else -> {
                 ensureLogin(client, options.login)?.let { return it }
                 emptyMap()
             }
         }
-        val (body, error) = browse(route.parameters(text, ids, query, area != 0), headers)
-        if (body == null) return error!!
+        val body = browse(route.parameters(text, ids, query, area != 0), headers).bodyOrElse { return it }
         val root = parseJson(body)
         val obj = root as? JsonObject
         if (obj?.failed() == true) return unexpected()
@@ -49,7 +71,11 @@ internal class FeedProvider(
         val items = data.releases { it.description(query.category) } ?: return unexpected()
         val total = obj?.int("total") ?: obj?.int("recordsFiltered")
         return ProviderResult.Success(
-            name, items, page = query.page, pageSize = resultsPerPage, totalTorrents = total ?: items.size,
+            name,
+            items,
+            page = query.page,
+            pageSize = resultsPerPage,
+            totalTorrents = total ?: items.size,
             requiresResolution = capabilities.requiresResolution,
             hasMoreResults = hasNextPage(query.page, resultsPerPage, data.size, total),
         )
@@ -97,8 +123,7 @@ internal class FeedProvider(
             append("page", query.page.toString())
             append("limit", "100")
         }
-        val (body, error) = browse(fields, path = "/api.php")
-        if (body == null) return error!!
+        val body = browse(fields, path = "/api.php").bodyOrElse { return it }
         val root = parseXml(body) ?: return unexpected()
         if (root.name == "error") return login()
         val channel = root.child("channel") ?: root.takeIf { it.name == "channel" } ?: return unexpected()
@@ -119,7 +144,13 @@ internal class FeedProvider(
             )
         }
         if (rows.isNotEmpty() && items.isEmpty()) return unexpected()
-        return ProviderResult.Success(name, items, page = query.page, pageSize = 100, hasMoreResults = hasNextPage(query.page, 100, rows.size))
+        return ProviderResult.Success(
+            name,
+            items,
+            page = query.page,
+            pageSize = 100,
+            hasMoreResults = hasNextPage(query.page, 100, rows.size),
+        )
     }
 
     override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult {

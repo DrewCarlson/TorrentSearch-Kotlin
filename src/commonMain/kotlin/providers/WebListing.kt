@@ -2,7 +2,11 @@ package torrentsearch.providers
 
 import io.ktor.http.parseQueryString
 import ktsoup.KtSoupElement
-import torrentsearch.internal.*
+import torrentsearch.internal.href
+import torrentsearch.internal.parseCount
+import torrentsearch.internal.parseHtml
+import torrentsearch.internal.parseSize
+import torrentsearch.internal.titleOrText
 import torrentsearch.models.TorrentDescription
 
 internal fun wordpress(sorted: Boolean = false) = Endpoint("/", "s") {
@@ -24,8 +28,12 @@ internal fun dataLife(
     fallback: String? = null,
     extra: Map<String, String> = emptyMap(),
 ) = Endpoint(
-    path, "story", category = if (categories) "catlist[]" else null,
-    charset = charset, imdb = imdb, referer = referer,
+    path,
+    "story",
+    category = if (categories) "catlist[]" else null,
+    charset = charset,
+    imdb = imdb,
+    referer = referer,
     route = { if (latest) latestPath ?: path else path },
 ) { request ->
     if (!request.latest || latestPath == null) {
@@ -40,9 +48,13 @@ internal fun dataLife(
 
 internal enum class WebLink { DIRECT, HASH, DOWNLOAD_PATH, REDIRECT, CLIPBOARD }
 
-private val noMatches = emptyMessages + emptyListings + listOf(
-    "No matching torrent records", "couldn't find anything", "Nothing Found", "no posts found",
-)
+private val noMatches = buildList {
+    addAll(emptyMessages)
+    addAll(emptyListings)
+    add("No matching torrent records")
+    add("couldn't find anything")
+    add("no posts found")
+}
 private val swarmCount = Regex("[0-9,]+")
 private val localizedSize = Regex("""([KMGT])o\b""", RegexOption.IGNORE_CASE)
 
@@ -92,10 +104,16 @@ internal class WebListing(
         } else if (attributeTitle) {
             label.attr("title")?.takeIf { it.isNotBlank() }
                 ?: label.querySelector(info)?.titleOrText() ?: label.textContent().trim()
-        } else label.textContent().trim()
-        val href = if (detailTitle) item.querySelectorAll("a").firstOrNull {
-            it.querySelector(title) != null
-        }?.attr("href") else item.href(info) ?: second?.href(info)
+        } else {
+            label.textContent().trim()
+        }
+        val href = if (detailTitle) {
+            item.querySelectorAll("a").firstOrNull {
+                it.querySelector(title) != null
+            }?.attr("href")
+        } else {
+            item.href(info) ?: second?.href(info)
+        }
         val direct = file?.let { item.href(it) ?: second?.href(it) }
         val download = this@WebListing.download?.invoke(item, href) ?: when (mode) {
             WebLink.DOWNLOAD_PATH -> href?.replace("details.php?", "download.php?")
@@ -104,7 +122,9 @@ internal class WebListing(
         }
         val magnet = if (mode == WebLink.CLIPBOARD) {
             item.querySelector("a[data-clipboard-text]")?.attr("data-clipboard-text")
-        } else item.href("a[href^='magnet:?']") ?: second?.href("a[href^='magnet:?']")
+        } else {
+            item.href("a[href^='magnet:?']") ?: second?.href("a[href^='magnet:?']")
+        }
         val hash = href.takeIf { mode == WebLink.HASH }
         return release(name, href, download, magnet, hash) { readStats(second ?: item, fields) }
     }
@@ -117,7 +137,9 @@ private fun TorrentDescription.Builder.readStats(data: KtSoupElement, fields: Li
     seeds = data.count(fields.seeds)
     leechers = if (fields.seeds != null && fields.seeds == fields.leechers) {
         swarmCount.findAll(data.value(fields.seeds).orEmpty()).drop(1).firstOrNull()?.value?.let(::parseCount)
-    } else data.count(fields.leechers)
+    } else {
+        data.count(fields.leechers)
+    }
     grabs = data.count(fields.grabs)
     val date = fields.date?.let { data.querySelector(it) }
     publishedAt = listingTime(date?.attr("title"), fields.offset)

@@ -2,7 +2,9 @@ package torrentsearch.providers
 
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
-import torrentsearch.models.*
+import torrentsearch.internal.forEachEntry
+import torrentsearch.models.Category
+import torrentsearch.models.Protocol
 
 private val allGroups = (1..8).toSet()
 
@@ -16,10 +18,14 @@ private fun newznab(
     path: String = "/api",
     legacyHosts: Set<String> = emptySet(),
 ): ProviderDefinition {
-    val categories = if (groups == allGroups) standardCategories else buildMap {
-        for ((category, values) in standardCategories) {
-            val ids = values.split(',').filter { it.toIntOrNull()?.div(1000) in groups }
-            if (ids.isNotEmpty() || category == Category.ALL) put(category, ids.joinToString(","))
+    val categories = if (groups == allGroups) {
+        standardCategories
+    } else {
+        buildMap {
+            standardCategories.forEachEntry { category, values ->
+                val ids = values.split(',').filter { it.toIntOrNull()?.div(1000) in groups }
+                if (ids.isNotEmpty() || category == Category.ALL) put(category, ids.joinToString(","))
+            }
         }
     }
     return znab(
@@ -60,5 +66,11 @@ internal val newznabSites = listOf(
     newznab("nzbndx", "NZBNDX", "https://www.nzbndx.com"),
     newznab("nzbplanet", "NzbPlanet", "https://api.nzbplanet.net"),
     newznab("nzbstars", "NZBStars", "https://nzbstars.com", setOf(1, 2, 3, 4, 5, 6, 7)),
-    newznab("tabularasa", "Tabula Rasa", "https://www.tabula-rasa.pw", setOf(1, 2, 3, 4, 5, 6, 7), path = "/api/v1/api"),
+    newznab(
+        "tabularasa",
+        "Tabula Rasa",
+        "https://www.tabula-rasa.pw",
+        setOf(1, 2, 3, 4, 5, 6, 7),
+        path = "/api/v1/api",
+    ),
 )

@@ -1,10 +1,20 @@
 package torrentsearch.providers
 
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 internal val luminanceSites = listOf(
     tracker(
-        TrackerFormat.LUMINANCE, "cathoderaytube", "Cathode-Ray.Tube",
+        TrackerFormat.LUMINANCE,
+        "cathoderaytube",
+        "Cathode-Ray.Tube",
         addresses = listOf("https://www.cathode-ray.tube"),
         aliases = setOf("crt2fa"),
         categories = mapOf(
@@ -41,7 +51,9 @@ internal val luminanceSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.LUMINANCE, "femdomcult", "Femdomcult",
+        TrackerFormat.LUMINANCE,
+        "femdomcult",
+        "Femdomcult",
         addresses = listOf("https://femdomcult.org"),
         categories = mapOf(
             XXX to listOf(0, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78),
@@ -70,7 +82,9 @@ internal val luminanceSites = listOf(
         language = "en-US",
     ),
     tracker(
-        TrackerFormat.LUMINANCE, "kufirc", "Kufirc",
+        TrackerFormat.LUMINANCE,
+        "kufirc",
+        "Kufirc",
         addresses = listOf("https://kufirc.com"),
         aliases = setOf("kufirc2fa"),
         categories = mapOf(
@@ -91,7 +105,9 @@ internal val luminanceSites = listOf(
         language = "hu-HU",
     ),
     tracker(
-        TrackerFormat.LUMINANCE, "pixelcove", "PixelCove",
+        TrackerFormat.LUMINANCE,
+        "pixelcove",
+        "PixelCove",
         addresses = listOf("https://www.pixelcove.me"),
         aliases = setOf("pixelcove2fa"),
         categories = mapOf(

@@ -6,26 +6,38 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.putJsonArray
 
 internal enum class ImdbFormat {
-    FULL, DIGITS;
+    FULL,
+    DIGITS,
+    ;
 
     fun encode(normalized: String): String = if (this == FULL) normalized else normalized.removePrefix("tt")
 }
 
 internal enum class CategoryEncoding {
-    CSV, REPEATED, PREFIX, BRACKETS, SEMICOLON, SINGLE, EMPTY_VALUE,
+    CSV,
+    REPEATED,
+    PREFIX,
+    BRACKETS,
+    SEMICOLON,
+    SINGLE,
+    EMPTY_VALUE,
 }
 
-internal fun ParametersBuilder.categories(
-    key: String, ids: List<*>, encoding: CategoryEncoding,
-) {
+internal fun ParametersBuilder.categories(key: String, ids: List<*>, encoding: CategoryEncoding) {
     if (ids.isEmpty()) return
     when (encoding) {
         CategoryEncoding.CSV -> set(key, ids.joinToString(","))
+
         CategoryEncoding.SEMICOLON -> set(key, ids.joinToString(";", postfix = ";"))
+
         CategoryEncoding.SINGLE -> ids.singleOrNull()?.let { set(key, it.toString()) }
+
         CategoryEncoding.PREFIX -> ids.forEach { set("$key$it", "1") }
+
         CategoryEncoding.BRACKETS -> ids.forEach { set("$key[$it]", "1") }
+
         CategoryEncoding.EMPTY_VALUE -> ids.forEach { set(it.toString(), "") }
+
         CategoryEncoding.REPEATED -> {
             remove(key)
             ids.forEach { append(key, it.toString()) }

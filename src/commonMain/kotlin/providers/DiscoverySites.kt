@@ -1,11 +1,32 @@
 package torrentsearch.providers
 
 import io.ktor.http.encodeURLPathPart
-import kotlinx.serialization.json.*
-import torrentsearch.DownloadType.*
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import torrentsearch.DownloadType.MAGNET
+import torrentsearch.DownloadType.NZB
+import torrentsearch.DownloadType.TORRENT_FILE
 import torrentsearch.ProviderAccess
-import torrentsearch.internal.*
-import torrentsearch.models.Category.*
+import torrentsearch.internal.int
+import torrentsearch.internal.long
+import torrentsearch.internal.obj
+import torrentsearch.internal.objects
+import torrentsearch.internal.parseSize
+import torrentsearch.internal.releases
+import torrentsearch.internal.text
+import torrentsearch.models.Category.ALL
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 import torrentsearch.models.Protocol
 
 private val resolution = Regex("""\d{3,4}p""", RegexOption.IGNORE_CASE)
@@ -13,7 +34,9 @@ private val quotedFile = Regex(""""([^"/:]+?)(?:\.(?:rar|nfo|mkv|par2|001|nzb|ur
 
 internal val discoverySites = listOf(
     discovery(
-        "showrss", "showRSS", listOf("https://showrss.info"),
+        "showrss",
+        "showRSS",
+        listOf("https://showrss.info"),
         Endpoint("/other/all.rss", "title") {},
         rssResults("raw_title"),
         setOf(MAGNET),
@@ -21,9 +44,12 @@ internal val discoverySites = listOf(
         aliases = setOf("showrss-yml"),
     ),
     discovery(
-        "bangumi-moe", "Bangumi Moe", listOf("https://bangumi.moe"),
+        "bangumi-moe",
+        "Bangumi Moe",
+        listOf("https://bangumi.moe"),
         Endpoint(
-            "/api/v2/torrent/search", "query",
+            "/api/v2/torrent/search",
+            "query",
             route = { if (latest) "/api/torrent/latest" else "/api/v2/torrent/search" },
             json = { if (latest) null else buildJsonObject { put("query", text) } },
         ) {},
@@ -60,13 +86,22 @@ internal val discoverySites = listOf(
         detail = Detail("a.itemdown_games"),
     ),
     discovery(
-        "internetarchive", "Internet Archive", listOf("https://archive.org"),
+        "internetarchive",
+        "Internet Archive",
+        listOf("https://archive.org"),
         Endpoint("/advancedsearch.php", "q", category = "mediatype", page = "page") {
-            append("q", buildString {
-                if (!it.latest) append(it.text).append(" AND ")
-                append("""format:("Archive BitTorrent")""")
-                if (it.category.isNotEmpty()) append(" AND mediatype:(").append(it.category.replace(",", " OR ")).append(")")
-            })
+            append(
+                "q",
+                buildString {
+                    if (!it.latest) append(it.text).append(" AND ")
+                    append("""format:("Archive BitTorrent")""")
+                    if (it.category.isNotEmpty()) {
+                        append(
+                            " AND mediatype:(",
+                        ).append(it.category.replace(",", " OR ")).append(")")
+                    }
+                },
+            )
             append("fl[]", "identifier,title,mediatype,item_size,downloads,btih,publicdate")
             append("sort", "-publicdate")
             append("rows", it.limit.toString())
@@ -80,8 +115,10 @@ internal val discoverySites = listOf(
                 val key = row.text("identifier") ?: return@releases null
                 val path = key.encodeURLPathPart()
                 release(
-                    row.text("title") ?: key, "/details/$path",
-                    "/download/$path/${path}_archive.torrent", hash = row.text("btih"),
+                    row.text("title") ?: key,
+                    "/details/$path",
+                    "/download/$path/${path}_archive.torrent",
+                    hash = row.text("btih"),
                 ) {
                     id = key
                     size = row.long("item_size")
@@ -93,12 +130,19 @@ internal val discoverySites = listOf(
         },
         setOf(MAGNET, TORRENT_FILE),
         categories = mapOf(
-            AUDIO to "audio,etree", MOVIES to "movies", TV to "movies", OTHER to
-            "image,web,collection,account,data,other", BOOKS to "texts", APPS to "software",
+            AUDIO to "audio,etree",
+            MOVIES to "movies",
+            TV to "movies",
+            OTHER to
+                "image,web,collection,account,data,other",
+            BOOKS to "texts",
+            APPS to "software",
         ),
     ),
     discovery(
-        "knaben", "Knaben", listOf("https://api.knaben.org"),
+        "knaben",
+        "Knaben",
+        listOf("https://api.knaben.org"),
         Endpoint("/v1", "query", category = "categories", page = "from", json = {
             buildJsonObject {
                 put("order_by", "date")
@@ -116,7 +160,13 @@ internal val discoverySites = listOf(
         }),
         jsonResults { root, request ->
             request.releases(root, "hits") { row ->
-                release(row.text("title"), row.text("details"), row.text("link"), row.text("magnetUrl"), row.text("hash")) {
+                release(
+                    row.text("title"),
+                    row.text("details"),
+                    row.text("link"),
+                    row.text("magnetUrl"),
+                    row.text("hash"),
+                ) {
                     size = row.long("bytes")
                     seeds = row.int("seeders")
                     leechers = row.int("peers")
@@ -126,20 +176,31 @@ internal val discoverySites = listOf(
         },
         setOf(MAGNET, TORRENT_FILE),
         categories = mapOf(
-            AUDIO to "1000000,1001000,1002000,1003000,1004000,1005000,1006000,6005000,6007000", TV to
-            "2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000", MOVIES to
-            "3000000,3001000,3002000,3003000,3004000,3005000,3006000,3007000,3008000", APPS to
-            "4000000,4002000,4003000,4004000,8000000,8001000,8002000,8003000", GAMES to
-            "4001000,7000000,7001000,7002000,7003000,7004000,7005000,7006000,7007000,7008000,7009000,7010000,7011000,7012000,7013000,7014000,7015000",
-            XXX to "5000000,5001000,5002000,5003000,5004000,5005000", ANIME to
-            "6000000,6001000,6002000,6003000,6004000,6008000", BOOKS to
-            "6006000,9000000,9001000,9002000,9003000,9004000,9005000", OTHER to "10000000,10001000",
+            AUDIO to "1000000,1001000,1002000,1003000,1004000,1005000,1006000,6005000,6007000",
+            TV to
+                "2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000",
+            MOVIES to
+                "3000000,3001000,3002000,3003000,3004000,3005000,3006000,3007000,3008000",
+            APPS to
+                "4000000,4002000,4003000,4004000,8000000,8001000,8002000,8003000",
+            GAMES to
+                "4001000,7000000,7001000,7002000,7003000,7004000,7005000,7006000,7007000,7008000,7009000,7010000,7011000,7012000,7013000,7014000,7015000",
+            XXX to "5000000,5001000,5002000,5003000,5004000,5005000",
+            ANIME to
+                "6000000,6001000,6002000,6003000,6004000,6008000",
+            BOOKS to
+                "6006000,9000000,9001000,9002000,9003000,9004000,9005000",
+            OTHER to "10000000,10001000",
         ),
         legacyHosts = setOf("knaben.org", "knaben.eu"),
     ),
     discovery(
-        "subsplease", "SubsPlease", listOf(
-            "https://subsplease.org", "https://subsplease.mrunblock.bond", "https://subsplease.nocensor.click",
+        "subsplease",
+        "SubsPlease",
+        listOf(
+            "https://subsplease.org",
+            "https://subsplease.mrunblock.bond",
+            "https://subsplease.nocensor.click",
         ),
         Endpoint("/api/", "s") {
             append("tz", "UTC")
@@ -175,7 +236,9 @@ internal val discoverySites = listOf(
         legacyHosts = setOf("subsplease.nocensor.space"),
     ),
     discovery(
-        "torrentscsv", "TorrentsCSV", listOf("https://torrents-csv.com"),
+        "torrentscsv",
+        "TorrentsCSV",
+        listOf("https://torrents-csv.com"),
         Endpoint("/service/search", "q", minimumLength = 3) {
             append("size", it.limit.toString())
             append("q", it.text)
@@ -216,7 +279,9 @@ internal val discoverySites = listOf(
         pageSize = 50,
     ),
     discovery(
-        "nzbindex", "NZBIndex", listOf("https://nzbindex.com"),
+        "nzbindex",
+        "NZBIndex",
+        listOf("https://nzbindex.com"),
         Endpoint("/api/search", "q", page = "p", key = "key") {
             append("max", it.limit.toString())
             if (!it.latest) append("q", it.text)

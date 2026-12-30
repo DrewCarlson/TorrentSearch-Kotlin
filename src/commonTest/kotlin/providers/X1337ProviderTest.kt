@@ -2,12 +2,24 @@ package torrentsearch.providers
 
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.encodedPath
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
-import torrentsearch.*
-import torrentsearch.models.*
-import kotlin.test.*
+import torrentsearch.CHALLENGE_PAGE
+import torrentsearch.OTHER_PAGE
+import torrentsearch.TestServer
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
+import torrentsearch.serverWith
+import torrentsearch.success
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class X1337ProviderTest {
@@ -25,7 +37,9 @@ class X1337ProviderTest {
         <table class="table-list table table-responsive table-striped"><thead><tr><th class="coll-1 name">name</th></tr></thead>
         <tbody>${rows.joinToString("")}</tbody></table></div>
         <div class="pagination"><ul><li class="active"><a href="/search/a/1/">1</a></li>
-        ${last?.let { """<li class="last"><a href="/search/a/$it/">Last</a></li>""" }.orEmpty()}</ul></div></div></body></html>"""
+        ${last?.let {
+        """<li class="last"><a href="/search/a/$it/">Last</a></li>"""
+    }.orEmpty()}</ul></div></div></body></html>"""
 
     private val empty = """<!DOCTYPE html><html><head><title>Torrent Search</title></head><body>
         <div class="box-info-detail"><p>No results were returned. Please refine your search.</p></div></body></html>"""
@@ -61,7 +75,12 @@ class X1337ProviderTest {
 
     @Test
     fun oneUnreadableSizeDoesNotLoseThePage() = runTest {
-        val body = page(row(5, "A-B", "A B", size = "?", date = "soon"), row(6, "C-D", "C D", size = "1,023.4 MB"), last = null)
+        val body =
+            page(
+                row(5, "A-B", "A B", size = "?", date = "soon"),
+                row(6, "C-D", "C D", size = "1,023.4 MB"),
+                last = null,
+            )
         val result = X1337Provider(serverWith(body).client).search(TorrentQuery("a")).success()
         assertEquals(listOf(null, 1_073_112_678L), result.torrents.map { it.size })
         assertNull(result.torrents[0].publishedAt)
@@ -154,7 +173,16 @@ class X1337ProviderTest {
         }
         val deleted = unresolved.toBuilder().apply { infoUrl = "https://1337x.to/torrent/6/Example-Show/" }.build()
         val partly = assertIs<ResolveResult.Error.ProviderError>(
-            X1337Provider(server.client).resolve(listOf(deleted, unresolved, unresolved.toBuilder().apply { infoUrl = null }.build())),
+            X1337Provider(server.client).resolve(
+                listOf(
+                    deleted,
+                    unresolved,
+                    unresolved.toBuilder().apply {
+                        infoUrl =
+                            null
+                    }.build(),
+                ),
+            ),
         )
         assertEquals(listOf(unresolved.title), partly.torrents.map { it.title })
 

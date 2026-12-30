@@ -5,11 +5,19 @@ import io.ktor.client.plugins.cookies.matches
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.request
-import io.ktor.http.*
+import io.ktor.http.Cookie
+import io.ktor.http.CookieEncoding
+import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
+import io.ktor.http.encodeURLParameter
+import io.ktor.http.parseClientCookiesHeader
+import io.ktor.http.renderCookieHeader
+import io.ktor.http.setCookie
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import torrentsearch.internal.forEachEntry
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeMark
@@ -24,7 +32,9 @@ internal class ProviderSession(
 ) {
     val loginLock = Mutex()
     val challengeLock = Mutex()
+
     @Volatile var formCookies: List<Cookie> = emptyList()
+
     @Volatile private var received: List<Cookie> = emptyList()
     val tokens = TokenSession()
     private val jar = AcceptAllCookiesStorage()
@@ -39,7 +49,7 @@ internal class ProviderSession(
     suspend fun prepare(request: HttpRequestBuilder) {
         val url = request.url.build()
         for (header in request.headers.getAll(HttpHeaders.Cookie).orEmpty()) {
-            for ((name, value) in parseClientCookiesHeader(header)) {
+            parseClientCookiesHeader(header).forEachEntry { name, value ->
                 jar.addCookie(url, Cookie(name, value, CookieEncoding.RAW, path = "/"))
             }
         }
@@ -77,7 +87,8 @@ internal class ProviderSession(
 }
 
 internal fun Url.sameOrigin(other: Url): Boolean =
-    protocol == other.protocol && host.equals(other.host, true) && port == other.port && user == null && password == null
+    protocol == other.protocol && host.equals(other.host, true) && port == other.port && user == null &&
+        password == null
 
 internal class RequestPacer(private val clock: TimeSource = TimeSource.Monotonic) {
     private val mutex = Mutex()
@@ -106,12 +117,14 @@ internal class TokenSession {
     private val current = MutableStateFlow<AccessToken?>(null)
     val value: String? get() = current.value?.value
 
-    suspend fun get(rejected: AccessToken? = null, refresh: suspend () -> AccessToken): AccessToken =
-        mutex.withLock {
-            val token = current.value
-            if (token != null && token !== rejected && !token.expired) token
-            else refresh().also { current.value = it }
+    suspend fun get(rejected: AccessToken? = null, refresh: suspend () -> AccessToken): AccessToken = mutex.withLock {
+        val token = current.value
+        if (token != null && token !== rejected && !token.expired) {
+            token
+        } else {
+            refresh().also { current.value = it }
         }
+    }
 }
 
 internal fun decodePage(bytes: ByteArray, charset: String?): String =

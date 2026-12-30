@@ -1,10 +1,23 @@
 package torrentsearch.providers
 
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 internal val gazelleSites = listOf(
     apiTracker(
-        "alpharatio", "AlphaRatio",
+        "alpharatio",
+        "AlphaRatio",
         addresses = listOf("https://alpharatio.cc"),
         categories = mapOf(
             TV to listOf(1, 2, 3, 4, 5, 6, 7),
@@ -36,7 +49,8 @@ internal val gazelleSites = listOf(
         options = TrackerOptions(login = gazelleLogin),
     ),
     apiTracker(
-        "brokenstones", "BrokenStones",
+        "brokenstones",
+        "BrokenStones",
         addresses = listOf("https://brokenstones.is"),
         categories = mapOf(
             APPS to listOf(1, 2, 3, 4),
@@ -45,26 +59,35 @@ internal val gazelleSites = listOf(
         ),
         api = ApiOptions(
             categoryNames = mapOf(
-                "MacOS Apps" to 1, "MacOS Games" to 2, "iOS Apps" to 3,
-                "iOS Games" to 4, "Graphics" to 5, "Audio" to 6,
-                "Tutorials" to 7, "Other" to 8,
+                "MacOS Apps" to 1,
+                "MacOS Games" to 2,
+                "iOS Apps" to 3,
+                "iOS Games" to 4,
+                "Graphics" to 5,
+                "Audio" to 6,
+                "Tutorials" to 7,
+                "Other" to 8,
             ),
         ),
         options = TrackerOptions(login = gazelleLogin),
     ),
     apiTracker(
-        "desigaane", "DesiGaane",
+        "desigaane",
+        "DesiGaane",
         addresses = listOf("https://desigaane.rocks"),
         categories = mapOf(
             AUDIO to listOf(1),
         ),
-        api = ApiOptions(categoryNames = mapOf(
+        api = ApiOptions(
+            categoryNames = mapOf(
                 "Music" to 1,
-            )),
+            ),
+        ),
         options = TrackerOptions(login = gazelleLogin),
     ),
     apiTracker(
-        "dicmusic", "DICMusic",
+        "dicmusic",
+        "DICMusic",
         addresses = listOf("https://dicmusic.com"),
         legacyHosts = setOf("dicmusic.club"),
         categories = mapOf(
@@ -73,14 +96,16 @@ internal val gazelleSites = listOf(
         ),
         api = ApiOptions(
             categoryNames = mapOf(
-                "Music" to 1, "Applications" to 2,
+                "Music" to 1,
+                "Applications" to 2,
             ),
         ),
         options = TrackerOptions(login = gazelleLogin),
         language = "zh-CN",
     ),
     apiTracker(
-        "greatposterwall", "GreatPosterWall",
+        "greatposterwall",
+        "GreatPosterWall",
         addresses = listOf("https://greatposterwall.com"),
         categories = mapOf(
             MOVIES to listOf(1),
@@ -95,7 +120,8 @@ internal val gazelleSites = listOf(
         language = "zh-CN",
     ),
     apiTracker(
-        "hdforever", "HD-Forever",
+        "hdforever",
+        "HD-Forever",
         addresses = listOf("https://hdf.world"),
         aliases = setOf("hdforever-api", "hd-forever"),
         categories = mapOf(
@@ -108,7 +134,8 @@ internal val gazelleSites = listOf(
         language = "fr-FR",
     ),
     apiTracker(
-        "hdonly", "HD-Only",
+        "hdonly",
+        "HD-Only",
         addresses = listOf("https://hd-only.org"),
         aliases = setOf("hdonly-api", "hd-only"),
         categories = mapOf(
@@ -124,7 +151,8 @@ internal val gazelleSites = listOf(
         language = "fr-FR",
     ),
     apiTracker(
-        "hebits", "Hebits",
+        "hebits",
+        "Hebits",
         addresses = listOf("https://hebits.net"),
         categories = mapOf(
             MOVIES to listOf(1, 8),
@@ -145,7 +173,8 @@ internal val gazelleSites = listOf(
         language = "he-IL",
     ),
     apiTracker(
-        "orpheus", "Orpheus",
+        "orpheus",
+        "Orpheus",
         addresses = listOf("https://orpheus.network"),
         categories = mapOf(
             AUDIO to listOf(1),
@@ -159,14 +188,19 @@ internal val gazelleSites = listOf(
             delayMillis = 3000,
             auth = ApiAuth.TOKEN,
             categoryNames = mapOf(
-                "Music" to 1, "Applications" to 2, "E-Books" to 3,
-                "Audiobooks" to 4, "E-Learning Videos" to 5, "Comedy" to 6,
+                "Music" to 1,
+                "Applications" to 2,
+                "E-Books" to 3,
+                "Audiobooks" to 4,
+                "E-Learning Videos" to 5,
+                "Comedy" to 6,
                 "Comics" to 7,
             ),
         ),
     ),
     apiTracker(
-        "redacted", "Redacted",
+        "redacted",
+        "Redacted",
         addresses = listOf("https://redacted.sh"),
         legacyHosts = setOf("redacted.ch"),
         categories = mapOf(
@@ -181,14 +215,19 @@ internal val gazelleSites = listOf(
             delayMillis = 3000,
             auth = ApiAuth.RAW,
             categoryNames = mapOf(
-                "Music" to 1, "Applications" to 2, "E-Books" to 3,
-                "Audiobooks" to 4, "E-Learning Videos" to 5, "Comedy" to 6,
+                "Music" to 1,
+                "Applications" to 2,
+                "E-Books" to 3,
+                "Audiobooks" to 4,
+                "E-Learning Videos" to 5,
+                "Comedy" to 6,
                 "Comics" to 7,
             ),
         ),
     ),
     apiTracker(
-        "secret-cinema", "Secret Cinema",
+        "secret-cinema",
+        "Secret Cinema",
         addresses = listOf("https://secret-cinema.pw"),
         aliases = setOf("secretcinema"),
         categories = mapOf(
@@ -199,7 +238,8 @@ internal val gazelleSites = listOf(
             imdb = true,
             catalogueNumber = true,
             categoryNames = mapOf(
-                "Movies" to 1, "Music" to 2,
+                "Movies" to 1,
+                "Music" to 2,
             ),
         ),
         options = TrackerOptions(login = gazelleLogin),

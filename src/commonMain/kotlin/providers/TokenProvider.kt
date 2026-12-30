@@ -1,12 +1,34 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.*
-import io.ktor.http.*
-import kotlinx.serialization.json.*
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.parameter
+import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
+import io.ktor.http.parameters
+import io.ktor.http.takeFrom
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.failed
+import torrentsearch.internal.int
+import torrentsearch.internal.localLink
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.normalizeInfoHash
+import torrentsearch.internal.obj
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.text
+import torrentsearch.internal.trackerTime
+import torrentsearch.models.Category
+import torrentsearch.models.DownloadRequest
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 import kotlin.math.ln
 import kotlin.time.Duration.Companion.seconds
 
@@ -26,7 +48,7 @@ internal class TokenProvider(
     private suspend fun signIn(): AccessToken {
         val user = username?.takeIf { it.isNotBlank() } ?: throw AuthFailure(login())
         val secret = password?.takeIf { it.isNotEmpty() } ?: throw AuthFailure(login())
-        val (body, error) = if (speed) {
+        val reply = if (speed) {
             val payload = buildJsonObject {
                 put("username", user)
                 put("password", secret)
@@ -34,16 +56,19 @@ internal class TokenProvider(
             httpPostJson(client, payload.toString()) { url.takeFrom("$baseUrl/api/login") }
         } else {
             val pid = passkey ?: throw AuthFailure(login())
-            httpPostForm(client, parameters {
-                append("username", user)
-                append("password", secret)
-                append("pid", pid)
-            }) {
+            httpPostForm(
+                client,
+                parameters {
+                    append("username", user)
+                    append("password", secret)
+                    append("pid", pid)
+                },
+            ) {
                 url.takeFrom("$baseUrl/api/v1/jackett/auth")
                 headers[HttpHeaders.Accept] = "application/json"
             }
         }
-        if (body == null) throw AuthFailure(error!!)
+        val body = reply.bodyOrElse { throw AuthFailure(it) }
         val response = parseJson(body) as? JsonObject ?: throw AuthFailure(unexpected())
         val token = response.text("token") ?: throw AuthFailure(login())
         return AccessToken(token, (response.int("expires_in")?.coerceAtLeast(1) ?: 3600).seconds)
@@ -69,14 +94,18 @@ internal class TokenProvider(
                 parameter("sort", "torrent.createdAt")
                 parameter("direction", "desc")
                 url.parameters.categories("categories[]", ids, CategoryEncoding.REPEATED)
-                if (imdb != null) parameter("imdbId", imdb)
-                else if (text.isNotEmpty()) parameter("search", if (query.season == null) text else query.content)
+                if (imdb != null) {
+                    parameter("imdbId", imdb)
+                } else if (text.isNotEmpty()) {
+                    parameter("search", if (query.season == null) text else query.content)
+                }
                 query.season?.let { parameter("season", it) }
                 query.episode?.let { parameter("episode", it) }
             } else {
                 parameter("limit", limit)
-                if (api.anime) ids.forEach { parameter("format[]", animeFormats[it]) }
-                else {
+                if (api.anime) {
+                    ids.forEach { parameter("format[]", animeFormats[it]) }
+                } else {
                     parameter("in", 1)
                     parameter("type", ids.singleOrNull() ?: 0)
                 }
@@ -92,16 +121,19 @@ internal class TokenProvider(
             }
         }
         val key = apiKey
-        val (body, error) = try {
-            if (key == null) authenticatedGet(client, ::signIn, request)
-            else httpGet(client) {
-                request()
-                bearerAuth(key)
+        val reply = try {
+            if (key == null) {
+                authenticatedGet(client, ::signIn, request)
+            } else {
+                httpGet(client) {
+                    request()
+                    bearerAuth(key)
+                }
             }
         } catch (failure: AuthFailure) {
             return failure.error
         }
-        if (body == null) return error!!
+        val body = reply.bodyOrElse { return it }
         val root = parseJson(body)
         val page = root as? JsonObject
         if (page?.failed() == true) return unexpected()
@@ -120,15 +152,20 @@ internal class TokenProvider(
         val category = obj("category")
         val categoryId = when {
             speed -> category?.int("id")
+
             api.anime -> animeFormats.indexOf(text("format")).takeIf { it >= 0 }
+
             else -> category?.keys?.firstNotNullOfOrNull { it.toIntOrNull() } ?: when (text("type")?.lowercase()) {
                 "movie", "movies" -> 1
                 "tv", "tv-show", "tv show", "tv shows" -> 2
                 else -> null
             }
         }
-        val file = if (speed) "$baseUrl/api/torrent/" + (id ?: return null) + "/download"
-            else origin.localLink(text("download"))?.toString() ?: return null
+        val file = if (speed) {
+            "$baseUrl/api/torrent/" + (id ?: return null) + "/download"
+        } else {
+            origin.localLink(text("download"))?.toString() ?: return null
+        }
         return TorrentDescription(
             provider = name,
             title = (if (api.anime) text("release_title") else null) ?: title ?: return null,

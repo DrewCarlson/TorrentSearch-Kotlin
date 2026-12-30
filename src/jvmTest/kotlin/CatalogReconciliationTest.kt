@@ -1,14 +1,33 @@
 package torrentsearch
 
 import io.ktor.client.engine.mock.toByteArray
-import io.ktor.http.*
 import io.ktor.http.content.OutgoingContent
 import kotlinx.coroutines.test.runTest
-import torrentsearch.models.*
-import torrentsearch.models.CredentialField.*
-import torrentsearch.models.SearchParam.*
+import torrentsearch.internal.forEachEntry
+import torrentsearch.models.Category
+import torrentsearch.models.CredentialField.API_KEY
+import torrentsearch.models.CredentialField.COOKIES
+import torrentsearch.models.CredentialField.CSRF_TOKEN
+import torrentsearch.models.CredentialField.PASSKEY
+import torrentsearch.models.CredentialField.PASSWORD
+import torrentsearch.models.CredentialField.PIN
+import torrentsearch.models.CredentialField.USERNAME
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderCredentials
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.SearchParam.DOUBAN_ID
+import torrentsearch.models.SearchParam.IMDB_ID
+import torrentsearch.models.SearchParam.QUERY
+import torrentsearch.models.SearchParam.TMDB_ID
+import torrentsearch.models.SearchParam.TVDB_ID
+import torrentsearch.models.TorrentQuery
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
 import kotlin.time.Duration.Companion.seconds
 
 class CatalogReconciliationTest {
@@ -22,7 +41,12 @@ class CatalogReconciliationTest {
         assertEquals(rows.size, rows.map { it.take(3) }.distinct().size)
         val variants = mutableMapOf<String, MutableSet<String>>()
         val expected = mutableSetOf<String>()
-        for ((source, protocol, key, route, variant) in rows) {
+        for (row in rows) {
+            val source = row[0]
+            val protocol = row[1]
+            val key = row[2]
+            val route = row[3]
+            val variant = row[4]
             if (route == "-") {
                 assertTrue(variant == "connector" || variant == "local")
                 assertNull(BuiltInProviders.find(key), key)
@@ -40,14 +64,25 @@ class CatalogReconciliationTest {
             val options = site.authenticationOptions
             when (variant) {
                 "cookie" -> assertTrue(options.any { COOKIES in it.credentials }, key)
-                "post", "form" -> assertTrue(options.any { USERNAME in it.credentials && PASSWORD in it.credentials }, key)
+
+                "post", "form" -> assertTrue(
+                    options.any {
+                        USERNAME in it.credentials && PASSWORD in it.credentials
+                    },
+                    key,
+                )
+
                 "public" -> assertTrue(options.any { it.credentials.isEmpty() }, key)
+
                 "xml" -> assertTrue(options.any { API_KEY in it.credentials && it.searchPath == "/api.php" }, key)
+
                 "json" -> {
                     assertEquals(setOf(API_KEY, PASSKEY), site.requiredCredentials, key)
                     assertEquals("/api/v1/torrents", site.searchPath, key)
                 }
+
                 "-" -> Unit
+
                 else -> fail("Unknown variant $variant for $key")
             }
             if (variant != "-") assertTrue(variants.getOrPut(route) { mutableSetOf() }.add(variant), key)
@@ -79,7 +114,8 @@ class CatalogReconciliationTest {
         assertEquals(22, presets.size)
         val path = System.getenv("PROWLARR_DEFINITIONS") ?: return
         val keys = native.associateBy { it.replace("-", "") } + mapOf(
-            "headphones" to "headphones-vip", "torrentrssindexer" to "torrent-rss-feed",
+            "headphones" to "headphones-vip",
+            "torrentrssindexer" to "torrent-rss-feed",
         )
         val generic = setOf("Generic Torznab", "Generic Newznab", "Torrent RSS Feed", "TorrentPotato")
         val preset = Regex("""yield\s+return\s+GetDefinition\(\s*"([^"]+)"""")
@@ -101,7 +137,7 @@ class CatalogReconciliationTest {
     private fun compareKeys(expected: Collection<String>, actual: List<String>) {
         val keys = actual.toSet()
         assertEquals(actual.size, keys.size, "Duplicate provider keys")
-        val added = keys - expected
+        val added = keys - expected.toSet()
         val removed = expected - keys
         assertTrue(added.isEmpty() && removed.isEmpty(), "Added $added, removed $removed")
     }
@@ -131,8 +167,10 @@ private class CatalogProbe(private val site: ProviderDefinition, private val pro
 
     private fun credentials(): ProviderConfig {
         val options = site.authenticationOptions
-        val fields = (options.firstOrNull { API_KEY in it.credentials }
-            ?: options.firstOrNull { COOKIES in it.credentials } ?: options.first()).credentials
+        val fields = (
+            options.firstOrNull { API_KEY in it.credentials }
+                ?: options.firstOrNull { COOKIES in it.credentials } ?: options.first()
+            ).credentials
         return ProviderConfig(
             ProviderCredentials(
                 passkey = "passkey".takeIf { PASSKEY in fields },
@@ -192,12 +230,16 @@ private class CatalogProbe(private val site: ProviderDefinition, private val pro
 
     private suspend fun checkNextRequest(query: TorrentQuery, first: String, latest: Boolean = false) {
         val second = send(query.copy(page = 2), latest)
-        if (second.isEmpty() || second == first) problems += "${site.id} missing or unchanged second page (latest=$latest)"
+        if (second.isEmpty() ||
+            second == first
+        ) {
+            problems += "${site.id} missing or unchanged second page (latest=$latest)"
+        }
     }
 
     private suspend fun verifyIds() {
-        for ((field, value) in ids) {
-            if (field !in caps.searchParams) continue
+        ids.forEachEntry { field, value ->
+            if (field !in caps.searchParams) return@forEachEntry
             var exercised = false
             for (category in caps.categories) {
                 val byId = TorrentQuery(category = category)
@@ -208,9 +250,15 @@ private class CatalogProbe(private val site: ProviderDefinition, private val pro
                     DOUBAN_ID -> byId.doubanId = value
                     else -> error("Unexpected ID $field")
                 }
-                val queries = if (category in video) listOf(
-                    byId, byId.copy().apply { season = 1 }, byId.copy().apply { airDate = "2026-01-01" },
-                ) else listOf(byId)
+                val queries = if (category in video) {
+                    listOf(
+                        byId,
+                        byId.copy().apply { season = 1 },
+                        byId.copy().apply { airDate = "2026-01-01" },
+                    )
+                } else {
+                    listOf(byId)
+                }
                 for (sample in queries) {
                     val wire = send(sample)
                     if (wire.isEmpty()) continue

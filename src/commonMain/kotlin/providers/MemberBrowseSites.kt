@@ -1,11 +1,28 @@
 package torrentsearch.providers
 
-import torrentsearch.DownloadType.*
+import torrentsearch.DownloadType.MAGNET
+import torrentsearch.DownloadType.TORRENT_FILE
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private fun torrentDd(path: String, alternate: Endpoint? = null): Endpoint = Endpoint(
-    path, "search", "cate", alternate = alternate, alternateCategories = setOf(XXX),
+    path,
+    "search",
+    "cate",
+    alternate = alternate,
+    alternateCategories = setOf(XXX),
 ) {
     append("search", it.text)
     if (it.category.isNotEmpty()) append("cate", it.category)
@@ -14,29 +31,59 @@ private fun torrentDd(path: String, alternate: Endpoint? = null): Endpoint = End
 }
 
 private fun glory(section: String, alternate: Endpoint? = null): Endpoint = Endpoint(
-    "/browse.php", "search_field", "search_field", imdb = true,
-    alternate = alternate, alternateCategories = setOf(GAMES, APPS, BOOKS),
+    "/browse.php",
+    "search_field",
+    "search_field",
+    imdb = true,
+    alternate = alternate,
+    alternateCategories = setOf(GAMES, APPS, BOOKS),
 ) { request ->
-    append("search_field", buildString {
-        if (request.category.isNotEmpty()) request.category.split(',').forEach { append("分类:`$it` ") }
-        append(if (request.imdb) "imdb" + ImdbFormat.DIGITS.encode(request.text) else request.text)
-    })
+    append(
+        "search_field",
+        buildString {
+            if (request.category.isNotEmpty()) request.category.split(',').forEach { append("分类:`$it` ") }
+            append(if (request.imdb) "imdb" + ImdbFormat.DIGITS.encode(request.text) else request.text)
+        },
+    )
     append("c", section)
 }
+
+private val kinozalSearch = memberSearch(
+    "/browse.php",
+    "s",
+    fields = mapOf(
+        "c" to "0",
+        "g" to "0",
+        "v" to "0",
+        "d" to "0",
+        "w" to "0",
+        "t" to "0",
+        "f" to "0",
+    ),
+    charset = LegacyCharset.CYRILLIC,
+)
 
 internal val memberBrowseSites = listOf(
     member(
         "0daykiev", "0day.kiev", listOf("https://tracker.0day.community"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "where" to "0", "sort" to "4", "type" to "desc"),
             charset = LegacyCharset.CYRILLIC,
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php?id=']",
-            stats = ListingStats("td:nth-child(4)", "td:nth-child(6)", "td:nth-child(6)", "td:nth-child(5)", "td:nth-child(2) i"),
+            stats = ListingStats(
+                "td:nth-child(4)",
+                "td:nth-child(6)",
+                "td:nth-child(6)",
+                "td:nth-child(5)",
+                "td:nth-child(2) i",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "uk-UA",
@@ -56,17 +103,25 @@ internal val memberBrowseSites = listOf(
     member(
         "aftershock", "Aftershock", listOf("https://aftershock.hu"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "0", "type" to "desc"),
             charset = LegacyCharset.LATIN,
         ),
         WebListing(
-            "tr", "a.index",
+            "tr",
+            "a.index",
             info = "a[href*='/details.php?id=']",
             file = "a.index",
             titleParameter = "name",
-            stats = ListingStats("td:nth-last-child(5)", "td:nth-last-child(4)", "td:nth-last-child(3)", "td:nth-last-child(2)", "td font"),
+            stats = ListingStats(
+                "td:nth-last-child(5)",
+                "td:nth-last-child(4)",
+                "td:nth-last-child(3)",
+                "td:nth-last-child(2)",
+                "td font",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "hu-HU",
@@ -88,19 +143,28 @@ internal val memberBrowseSites = listOf(
     member(
         "angel-of-liberty", "Angel-of-Liberty", listOf("https://angel-of-liberty.com"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("showsearch" to "1", "incldead" to "1", "orderby" to "added", "sort" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php?torrent=']",
-            stats = ListingStats("table tr:nth-child(2) > td:nth-child(1) > b:nth-child(1)", "table tr:nth-child(2) > td:nth-child(2) > b:nth-child(1)", "table tr:nth-child(2) > td:nth-child(2) > b:nth-child(2)", "table tr:nth-child(2) > td:nth-child(3) > b", "table tr:nth-child(2) > td:nth-child(5)"),
+            stats = ListingStats(
+                "table tr:nth-child(2) > td:nth-child(1) > b:nth-child(1)",
+                "table tr:nth-child(2) > td:nth-child(2) > b:nth-child(1)",
+                "table tr:nth-child(2) > td:nth-child(2) > b:nth-child(2)",
+                "table tr:nth-child(2) > td:nth-child(3) > b",
+                "table tr:nth-child(2) > td:nth-child(5)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "de-DE",
         login = LoginForm(
-            "/login.php", "/login.php",
+            "/login.php",
+            "/login.php",
             selector = "form[action='../takelogin.php']",
             useAction = true,
             pinField = "secure_pin",
@@ -124,18 +188,27 @@ internal val memberBrowseSites = listOf(
     member(
         "animetorrentsro", "AnimeTorrents.ro", listOf("https://animetorrents.io"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             fields = mapOf("incldead" to "1", "blah" to "0", "cat" to "0", "sort" to "4", "type" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php/']",
-            stats = ListingStats("td:nth-last-child(4)", "td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(1)", "span.at-t-meta"),
+            stats = ListingStats(
+                "td:nth-last-child(4)",
+                "td:nth-last-child(3)",
+                "td:nth-last-child(2)",
+                "td:nth-last-child(1)",
+                "span.at-t-meta",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "ro-RO",
         login = LoginForm(
-            "/login.php", "/login.php",
+            "/login.php",
+            "/login.php",
             fields = mapOf("referer" to "/"),
             selector = "form",
             useAction = true,
@@ -147,16 +220,24 @@ internal val memberBrowseSites = listOf(
     member(
         "beload", "Beload", listOf("https://beload.pro"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "order" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id='][title]",
+            "tr",
+            "a[href^='details.php?id='][title]",
             info = "a[href^='details.php?id=']",
             file = "a[href^='download.php?torrent=']",
             attributeTitle = true,
-            stats = ListingStats("td:nth-last-child(5) b", "td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(4)", "td:nth-last-child(6) > a"),
+            stats = ListingStats(
+                "td:nth-last-child(5) b",
+                "td:nth-last-child(3)",
+                "td:nth-last-child(2)",
+                "td:nth-last-child(4)",
+                "td:nth-last-child(6) > a",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "hu-HU",
@@ -177,17 +258,25 @@ internal val memberBrowseSites = listOf(
     member(
         "bestcore", "Best-Core", listOf("https://best-core.info"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "type" to "desc"),
             imdb = true,
             charset = LegacyCharset.CENTRAL,
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php?id=']",
             attributeTitle = true,
-            stats = ListingStats("td:nth-child(7)", "td:nth-child(8)", "td:nth-child(9)", "td:nth-child(7)", "td:nth-child(2)"),
+            stats = ListingStats(
+                "td:nth-child(7)",
+                "td:nth-child(8)",
+                "td:nth-child(9)",
+                "td:nth-child(7)",
+                "td:nth-child(2)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "hu-HU",
@@ -209,16 +298,24 @@ internal val memberBrowseSites = listOf(
     member(
         "bigcore", "BigCore", listOf("https://bigcore.eu"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "type" to "desc"),
         ),
         WebListing(
-            "tr[id^='torrent_row_'], tr[id^='hidden_torrent_row_']", "a#torrentName",
+            "tr[id^='torrent_row_'], tr[id^='hidden_torrent_row_']",
+            "a#torrentName",
             file = "a[href^='download.php?torrent=']",
             attributeTitle = true,
             paired = true,
-            stats = ListingStats("td:nth-child(8)", "td:nth-child(10)", "td:nth-child(11)", "td:nth-child(9)", "td:nth-child(7) a[title]"),
+            stats = ListingStats(
+                "td:nth-child(8)",
+                "td:nth-child(10)",
+                "td:nth-child(11)",
+                "td:nth-child(9)",
+                "td:nth-child(7) a[title]",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "hu-HU",
@@ -236,14 +333,22 @@ internal val memberBrowseSites = listOf(
     member(
         "bitded", "Bitded", listOf("https://www.dedbit.com"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "added", "d" to "DESC"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php']",
-            stats = ListingStats("td:nth-last-child(5)", "td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(4)", "td:nth-last-child(7)"),
+            stats = ListingStats(
+                "td:nth-last-child(5)",
+                "td:nth-last-child(3)",
+                "td:nth-last-child(2)",
+                "td:nth-last-child(4)",
+                "td:nth-last-child(7)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "th-TH",
@@ -266,7 +371,8 @@ internal val memberBrowseSites = listOf(
     member(
         "bitgamer", "bitGAMER", listOf("https://bitgamer.ch"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             fields = mapOf(
                 "category" to "0",
                 "blah" to "0",
@@ -276,7 +382,8 @@ internal val memberBrowseSites = listOf(
             ),
         ),
         WebListing(
-            "tr", "a[href^='details.php'][title]",
+            "tr",
+            "a[href^='details.php'][title]",
             info = "a[href^='details.php']",
             file = "a[href^='download.php']",
             attributeTitle = true,
@@ -290,14 +397,17 @@ internal val memberBrowseSites = listOf(
     member(
         "bithumen", "BitHUmen", listOf("https://bithumen.be"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("onlytitle" to "yes", "sort" to "added", "d" to "DESC"),
-            imdb = true, imdbFields = mapOf("onlytitle" to ""),
+            imdb = true,
+            imdbFields = mapOf("onlytitle" to ""),
             charset = LegacyCharset.CENTRAL,
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             download = bithumenFile,
             attributeTitle = true,
             stats = ListingStats("td:nth-child(6) > u", "td:nth-child(8)", "td:nth-child(9)", "td:nth-child(7)"),
@@ -320,8 +430,14 @@ internal val memberBrowseSites = listOf(
         "boxingtorrents", "Boxing Torrents", listOf("https://tc-boxing.com"),
         memberSearch("/browse.php", "search", category = "c#", fields = mapOf("incldead" to "1")),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
-            stats = ListingStats("td:nth-last-child(5)", "td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(4)"),
+            "tr",
+            "a[href^='details.php?id=']",
+            stats = ListingStats(
+                "td:nth-last-child(5)",
+                "td:nth-last-child(3)",
+                "td:nth-last-child(2)",
+                "td:nth-last-child(4)",
+            ),
         ),
         setOf(TORRENT_FILE),
         detail = Detail("a[href^='download.php']"),
@@ -333,9 +449,16 @@ internal val memberBrowseSites = listOf(
         "cinemageddon", "Cinemageddon", listOf("https://cinemageddon.net"),
         memberSearch("/browse.php", "search", category = "c#", imdb = true),
         WebListing(
-            "tr", "a[href*='details.php?id=']",
+            "tr",
+            "a[href*='details.php?id=']",
             file = "a[href*='download.php?id=']",
-            stats = ListingStats("td:nth-child(5)", "td:nth-child(7)", "td:nth-child(8)", "td:nth-child(6)", "td:nth-child(4)"),
+            stats = ListingStats(
+                "td:nth-child(5)",
+                "td:nth-child(7)",
+                "td:nth-child(8)",
+                "td:nth-child(6)",
+                "td:nth-child(4)",
+            ),
         ),
         setOf(TORRENT_FILE),
         login = passwordLogin,
@@ -345,7 +468,8 @@ internal val memberBrowseSites = listOf(
     member(
         "cinemamovies", "CinemaMovieS_ZT", listOf("https://cinemamovies.pl"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf(
                 "incldead" to "1",
@@ -355,13 +479,21 @@ internal val memberBrowseSites = listOf(
                 "sort" to "2",
                 "type" to "desc",
             ),
-            imdb = true, imdbFields = mapOf("blah" to "1"),
+            imdb = true,
+            imdbFields = mapOf("blah" to "1"),
             charset = LegacyCharset.CENTRAL,
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php/']",
-            stats = ListingStats("td:nth-child(4)", "a[title='Seedy']", "a[title='Leechy']", "a[title*='Razy pobrano tego torrenta']", "td[width='66%'] > span > span"),
+            stats = ListingStats(
+                "td:nth-child(4)",
+                "a[title='Seedy']",
+                "a[title='Leechy']",
+                "a[title*='Razy pobrano tego torrenta']",
+                "td[width='66%'] > span > span",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "pl-PL",
@@ -382,13 +514,16 @@ internal val memberBrowseSites = listOf(
     member(
         "deildu", "Deildu", listOf("https://deildu.net", "https://icetracker.org"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "added", "type" to "desc"),
-            imdb = true, imdbFields = mapOf("Lysing" to "1"),
+            imdb = true,
+            imdbFields = mapOf("Lysing" to "1"),
         ),
         WebListing(
-            "tr", "a.br-title",
+            "tr",
+            "a.br-title",
             file = "a.br-download",
             stats = ListingStats("td.br-size", "td.br-seed", "td.br-leech", "td.br-done", "td.br-added"),
         ),
@@ -396,7 +531,8 @@ internal val memberBrowseSites = listOf(
         access = ProviderAccess.SEMI_PRIVATE,
         language = "is-IS",
         login = LoginForm(
-            "/login.php", "/login.php",
+            "/login.php",
+            "/login.php",
             selector = "form[action='/takelogin.php']",
             useAction = true,
         ),
@@ -415,7 +551,8 @@ internal val memberBrowseSites = listOf(
     member(
         "exitorrent-org", "exitorrent.org", listOf("https://exitorrent.org"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf(
                 "blah" to "0",
@@ -426,12 +563,20 @@ internal val memberBrowseSites = listOf(
                 "sort" to "4",
                 "type" to "desc",
             ),
-            imdb = true, imdbFields = mapOf("blah" to "1"),
+            imdb = true,
+            imdbFields = mapOf("blah" to "1"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             download = exitFile,
-            stats = ListingStats("td:nth-child(6)", "td:nth-child(8)", "td:nth-child(9)", "td:nth-child(7)", "td:nth-child(5)"),
+            stats = ListingStats(
+                "td:nth-child(6)",
+                "td:nth-child(8)",
+                "td:nth-child(9)",
+                "td:nth-child(7)",
+                "td:nth-child(5)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "pl-PL",
@@ -453,12 +598,14 @@ internal val memberBrowseSites = listOf(
     member(
         "exkinoray", "ExKinoRay", listOf("https://exkinoray.ru"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "type" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php?id=']",
             stats = ListingStats("td:nth-child(5)", "td:nth-child(6)", "td:nth-child(7)", null, "td:nth-child(2) i"),
         ),
@@ -466,7 +613,8 @@ internal val memberBrowseSites = listOf(
         access = ProviderAccess.SEMI_PRIVATE,
         language = "ru-RU",
         login = LoginForm(
-            null, "/takelogin.php",
+            null,
+            "/takelogin.php",
             fields = mapOf("autologin" to "1", "returnto" to "index.php"),
         ),
         categories = mapOf(
@@ -487,20 +635,30 @@ internal val memberBrowseSites = listOf(
     member(
         "finelite", "FinElite", listOf("https://finelite.org"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("hae" to "1", "incldead" to "1", "sort" to "1", "type" to "desc"),
-            imdb = true, imdbFields = mapOf("hae" to "4"),
+            imdb = true,
+            imdbFields = mapOf("hae" to "4"),
         ),
         WebListing(
-            "tr", "a[href^='/details/']",
+            "tr",
+            "a[href^='/details/']",
             file = "a[href^='/lataa/']",
-            stats = ListingStats("td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(1)", null, "td:nth-last-child(4)"),
+            stats = ListingStats(
+                "td:nth-last-child(3)",
+                "td:nth-last-child(2)",
+                "td:nth-last-child(1)",
+                null,
+                "td:nth-last-child(4)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "fi-FI",
         login = LoginForm(
-            "/login.php", "/login.php",
+            "/login.php",
+            "/login.php",
             selector = "form[action='/take_login.php']",
             useAction = true,
         ),
@@ -519,7 +677,8 @@ internal val memberBrowseSites = listOf(
     member(
         "fuzer", "Fuzer", listOf("https://www.fuzer.xyz"),
         memberSearch(
-            "/browse.php", "query",
+            "/browse.php",
+            "query",
             category = "c[]",
             fields = mapOf(
                 "order" to "dateadded",
@@ -532,9 +691,16 @@ internal val memberBrowseSites = listOf(
             charset = LegacyCharset.HEBREW,
         ),
         WebListing(
-            ".box_torrent, table.tborder", "a[href^='/showthread.php?t=']",
+            ".box_torrent, table.tborder",
+            "a[href^='/showthread.php?t=']",
             file = "a[href^='/attachment.php?attachmentid=']",
-            stats = ListingStats("td.inline_info:nth-last-child(4)", "td.inline_info:nth-last-child(2)", "td.inline_info:nth-last-child(1)", "td.inline_info:nth-last-child(3)", "div[class^='up_info']"),
+            stats = ListingStats(
+                "td.inline_info:nth-last-child(4)",
+                "td.inline_info:nth-last-child(2)",
+                "td.inline_info:nth-last-child(1)",
+                "td.inline_info:nth-last-child(3)",
+                "div[class^='up_info']",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "he-IL",
@@ -555,14 +721,21 @@ internal val memberBrowseSites = listOf(
         seedMinutes = 2880,
     ),
     member(
-        "hdgalaktik", "HDGalaKtik", listOf("https://www.trackerpmr.com", "https://freetmd.com", "https://kinoradiomagia.tv"),
+        "hdgalaktik", "HDGalaKtik",
+        listOf(
+            "https://www.trackerpmr.com",
+            "https://freetmd.com",
+            "https://kinoradiomagia.tv",
+        ),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             fields = mapOf("incldead" to "0", "sort" to "4", "type" to "desc"),
             cookie = "torrentviewblock=1",
         ),
         WebListing(
-            "article.rls-item", "a.rls-t",
+            "article.rls-item",
+            "a.rls-t",
             download = fileById,
             stats = ListingStats("span.rls-size", "span.is-seed", "span.is-leech", "span.rls-hits", "a.rls-ago"),
         ),
@@ -575,16 +748,26 @@ internal val memberBrowseSites = listOf(
     member(
         "hdroute", "HDRoute", listOf("https://hdroute.org"),
         memberSearch(
-            "/browse.php", "s",
+            "/browse.php",
+            "s",
             category = "c#",
             fields = mapOf("dp" to "0", "add" to "0", "or" to "1", "action" to "s"),
-            imdb = true, imdbKey = "imdb", imdbFormat = ImdbFormat.DIGITS,
+            imdb = true,
+            imdbKey = "imdb",
+            imdbFormat = ImdbFormat.DIGITS,
         ),
         WebListing(
-            "dl", "div.torrent_title",
+            "dl",
+            "div.torrent_title",
             info = "a[href^='details.php?id=']",
             download = detailsFile,
-            stats = ListingStats("div.torrent_size", "div.torrent-content-right div:nth-child(5)", "div.torrent-content-right div:nth-child(6)", null, "div.torrent_added"),
+            stats = ListingStats(
+                "div.torrent_size",
+                "div.torrent-content-right div:nth-child(5)",
+                "div.torrent-content-right div:nth-child(6)",
+                null,
+                "div.torrent_added",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "zh-CN",
@@ -602,15 +785,23 @@ internal val memberBrowseSites = listOf(
     member(
         "herobit", "HeroBit", listOf("https://herobit.info"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "cat[]",
             fields = mapOf("type" to "0", "sort" to "4", "order" to "desc"),
             imdb = true,
         ),
         WebListing(
-            "tr", "a[href*='details.php?id=']",
+            "tr",
+            "a[href*='details.php?id=']",
             file = "a[href^='download.php?id=']",
-            stats = ListingStats("div.torrent-size-box", "td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(4)", "div.torrent-date > strong"),
+            stats = ListingStats(
+                "div.torrent-size-box",
+                "td:nth-last-child(3)",
+                "td:nth-last-child(2)",
+                "td:nth-last-child(4)",
+                "div.torrent-date > strong",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "hu-HU",
@@ -633,16 +824,24 @@ internal val memberBrowseSites = listOf(
     member(
         "insanetracker", "Insane Tracker", listOf("https://newinsane.info"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "type" to "desc"),
             imdb = true,
         ),
         WebListing(
-            "tr", "td.torrentmain > a.torrentname",
+            "tr",
+            "td.torrentmain > a.torrentname",
             file = "a[href*='/download.php/']",
             attributeTitle = true,
-            stats = ListingStats("td.center.size", "td.center.data > a:first-child", "td.center.data > a:nth-child(2)", "td.center.data", "td.center.date"),
+            stats = ListingStats(
+                "td.center.size",
+                "td.center.data > a:first-child",
+                "td.center.data > a:nth-child(2)",
+                "td.center.data",
+                "td.center.date",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "hu-HU",
@@ -662,9 +861,12 @@ internal val memberBrowseSites = listOf(
         seedMinutes = 1440,
     ),
     member(
-        "karagarga", "Karagarga", listOf("https://karagarga.in"),
+        "karagarga",
+        "Karagarga",
+        listOf("https://karagarga.in"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             fields = mapOf(
                 "search_type" to "title",
                 "cat" to "0",
@@ -677,18 +879,28 @@ internal val memberBrowseSites = listOf(
                 "sort" to "added",
                 "d" to "DESC",
             ),
-            imdb = true, imdbFields = mapOf("search_type" to "imdb"),
+            imdb = true,
+            imdbFields = mapOf("search_type" to "imdb"),
             charset = LegacyCharset.LATIN,
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='/down.php/']",
-            stats = ListingStats("td:nth-child(11)", "td:nth-child(13)", "td:nth-child(14)", "td:nth-child(12)", "td:nth-child(9)"),
+            stats = ListingStats(
+                "td:nth-child(11)",
+                "td:nth-child(13)",
+                "td:nth-child(14)",
+                "td:nth-child(12)",
+                "td:nth-child(9)",
+            ),
         ),
         setOf(TORRENT_FILE),
         login = LoginForm(
-            "/login.php", "/login.php",
-            "login[username]", "login[password]",
+            "/login.php",
+            "/login.php",
+            "login[username]",
+            "login[password]",
             fields = mapOf("login[submit]" to ""),
             selector = "form[name='login']",
             useAction = true,
@@ -697,21 +909,10 @@ internal val memberBrowseSites = listOf(
     ),
     member(
         "kinozal", "Kinozal", listOf("https://kinozal.me", "https://kinozal.guru"),
-        memberSearch(
-            "/browse.php", "s",
-            fields = mapOf(
-                "c" to "0",
-                "g" to "0",
-                "v" to "0",
-                "d" to "0",
-                "w" to "0",
-                "t" to "0",
-                "f" to "0",
-            ),
-            charset = LegacyCharset.CYRILLIC,
-        ),
+        kinozalSearch,
         WebListing(
-            "tr", "td.nam a[href^='/details.php?']",
+            "tr",
+            "td.nam a[href^='/details.php?']",
             download = detailsFile,
             stats = ListingStats("td:nth-child(4)", "td:nth-child(5)", "td:nth-child(6)"),
         ),
@@ -724,21 +925,10 @@ internal val memberBrowseSites = listOf(
     ),
     member(
         "kinozal-magnet", "Kinozal (M)", listOf("https://kinozal.me", "https://kinozal.guru"),
-        memberSearch(
-            "/browse.php", "s",
-            fields = mapOf(
-                "c" to "0",
-                "g" to "0",
-                "v" to "0",
-                "d" to "0",
-                "w" to "0",
-                "t" to "0",
-                "f" to "0",
-            ),
-            charset = LegacyCharset.CYRILLIC,
-        ),
+        kinozalSearch,
         WebListing(
-            "tr", "td.nam a[href^='/details.php?']",
+            "tr",
+            "td.nam a[href^='/details.php?']",
             stats = ListingStats("td:nth-child(4)", "td:nth-child(5)", "td:nth-child(6)"),
         ),
         setOf(MAGNET),
@@ -756,15 +946,24 @@ internal val memberBrowseSites = listOf(
     member(
         "linkomanija", "LinkoManija", listOf("https://www.linkomanija.net"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "added", "d" to "DESC"),
-            imdb = true, imdbFields = mapOf("searchindesc" to "1"),
+            imdb = true,
+            imdbFields = mapOf("searchindesc" to "1"),
         ),
         WebListing(
-            "tr", "a[href^='details?']",
+            "tr",
+            "a[href^='details?']",
             file = "a[href^='download.php?id=']",
-            stats = ListingStats("td:nth-child(6)", "td:nth-child(8)", "td:nth-child(9)", "td:nth-child(7)", "td:nth-child(5)"),
+            stats = ListingStats(
+                "td:nth-child(6)",
+                "td:nth-child(8)",
+                "td:nth-child(9)",
+                "td:nth-child(7)",
+                "td:nth-child(5)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "lt-LT",
@@ -787,7 +986,8 @@ internal val memberBrowseSites = listOf(
         "losslessclub", "LosslessClub", listOf("https://losslessclub.com"),
         memberSearch("/browse.php", "search", fields = mapOf("t" to "all")),
         WebListing(
-            "tr", "a.browselink",
+            "tr",
+            "a.browselink",
             file = "a[href^='download.php?id=']",
             stats = ListingStats("td:nth-child(5)", "td:nth-child(6)", "td:nth-child(6)", null, "td:nth-child(7)"),
         ),
@@ -799,7 +999,8 @@ internal val memberBrowseSites = listOf(
     member(
         "mnv", "MNV", listOf("https://mnvv2.info"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf(
                 "blah" to "0",
@@ -811,9 +1012,16 @@ internal val memberBrowseSites = listOf(
             ),
         ),
         WebListing(
-            "tr", "a[href^='details.php']",
+            "tr",
+            "a[href^='details.php']",
             file = "a[href^='download.php']",
-            stats = ListingStats("a[href^='details.php']", "a[href^='details.php']", "a[href^='details.php']", "td.tablea table tr:nth-child(2) td:nth-child(3) b", "td.tablea > table tr:nth-child(2) > td:nth-child(2) > b"),
+            stats = ListingStats(
+                "a[href^='details.php']",
+                "a[href^='details.php']",
+                "a[href^='details.php']",
+                "td.tablea table tr:nth-child(2) td:nth-child(3) b",
+                "td.tablea > table tr:nth-child(2) > td:nth-child(2) > b",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "de-DE",
@@ -836,17 +1044,27 @@ internal val memberBrowseSites = listOf(
         seedMinutes = 2880,
     ),
     member(
-        "myspleen", "MySpleen", listOf("https://www.myspleen.org"),
+        "myspleen",
+        "MySpleen",
+        listOf("https://www.myspleen.org"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "title" to "0"),
         ),
         WebListing(
-            "tr", "td.tor-name > a",
+            "tr",
+            "td.tor-name > a",
             file = "td.tor-down > a",
             attributeTitle = true,
-            stats = ListingStats("td:nth-child(8)", "td:nth-child(10)", "td:nth-child(11)", "td:nth-child(9)", "td:nth-child(7)"),
+            stats = ListingStats(
+                "td:nth-child(8)",
+                "td:nth-child(10)",
+                "td:nth-child(11)",
+                "td:nth-child(9)",
+                "td:nth-child(7)",
+            ),
         ),
         setOf(TORRENT_FILE),
         categories = mapOf(TV to "31,30,25,3,26,24,28,29,32,33,34,36,37,38", OTHER to "20", MOVIES to "35"),
@@ -854,15 +1072,23 @@ internal val memberBrowseSites = listOf(
     member(
         "peersfm", "Peers.FM", listOf("https://peers.fm"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "type" to "desc"),
             charset = LegacyCharset.CYRILLIC,
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php/']",
-            stats = ListingStats("td:nth-child(6)", "td:nth-child(8)", "td:nth-child(9)", "a[href^='download.php/']", "td:nth-child(5)"),
+            stats = ListingStats(
+                "td:nth-child(6)",
+                "td:nth-child(8)",
+                "td:nth-child(9)",
+                "a[href^='download.php/']",
+                "td:nth-child(5)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "ru-RU",
@@ -884,7 +1110,8 @@ internal val memberBrowseSites = listOf(
     member(
         "proaudiotorrents", "ProAudioTorrents", listOf("https://proaudiotorrents.org"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             fields = mapOf(
                 "cat" to "0",
                 "searchin" to "0",
@@ -894,11 +1121,18 @@ internal val memberBrowseSites = listOf(
             ),
         ),
         WebListing(
-            "tr", "td:nth-child(2) a",
+            "tr",
+            "td:nth-child(2) a",
             info = "a[href^='details.php?id=']",
             file = "a[href^='download.php/']",
             attributeTitle = true,
-            stats = ListingStats("td:nth-child(5)", "td:nth-child(7)", "td:nth-child(8)", "td:nth-child(6)", "td:nth-child(2)"),
+            stats = ListingStats(
+                "td:nth-child(5)",
+                "td:nth-child(7)",
+                "td:nth-child(8)",
+                "td:nth-child(6)",
+                "td:nth-child(2)",
+            ),
         ),
         setOf(TORRENT_FILE),
         legacyHosts = setOf("proaudiotorrents.org"),
@@ -908,15 +1142,23 @@ internal val memberBrowseSites = listOf(
     member(
         "punkshorror", "Punk's Horror Tracker", listOf("https://punck-tracker.net"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "type" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php?torrent=']",
             attributeTitle = true,
-            stats = ListingStats("td:nth-last-child(4) b", "td:nth-last-child(2)", "td:nth-last-child(1)", "td:nth-last-child(3)", "td:nth-last-child(5)"),
+            stats = ListingStats(
+                "td:nth-last-child(4) b",
+                "td:nth-last-child(2)",
+                "td:nth-last-child(1)",
+                "td:nth-last-child(3)",
+                "td:nth-last-child(5)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "hu-HU",
@@ -933,14 +1175,22 @@ internal val memberBrowseSites = listOf(
     member(
         "pwtorrents2fa", "PWTorrents2FA", listOf("https://pwtorrents.net"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "type" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php?id=']",
-            stats = ListingStats("td:nth-child(5)", "td:nth-child(9)", "td:nth-child(10)", "td:nth-child(6)", "td:nth-child(4)"),
+            stats = ListingStats(
+                "td:nth-child(5)",
+                "td:nth-child(9)",
+                "td:nth-child(10)",
+                "td:nth-child(6)",
+                "td:nth-child(4)",
+            ),
         ),
         setOf(TORRENT_FILE),
         login = passwordLogin,
@@ -952,15 +1202,23 @@ internal val memberBrowseSites = listOf(
     member(
         "redstartorrent", "Red Star Torrent", listOf("https://rstorrent.org.pl"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "polish" to "0"),
             charset = LegacyCharset.CENTRAL,
         ),
         WebListing(
-            "tr", "a[href^='/details.php?id=']",
+            "tr",
+            "a[href^='/details.php?id=']",
             file = "a[href^='/download.php/']",
-            stats = ListingStats("td:nth-child(6)", "td:nth-child(8)", "td:nth-child(8)", "td:nth-child(7)", "td:nth-child(5)"),
+            stats = ListingStats(
+                "td:nth-child(6)",
+                "td:nth-child(8)",
+                "td:nth-child(8)",
+                "td:nth-child(7)",
+                "td:nth-child(5)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "pl-PL",
@@ -982,18 +1240,21 @@ internal val memberBrowseSites = listOf(
     member(
         "romanianmetaltorrents", "Romanian Metal Torrents", listOf("https://metal.iplay.ro"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("tlt" to "50", "incldead" to "2", "type" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             download = metalFile,
             stats = ListingStats("td:nth-child(6)", "td:nth-child(7)", "td:nth-child(7)", "td:nth-child(6)"),
         ),
         setOf(TORRENT_FILE),
         login = LoginForm(
-            "/login.php", "/login.php",
+            "/login.php",
+            "/login.php",
             selector = "form[action='takelogin.php']",
             useAction = true,
         ),
@@ -1008,14 +1269,22 @@ internal val memberBrowseSites = listOf(
     member(
         "scenerush", "SceneRush", listOf("https://www.scene-rush.pt", "https://www.scene-rush.com"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "blah" to "0", "sort" to "4", "type" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php?id=']",
-            stats = ListingStats("td:nth-child(8)", "td:nth-child(11)", "td:nth-child(12)", "td:nth-child(10)", "td:nth-child(7)"),
+            stats = ListingStats(
+                "td:nth-child(8)",
+                "td:nth-child(11)",
+                "td:nth-child(12)",
+                "td:nth-child(10)",
+                "td:nth-child(7)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "pt-PT",
@@ -1041,8 +1310,15 @@ internal val memberBrowseSites = listOf(
         "torrentdd", "TorrentDD", listOf("https://www.torrentdd.com"),
         torrentDd("/browse.php", torrentDd("/browse18.php")),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
-            stats = ListingStats("td:nth-last-child(5)", "td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(4)", "div.mt-2 span:first-child"),
+            "tr",
+            "a[href^='details.php?id=']",
+            stats = ListingStats(
+                "td:nth-last-child(5)",
+                "td:nth-last-child(3)",
+                "td:nth-last-child(2)",
+                "td:nth-last-child(4)",
+                "div.mt-2 span:first-child",
+            ),
         ),
         setOf(TORRENT_FILE),
         categories = mapOf(
@@ -1058,20 +1334,29 @@ internal val memberBrowseSites = listOf(
         "torrent-heaven", "Torrent Heaven", listOf("https://www.torrentheaven.org"),
         memberSearch("/browse.php", "search", category = "c#", fields = mapOf("incldead" to "1")),
         WebListing(
-            "table.mainouter", "a[href^='details.php?id=']",
-            stats = ListingStats("a[href^='details_bestanden.php?']", "td:nth-child(5) table tr:last-child td:nth-last-child(3) font b:first-child", "td:nth-child(5) table tr:last-child td:nth-last-child(3) font b:nth-child(2)", "td:nth-child(5) table tr:nth-child(2) td:first-child", "td:nth-child(5) table tr:nth-child(2) td:last-child"),
+            "table.mainouter",
+            "a[href^='details.php?id=']",
+            stats = ListingStats(
+                "a[href^='details_bestanden.php?']",
+                "td:nth-child(5) table tr:last-child td:nth-last-child(3) font b:first-child",
+                "td:nth-child(5) table tr:last-child td:nth-last-child(3) font b:nth-child(2)",
+                "td:nth-child(5) table tr:nth-child(2) td:first-child",
+                "td:nth-child(5) table tr:nth-child(2) td:last-child",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "nl-NL",
         login = LoginForm(
-            "/login.php", "/login.php",
+            "/login.php",
+            "/login.php",
             fields = mapOf("returnto" to "/"),
             selector = "form[action='takelogin.php']",
             useAction = true,
         ),
         detail = Detail(
             "a[href^='download.php?id='], a[href^='downloadv1.php?id=']",
-            thanksPath = "/comment.php", comment = true,
+            thanksPath = "/comment.php",
+            comment = true,
         ),
         categories = mapOf(
             MOVIES to "129,123,130,10,111,125,143,118",
@@ -1091,10 +1376,17 @@ internal val memberBrowseSites = listOf(
         "totheglory2fa", "ToTheGlory2FA", listOf("https://totheglory.im"),
         glory("M", glory("G")),
         WebListing(
-            "tr", "div.name_left > a > b",
+            "tr",
+            "div.name_left > a > b",
             info = "div.name_left > a",
             file = "a.dl_a",
-            stats = ListingStats("td:nth-child(7)", "td:nth-child(9)", "td:nth-child(9)", "td:nth-child(8)", "td:nth-child(5)"),
+            stats = ListingStats(
+                "td:nth-child(7)",
+                "td:nth-child(9)",
+                "td:nth-child(9)",
+                "td:nth-child(8)",
+                "td:nth-child(5)",
+            ),
         ),
         setOf(TORRENT_FILE),
         categories = mapOf(
@@ -1110,7 +1402,8 @@ internal val memberBrowseSites = listOf(
         ),
         language = "zh-CN",
         login = LoginForm(
-            "/login.php?returnto=", "/login.php?returnto=",
+            "/login.php?returnto=",
+            "/login.php?returnto=",
             fields = mapOf("rememberme" to "1"),
             selector = "form[action='takelogin.php']",
             useAction = true,
@@ -1120,19 +1413,28 @@ internal val memberBrowseSites = listOf(
     member(
         "trackerformers", "Trackerformers", listOf("https://trackerformers.org"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("showsearch" to "1", "incldead" to "1", "orderby" to "added", "sort" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php?torrent=']",
-            stats = ListingStats("table tr:nth-child(2) > td:nth-child(1) > b:nth-child(1)", "table tr:nth-child(2) > td:nth-child(2) > b:nth-child(1)", "table tr:nth-child(2) > td:nth-child(2) > b:nth-child(2)", "table tr:nth-child(2) > td:nth-child(3) > b", "table tr:nth-child(2) > td:nth-child(5)"),
+            stats = ListingStats(
+                "table tr:nth-child(2) > td:nth-child(1) > b:nth-child(1)",
+                "table tr:nth-child(2) > td:nth-child(2) > b:nth-child(1)",
+                "table tr:nth-child(2) > td:nth-child(2) > b:nth-child(2)",
+                "table tr:nth-child(2) > td:nth-child(3) > b",
+                "table tr:nth-child(2) > td:nth-child(5)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "de-DE",
         login = LoginForm(
-            "/login.php", "/login.php",
+            "/login.php",
+            "/login.php",
             selector = "form[action='../takelogin.php']",
             useAction = true,
             pinField = "secure_pin",
@@ -1155,12 +1457,14 @@ internal val memberBrowseSites = listOf(
     member(
         "traht", "TrahT", listOf("https://traht.org"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             fields = mapOf("cat" to "0", "year" to "0", "format" to "0"),
             charset = LegacyCharset.CYRILLIC,
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             download = confirmedFile,
             stats = ListingStats("td:nth-child(5)", "td:nth-child(6)", "td:nth-child(6)"),
         ),
@@ -1172,12 +1476,21 @@ internal val memberBrowseSites = listOf(
         legacyHosts = setOf("traht.org"),
     ),
     member(
-        "trancetraffic", "TranceTraffic", listOf("https://www.trancetraffic.com"),
+        "trancetraffic",
+        "TranceTraffic",
+        listOf("https://www.trancetraffic.com"),
         memberSearch("/browse.php", "search"),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php/']",
-            stats = ListingStats("td:nth-child(7)", "td:nth-child(9)", "td:nth-child(10)", "td:nth-child(8)", "td:nth-child(6)"),
+            stats = ListingStats(
+                "td:nth-child(7)",
+                "td:nth-child(9)",
+                "td:nth-child(10)",
+                "td:nth-child(8)",
+                "td:nth-child(6)",
+            ),
         ),
         setOf(TORRENT_FILE),
         login = passwordLogin,
@@ -1186,14 +1499,22 @@ internal val memberBrowseSites = listOf(
     member(
         "tribalmixes", "TribalMixes", listOf("https://www.tribalmixes.com"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             fields = mapOf("type" to "desc"),
             charset = LegacyCharset.LATIN,
         ),
         WebListing(
-            "div.row", "a[href*='/details.php?id=']",
+            "div.row",
+            "a[href*='/details.php?id=']",
             file = "a[href^='/download.php?id=']",
-            stats = ListingStats("a[href^='/download.php?id=']", "a[href^='/download.php?id=']", "a[href^='/download.php?id=']", null, "a[href^='/download.php?id=']"),
+            stats = ListingStats(
+                "a[href^='/download.php?id=']",
+                "a[href^='/download.php?id=']",
+                "a[href^='/download.php?id=']",
+                null,
+                "a[href^='/download.php?id=']",
+            ),
         ),
         setOf(TORRENT_FILE),
         access = ProviderAccess.SEMI_PRIVATE,
@@ -1206,14 +1527,22 @@ internal val memberBrowseSites = listOf(
     member(
         "unionfansub", "Union Fansub", listOf("https://torrent.unionfansub.com"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "type" to "desc"),
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             download = unionFile,
-            stats = ListingStats("td:nth-last-child(5)", "td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(4)", "td:nth-last-child(6)"),
+            stats = ListingStats(
+                "td:nth-last-child(5)",
+                "td:nth-last-child(3)",
+                "td:nth-last-child(2)",
+                "td:nth-last-child(4)",
+                "td:nth-last-child(6)",
+            ),
         ),
         setOf(TORRENT_FILE),
         access = ProviderAccess.SEMI_PRIVATE,
@@ -1227,7 +1556,8 @@ internal val memberBrowseSites = listOf(
             TV to "12,11",
         ),
         login = LoginForm(
-            "/member.php?action=login", "/member.php",
+            "/member.php?action=login",
+            "/member.php",
             fields = mapOf("action" to "do_login", "url" to "https://torrent.unionfansub.com/", "remember" to "yes"),
             selector = "form[action='member.php']",
             forum = "https://foro.unionfansub.com",
@@ -1237,19 +1567,28 @@ internal val memberBrowseSites = listOf(
     member(
         "unlimitz", "Unlimitz", listOf("https://www.unlimitz.biz"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("blah" to "0", "incldead" to "1", "sort" to "4", "type" to "desc"),
             charset = LegacyCharset.THAI,
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
-            stats = ListingStats("td:nth-child(8)", "td:nth-child(10)", "td:nth-child(11)", "td:nth-child(9)", "td:nth-child(7)"),
+            "tr",
+            "a[href^='details.php?id=']",
+            stats = ListingStats(
+                "td:nth-child(8)",
+                "td:nth-child(10)",
+                "td:nth-child(11)",
+                "td:nth-child(9)",
+                "td:nth-child(7)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "th-TH",
         login = LoginForm(
-            "/login.php", "/login.php",
+            "/login.php",
+            "/login.php",
             selector = "form[action='takelogin.php']",
             useAction = true,
             pinField = "staffpass",
@@ -1273,17 +1612,24 @@ internal val memberBrowseSites = listOf(
     member(
         "whiteangel", "White Angel", listOf("https://white-angel.hu"),
         memberSearch(
-            "/browse.php", "search",
+            "/browse.php",
+            "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "4", "type" to "desc"),
             imdb = true,
             charset = LegacyCharset.CENTRAL,
         ),
         WebListing(
-            "tr", "a[href^='details.php?id=']",
+            "tr",
+            "a[href^='details.php?id=']",
             file = "a[href^='download.php?torrent=']",
             attributeTitle = true,
-            stats = ListingStats("td:nth-last-child(4)", "td:nth-last-child(2)", "td:last-child", "td:nth-last-child(3)"),
+            stats = ListingStats(
+                "td:nth-last-child(4)",
+                "td:nth-last-child(2)",
+                "td:last-child",
+                "td:nth-last-child(3)",
+            ),
         ),
         setOf(TORRENT_FILE),
         language = "hu-HU",

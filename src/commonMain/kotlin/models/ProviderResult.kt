@@ -86,10 +86,7 @@ public sealed class ProviderResult {
          * The account or key is missing, wrong or not allowed to do this.
          */
         @Poko
-        public class LoginRefused(
-            override val providerName: String,
-            override val message: String?,
-        ) : Error()
+        public class LoginRefused(override val providerName: String, override val message: String?) : Error()
 
         /**
          * The provider answered with something else than expected. Either the
@@ -122,10 +119,7 @@ public sealed class ProviderResult {
          * or id search method is not available for the provider.
          */
         @Poko
-        public class InvalidQueryError(
-            override val providerName: String,
-            override val message: String?,
-        ) : Error()
+        public class InvalidQueryError(override val providerName: String, override val message: String?) : Error()
 
         /**
          * Indicates an unhandled error occurred.

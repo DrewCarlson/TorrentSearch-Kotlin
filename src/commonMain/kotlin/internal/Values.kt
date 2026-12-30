@@ -1,5 +1,6 @@
 package torrentsearch.internal
 
+import io.ktor.http.URLProtocol
 import kotlin.time.Instant
 
 private val SIZE = Regex("""(?<![\d.,])([\d.,]*\d)\s*([KMGT]?)i?B""", RegexOption.IGNORE_CASE)
@@ -29,18 +30,27 @@ internal fun findInfoHash(magnetUrl: String): String? {
 /** Null when it isn't a hash, or the hash that sites use for "nothing". */
 internal fun normalizeInfoHash(hash: String): String? {
     val lower = hash.trim().lowercase()
-    val hex = when {
-        lower.length == 40 && lower.all { it in '0'..'9' || it in 'a'..'f' } -> lower
-        lower.length == 32 && lower.all { it in BASE_32 } -> buildString {
-            // Eight characters with five bits each are ten hexadecimal digits.
-            lower.chunked(8).forEach { group ->
-                val bits = group.fold(0L) { value, char -> (value shl 5) or BASE_32.indexOf(char).toLong() }
-                append(bits.toString(16).padStart(10, '0'))
-            }
-        }
+    val hex = when (lower.length) {
+        40 -> lower.takeIf { it.all { digit -> digit in '0'..'9' || digit in 'a'..'f' } } ?: return null
+        32 -> decodeBase32(lower) ?: return null
         else -> return null
     }
     return hex.takeUnless { digits -> digits.all { it == '0' } }
+}
+
+private fun decodeBase32(value: String): String? = buildString(40) {
+    var bits = 0
+    var remaining = 0
+    for (char in value) {
+        val digit = BASE_32.indexOf(char)
+        if (digit < 0) return null
+        bits = (bits shl 5) or digit
+        remaining += 5
+        while (remaining >= 4) {
+            remaining -= 4
+            append("0123456789abcdef"[(bits ushr remaining) and 15])
+        }
+    }
 }
 
 private val DIGITS = Regex("""\d+""")
@@ -51,8 +61,10 @@ internal fun normalizeImdbId(id: String?): String? {
     return if (digits.length <= 18 && DIGITS.matches(digits)) "tt${digits.padStart(7, '0')}" else null
 }
 
+internal val httpPrefix = URLProtocol.HTTP.name + "://"
+
 internal fun String.takeIfWebAddress(): String? =
-    trim().takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
+    trim().takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith(httpPrefix, ignoreCase = true) }
 
 private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
@@ -60,7 +72,10 @@ private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "au
 internal fun findMonth(name: String): Int = MONTHS.indexOf(name.take(3).lowercase()) + 1
 
 internal fun instantOf(year: Int, month: Int, day: Int, time: String = "00:00:00", offset: String = "Z"): Instant? {
-    val date = "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+    val yyyy = year.toString().padStart(4, '0')
+    val mm = month.toString().padStart(2, '0')
+    val dd = day.toString().padStart(2, '0')
+    val date = "$yyyy-$mm-$dd"
     return Instant.parseOrNull("${date}T$time$offset")
 }
 
@@ -68,16 +83,20 @@ private val MAIL_DATE = Regex("""(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4}) (\d{2}:\d
 
 /** Reads dates like "Sun, 27 Dec 2026 10:15:00 +0100", as in feeds and HTTP headers. */
 internal fun parseMailDate(text: String): Instant? {
-    val (day, month, year, time, hours, minutes) = MAIL_DATE.find(text)?.destructured ?: return null
-    val offset = if (hours.isEmpty()) "Z" else "$hours:$minutes"
-    return instantOf(year.toInt(), findMonth(month), day.toInt(), time, offset)
+    val parts = MAIL_DATE.find(text)?.groupValues ?: return null
+    val offset = if (parts[5].isEmpty()) "Z" else "${parts[5]}:${parts[6]}"
+    return instantOf(parts[3].toInt(), findMonth(parts[2]), parts[1].toInt(), parts[4], offset)
 }
 
 /** The address without a slash at the end and without one of the [paths] that belong to requests. */
 internal fun cleanBaseUrl(baseUrl: String, vararg paths: String): String {
     val address = baseUrl.trim()
     require(address.takeIfWebAddress() != null && address.substringAfter("://").trimStart('/').isNotEmpty()) {
-        "The address of a provider has to start with http:// or https://"
+        "The address of a provider has to use the HTTP or HTTPS scheme"
     }
     return paths.fold(address.trimEnd('/')) { url, path -> url.removeSuffix(path.trimEnd('/')) }.trimEnd('/')
+}
+
+internal inline fun <K, V> Map<K, V>.forEachEntry(action: (K, V) -> Unit) {
+    forEach { action(it.key, it.value) }
 }

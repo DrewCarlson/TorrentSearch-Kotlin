@@ -1,7 +1,18 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 internal val torrentTraderSites = listOf(
     classic(
@@ -21,7 +32,9 @@ internal val torrentTraderSites = listOf(
             filter = CategoryFilter.SUBCATEGORY,
             paging = Paging.SHORT,
             fields = mapOf(
-                "pcat" to "Show+All", "deadlive" to "1", "sortcol" to "id",
+                "pcat" to "Show+All",
+                "deadlive" to "1",
+                "sortcol" to "id",
                 "sortorder" to "desc",
             ),
             ajax = true,
@@ -41,7 +54,8 @@ internal val torrentTraderSites = listOf(
         ratio = 0.8,
     ),
     classic(
-        "krazyzone", "KrazyZone",
+        "krazyzone",
+        "KrazyZone",
         addresses = listOf("https://krazyzone.net"),
         language = "en-US",
         categories = mapOf(
@@ -62,8 +76,11 @@ internal val torrentTraderSites = listOf(
             query = "search",
             filter = CategoryFilter.CHECKBOX,
             fields = mapOf(
-                "incldead" to "1", "freeleech" to "0", "inclrosub" to "0",
-                "sort" to "id", "order" to "desc",
+                "incldead" to "1",
+                "freeleech" to "0",
+                "inclrosub" to "0",
+                "sort" to "id",
+                "order" to "desc",
             ),
         ),
         layout = Listing(
@@ -81,14 +98,17 @@ internal val torrentTraderSites = listOf(
         minutes = 1440,
     ),
     classic(
-        "mma-torrents", "MMA-torrents",
+        "mma-torrents",
+        "MMA-torrents",
         addresses = listOf("https://mma-torrents.com"),
         language = "en-US",
         categories = mapOf(
             AUDIO to "92,93",
-            TV to ("47,59,61,63,64,66,67,69,70,71,72,77,83,84,85,89,90,91," +
-                "94,95,96,97,99,101,103,104,105,109,110,112,114,115,120,122,124,126," +
-                "127,128,129,130,131,132"),
+            TV to (
+                "47,59,61,63,64,66,67,69,70,71,72,77,83,84,85,89,90,91," +
+                    "94,95,96,97,99,101,103,104,105,109,110,112,114,115,120,122,124,126," +
+                    "127,128,129,130,131,132"
+                ),
             DOCUMENTARIES to "86",
             MOVIES to "62,113",
             BOOKS to "73,111",
@@ -99,8 +119,11 @@ internal val torrentTraderSites = listOf(
             query = "search",
             filter = CategoryFilter.CHECKBOX,
             fields = mapOf(
-                "incldead" to "1", "lang" to "0", "freeleech" to "0",
-                "sort" to "created", "order" to "desc",
+                "incldead" to "1",
+                "lang" to "0",
+                "freeleech" to "0",
+                "sort" to "created",
+                "order" to "desc",
             ),
         ),
         layout = Listing(
@@ -118,7 +141,8 @@ internal val torrentTraderSites = listOf(
         ),
     ),
     classic(
-        "order66", "Order66",
+        "order66",
+        "Order66",
         addresses = listOf("https://executeorder66.info"),
         language = "en-US",
         categories = mapOf(
@@ -172,8 +196,12 @@ internal val torrentTraderSites = listOf(
             query = "search",
             filter = CategoryFilter.CHECKBOX,
             fields = mapOf(
-                "cat" to "0", "incldead" to "1", "freeleech" to "0",
-                "inclexternal" to "0", "lang" to "0", "sort" to "id",
+                "cat" to "0",
+                "incldead" to "1",
+                "freeleech" to "0",
+                "inclexternal" to "0",
+                "lang" to "0",
+                "sort" to "id",
                 "order" to "desc",
             ),
         ),

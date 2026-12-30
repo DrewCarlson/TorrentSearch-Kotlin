@@ -1,6 +1,15 @@
 package torrentsearch.providers
 
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 internal val rarTrackerSites = listOf(
     classic(
@@ -44,8 +53,10 @@ internal val rarTrackerSites = listOf(
         language = "en-US",
         aliases = setOf("dirtybytes-api"),
         categories = mapOf(
-            XXX to ("1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18," +
-                "19,20,21,22,23,24,25,26"),
+            XXX to (
+                "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18," +
+                    "19,20,21,22,23,24,25,26"
+                ),
         ),
         route = SearchRoute(
             path = "/api/v1/torrents",
@@ -53,8 +64,12 @@ internal val rarTrackerSites = listOf(
             filter = CategoryFilter.ARRAY,
             paging = Paging.INDEX,
             fields = mapOf(
-                "limit" to "100", "page" to "search", "section" to "all",
-                "sort" to "d", "order" to "desc", "dead" to "true",
+                "limit" to "100",
+                "page" to "search",
+                "section" to "all",
+                "sort" to "d",
+                "order" to "desc",
+                "dead" to "true",
             ),
             pageSize = 100,
         ),

@@ -1,13 +1,26 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private val sharedLogin = LoginForm(page = null, submit = "/takelogin.php")
 
 internal val tbDevSites = listOf(
     classic(
-        "bluebirdhd", "BlueBird",
+        "bluebirdhd",
+        "BlueBird",
         addresses = listOf("https://bluebird-hd.org"),
         language = "ru-RU",
         categories = mapOf(
@@ -60,8 +73,11 @@ internal val tbDevSites = listOf(
             filter = CategoryFilter.CHECKBOX,
             imdb = "search",
             fields = mapOf(
-                "incldead" to "0", "onlyname" to "1", "onlyname2" to "true",
-                "sort" to "5", "type" to "desc",
+                "incldead" to "0",
+                "onlyname" to "1",
+                "onlyname2" to "true",
+                "sort" to "5",
+                "type" to "desc",
             ),
         ),
         layout = Listing(
@@ -80,7 +96,8 @@ internal val tbDevSites = listOf(
         ratio = 1.0,
     ),
     classic(
-        "cyclingarchiveclub", "CyclingArchiveClub",
+        "cyclingarchiveclub",
+        "CyclingArchiveClub",
         addresses = listOf("https://cyclingarchive.club"),
         language = "en-US",
         categories = mapOf(
@@ -92,8 +109,12 @@ internal val tbDevSites = listOf(
             query = "search",
             filter = CategoryFilter.CHECKBOX,
             fields = mapOf(
-                "_by" to "0", "format" to "0", "incldead" to "0",
-                "language" to "0", "sort" to "added", "d" to "DESC",
+                "_by" to "0",
+                "format" to "0",
+                "incldead" to "0",
+                "language" to "0",
+                "sort" to "added",
+                "d" to "DESC",
             ),
         ),
         layout = Listing(
@@ -110,8 +131,10 @@ internal val tbDevSites = listOf(
         language = "en-US",
         categories = mapOf(
             APPS to "77",
-            BOOKS to ("57,58,64,66,70,72,76,80,81,82,83,84,85,86,87,88,89,90," +
-                "91,92,93,94,95"),
+            BOOKS to (
+                "57,58,64,66,70,72,76,80,81,82,83,84,85,86,87,88,89,90," +
+                    "91,92,93,94,95"
+                ),
             AUDIO to "65,74",
             COMICS to "68",
             DOCUMENTARIES to "59,60",
@@ -138,8 +161,10 @@ internal val tbDevSites = listOf(
         addresses = listOf("https://extremebits.net"),
         language = "en-US",
         categories = mapOf(
-            MOVIES to ("1,2,3,4,5,6,7,8,9,10,11,12,14,15,16,17,18,20," +
-                "22,24,25,26,28,29"),
+            MOVIES to (
+                "1,2,3,4,5,6,7,8,9,10,11,12,14,15,16,17,18,20," +
+                    "22,24,25,26,28,29"
+                ),
             OTHER to "13,19",
             AUDIO to "21",
             TV to "23",
@@ -221,13 +246,15 @@ internal val tbDevSites = listOf(
     ),
     classic(
         "kinorun", "Kinorun",
-        addresses = listOf("https://kinorun.top", "http://kinorun.top"),
+        addresses = listOf("https://kinorun.top", legacyHttp("kinorun.top")),
         language = "ru-RU",
         access = ProviderAccess.SEMI_PRIVATE,
         categories = mapOf(
-            XXX to ("5,9,14,24,30,32,34,37,38,39,42,43,44,45,46,47,51,52," +
-                "54,55,56,58,59,60,61,63,66,67,68,69,70,71,72,73,74,75," +
-                "76,77,79"),
+            XXX to (
+                "5,9,14,24,30,32,34,37,38,39,42,43,44,45,46,47,51,52," +
+                    "54,55,56,58,59,60,61,63,66,67,68,69,70,71,72,73,74,75," +
+                    "76,77,79"
+                ),
         ),
         route = SearchRoute(
             path = "/browse.php",
@@ -254,7 +281,8 @@ internal val tbDevSites = listOf(
         login = LoginForm(page = null, submit = "/takelogin1.php"),
     ),
     classic(
-        "libranet", "LibraNet",
+        "libranet",
+        "LibraNet",
         addresses = listOf("https://libranet.org"),
         language = "hu-HU",
         categories = mapOf(
@@ -282,7 +310,7 @@ internal val tbDevSites = listOf(
                 offset = "+01:00",
             ),
             file = FileLink.BY_ID,
-            free = "img[src\$='/pic/freeleech.gif']",
+            free = "img[src$='/pic/freeleech.gif']",
         ),
         login = sharedLogin,
     ),

@@ -2,7 +2,6 @@ plugins {
     alias(libs.plugins.multiplatform)
     alias(libs.plugins.serialization)
     alias(libs.plugins.dokka)
-    //alias(libs.plugins.kotlinter)
     alias(libs.plugins.mavenPublish)
     alias(libs.plugins.poko)
 }

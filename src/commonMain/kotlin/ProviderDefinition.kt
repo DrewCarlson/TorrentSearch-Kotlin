@@ -2,9 +2,29 @@ package torrentsearch
 
 import io.ktor.client.HttpClient
 import torrentsearch.internal.normalizeImdbId
-import torrentsearch.models.*
-import torrentsearch.models.CredentialField.*
-import torrentsearch.models.SearchParam.*
+import torrentsearch.models.Category
+import torrentsearch.models.CredentialField
+import torrentsearch.models.CredentialField.API_KEY
+import torrentsearch.models.CredentialField.CHALLENGE_SOLVER
+import torrentsearch.models.CredentialField.COOKIES
+import torrentsearch.models.CredentialField.CSRF_TOKEN
+import torrentsearch.models.CredentialField.PASSKEY
+import torrentsearch.models.CredentialField.PASSWORD
+import torrentsearch.models.CredentialField.PIN
+import torrentsearch.models.CredentialField.USERNAME
+import torrentsearch.models.Protocol
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.SearchParam
+import torrentsearch.models.SearchParam.AIR_DATE
+import torrentsearch.models.SearchParam.CATEGORY
+import torrentsearch.models.SearchParam.DOUBAN_ID
+import torrentsearch.models.SearchParam.IMDB_ID
+import torrentsearch.models.SearchParam.QUERY
+import torrentsearch.models.SearchParam.SEASON
+import torrentsearch.models.SearchParam.TMDB_ID
+import torrentsearch.models.SearchParam.TVDB_ID
+import torrentsearch.models.TorrentQuery
 
 public enum class ProviderAccess { PUBLIC, SEMI_PRIVATE, PRIVATE, UNKNOWN }
 
@@ -54,7 +74,7 @@ public class ProviderDefinition internal constructor(
     public val searchParams: Map<SearchParam, String>,
     public val categories: Map<Category, String>,
     public val requiredCredentials: Set<CredentialField> =
-        if (capabilities.requiresApiKey) setOf(CredentialField.API_KEY) else emptySet(),
+        if (capabilities.requiresApiKey) setOf(API_KEY) else emptySet(),
     /** Accepted alternatives to the primary credentials, for example a signed-in session. */
     public val alternativeCredentials: List<Set<CredentialField>> = emptyList(),
     public val requiresTrackerThanks: Boolean = false,
@@ -87,7 +107,11 @@ public class ProviderDefinition internal constructor(
     private val episodeSearch: Set<SearchParam> = showSearch,
     private val dailySearch: Set<SearchParam> = episodeSearch,
     private val localCategories: Set<Category> = emptySet(),
-    private val serverCategories: Set<Category> = if (CATEGORY in capabilities.searchParams) categories.keys else emptySet(),
+    private val serverCategories: Set<Category> = if (CATEGORY in capabilities.searchParams) {
+        categories.keys
+    } else {
+        emptySet()
+    },
     private val localLatest: Set<Category> = localCategories,
     private val factory: ProviderDefinition.(HttpClient, Boolean, ProviderConfig) -> TorrentProvider,
 ) {
@@ -97,7 +121,8 @@ public class ProviderDefinition internal constructor(
     public val authenticationOptions: List<ProviderAuthentication> =
         (listOf(requiredCredentials) + alternativeCredentials).map { fields ->
             ProviderAuthentication(
-                fields, if (downloadOnly.isEmpty()) fields else fields - downloadOnly,
+                fields,
+                if (downloadOnly.isEmpty()) fields else fields - downloadOnly,
                 if (access == ProviderAccess.PUBLIC && fields.isNotEmpty()) ProviderAccess.SEMI_PRIVATE else access,
                 if (API_KEY in fields && apiSearchPath != null) apiSearchPath else searchPath,
             )
@@ -114,11 +139,11 @@ public class ProviderDefinition internal constructor(
             }
         }
 
-    public fun categoryFiltering(category: Category, latest: Boolean = false): CategoryFiltering = when {
-        category !in (if (latest) capabilities.latestCategories else capabilities.categories) -> CategoryFiltering.UNSUPPORTED
-        category == Category.ALL -> CategoryFiltering.NONE
-        category in (if (latest) localLatest else localCategories) -> CategoryFiltering.LOCAL
-        category in serverCategories -> CategoryFiltering.SERVER
+    public fun categoryFiltering(category: Category, latest: Boolean = false): CategoryFiltering = when (category) {
+        !in (if (latest) capabilities.latestCategories else capabilities.categories) -> CategoryFiltering.UNSUPPORTED
+        Category.ALL -> CategoryFiltering.NONE
+        in (if (latest) localLatest else localCategories) -> CategoryFiltering.LOCAL
+        in serverCategories -> CategoryFiltering.SERVER
         else -> CategoryFiltering.NONE
     }
 
@@ -151,20 +176,26 @@ public class ProviderDefinition internal constructor(
         }
         val mode = idSearchMode(query) ?: return false
         val ids = if (excluded.isEmpty()) supportedIds(mode) else supportedIds(mode) - excluded
-        return IMDB_ID in ids && normalizeImdbId(query.imdbId) != null ||
-            TMDB_ID in ids && (query.tmdbId ?: 0) > 0 || TVDB_ID in ids && (query.tvdbId ?: 0) > 0 ||
-            DOUBAN_ID in ids && (query.doubanId ?: 0) > 0
+        return (IMDB_ID in ids && normalizeImdbId(query.imdbId) != null) ||
+            (TMDB_ID in ids && (query.tmdbId ?: 0) > 0) ||
+            (TVDB_ID in ids && (query.tvdbId ?: 0) > 0) ||
+            (DOUBAN_ID in ids && (query.doubanId ?: 0) > 0)
     }
 
     internal fun idSearchMode(query: TorrentQuery): SearchMode? {
         val category = query.category
         return when {
             query.airDate != null -> SearchMode.DAILY
+
             query.season != null -> SearchMode.EPISODE
+
             category == Category.TV || category == Category.ANIME || category == Category.DOCUMENTARIES ||
                 (query.tvdbId ?: 0) > 0 -> SearchMode.SHOW
+
             QUERY !in capabilities.searchParams && Category.TV in categories -> SearchMode.SHOW
+
             movieCategories != null && category != null && category !in movieCategories -> null
+
             else -> SearchMode.MOVIE
         }
     }

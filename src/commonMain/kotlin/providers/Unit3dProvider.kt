@@ -10,8 +10,26 @@ import kotlinx.serialization.json.JsonObject
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.cleanBaseUrl
+import torrentsearch.internal.failed
+import torrentsearch.internal.findInfoHash
+import torrentsearch.internal.forEachEntry
+import torrentsearch.internal.int
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.normalizeInfoHash
+import torrentsearch.internal.obj
+import torrentsearch.internal.parseCount
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.takeIfWebAddress
+import torrentsearch.internal.text
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.SearchParam
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 import kotlin.time.Instant
 
 /** Category IDs vary by tracker. An empty mapping allows unrestricted searches only. */
@@ -56,7 +74,7 @@ internal fun unit3dDefinition(
     require(path.startsWith('/') && '?' !in path && '#' !in path)
     val mapping = buildMap {
         put(Category.ALL, "")
-        for ((category, ids) in categories) {
+        categories.forEachEntry { category, ids ->
             require(category != Category.ALL && ids.isNotEmpty() && ids.all { it > 0 })
             put(category, ids.distinct().joinToString(","))
         }
@@ -90,15 +108,22 @@ internal fun unit3dDefinition(
         downloads = setOf(DownloadType.MAGNET, DownloadType.TORRENT_FILE),
         capabilities = ProviderCapabilities(
             searchParams = params.keys + setOf(
-                SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR,
+                SearchParam.SEASON,
+                SearchParam.EPISODE,
+                SearchParam.AIR_DATE,
+                SearchParam.YEAR,
             ),
             categories = mapping.keys,
             latestCategories = mapping.keys,
             requiresApiKey = true,
         ),
-        episodeSearch = if (options.episodes) params.keys.intersect(
-            setOf(SearchParam.IMDB_ID, SearchParam.TVDB_ID, SearchParam.TMDB_ID),
-        ) else emptySet(),
+        episodeSearch = if (options.episodes) {
+            params.keys.intersect(
+                setOf(SearchParam.IMDB_ID, SearchParam.TVDB_ID, SearchParam.TMDB_ID),
+            )
+        } else {
+            emptySet()
+        },
         dailySearch = emptySet(),
         preferImdb = options.ids,
         factory = { client, enabled, config -> Unit3dProvider(this, client, enabled, config, useBearerToken, options) },
@@ -114,12 +139,8 @@ private class Unit3dProvider(
     private val options: Unit3dOptions,
 ) : SiteProvider(definition, enabled, config) {
     override val baseUrl = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath)
-    private val ids = categories.mapValues { (_, ids) -> ids.split(',').filter(String::isNotEmpty) }
-    private val categoryById = buildMap<String, Category?> {
-        for ((category, values) in ids) {
-            for (value in values) put(value, if (containsKey(value)) null else category)
-        }
-    }
+    private val ids = categories.mapValues { it.value.split(',').filter(String::isNotEmpty) }
+    private val categoryById = ids.uniqueCategories()
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         val params = buildMap {
@@ -127,7 +148,7 @@ private class Unit3dProvider(
             val text = query.content?.trim()?.ifEmpty { null }
             val needsText = query.airDate != null || (!options.episodes && query.season != null)
             when {
-                needsText && text != null -> put(SearchParam.QUERY, query.searchText()!!)
+                needsText && text != null -> put(SearchParam.QUERY, query.searchText(text))
                 needsText -> return invalidQuery()
                 options.ids && (query.tmdbId ?: 0) > 0 -> put(SearchParam.TMDB_ID, query.tmdbId.toString())
                 options.tvdb && (query.tvdbId ?: 0) > 0 -> put(SearchParam.TVDB_ID, query.tvdbId.toString())
@@ -143,7 +164,8 @@ private class Unit3dProvider(
         return load(query, params)
     }
 
-    private fun invalidQuery() = ProviderResult.Error.InvalidQueryError(name, "$name requires a title or a supported ID")
+    private fun invalidQuery() =
+        ProviderResult.Error.InvalidQueryError(name, "$name requires a title or a supported ID")
 
     override suspend fun latest(category: Category, page: Int): ProviderResult {
         if (page < 1) return ProviderResult.Error.InvalidQueryError(name, "Page must be positive")
@@ -155,12 +177,18 @@ private class Unit3dProvider(
         requireCategory(query.category)?.let { return it }
         val key = apiKey ?: return ProviderResult.Error.LoginRefused(name, "$name requires an API key")
         val limit = pageSize(query.limit)
-        val (body, error) = httpGet(client) {
+        val body = httpGet(client) {
             url.takeFrom(baseUrl + searchPath)
             headers[HttpHeaders.Accept] = "application/json"
             if (useBearerToken) bearerAuth(key) else parameter("api_token", key)
-            params.forEach { (field, value) -> parameter(searchParams.getValue(field), value) }
-            if (options.filterCategories) url.parameters.categories("categories[]", ids[query.category].orEmpty(), CategoryEncoding.REPEATED)
+            params.forEach { parameter(searchParams.getValue(it.key), it.value) }
+            if (options.filterCategories) {
+                url.parameters.categories(
+                    "categories[]",
+                    ids[query.category].orEmpty(),
+                    CategoryEncoding.REPEATED,
+                )
+            }
             query.year?.let {
                 parameter("startYear", it)
                 parameter("endYear", it)
@@ -169,8 +197,7 @@ private class Unit3dProvider(
             parameter("perPage", limit)
             parameter("sortField", "created_at")
             parameter("sortDirection", "desc")
-        }
-        if (body == null) return error!!
+        }.bodyOrElse { return it }
         val document = parseJson(body) as? JsonObject ?: return unexpected()
         if (document.failed()) return unexpected()
         val rows = document["data"] as? JsonArray ?: return unexpected()
@@ -226,10 +253,14 @@ private class Unit3dProvider(
             season = attributes.int("season_number"),
             episode = attributes.int("episode_number"),
             downloadFactor = if (featured) 0.0 else discount?.let { (100 - it) / 100.0 },
-            uploadFactor = if (featured) 2.0 else when (attributes.text("double_upload")) {
-                "true", "1" -> 2.0
-                "false", "0" -> 1.0
-                else -> null
+            uploadFactor = if (featured) {
+                2.0
+            } else {
+                when (attributes.text("double_upload")) {
+                    "true", "1" -> 2.0
+                    "false", "0" -> 1.0
+                    else -> null
+                }
             },
         )
     }

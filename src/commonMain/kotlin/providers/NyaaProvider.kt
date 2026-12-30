@@ -7,8 +7,20 @@ import ktsoup.KtSoupElement
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.cleanBaseUrl
+import torrentsearch.internal.findInfoHash
+import torrentsearch.internal.hasNextPage
+import torrentsearch.internal.parseCount
+import torrentsearch.internal.parseHtml
+import torrentsearch.internal.text
+import torrentsearch.internal.titleOrText
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.SearchParam
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -68,8 +80,8 @@ internal class NyaaProvider(
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         requireCategory(query.category)?.let { return it }
-        requireQueryContent(query)?.let { return it }
-        return load(query.searchText()!!, query.category, query.page)
+        val text = query.searchText() ?: return missingQuery()
+        return load(text, query.category, query.page)
     }
 
     override suspend fun latest(category: Category, page: Int): ProviderResult {
@@ -78,7 +90,7 @@ internal class NyaaProvider(
     }
 
     private suspend fun load(text: String?, category: Category?, page: Int): ProviderResult {
-        val (body, error) = httpGet(httpClient) {
+        val body = httpGet(httpClient) {
             url.takeFrom(baseUrl + searchPath)
             parameter("f", "0")
             parameter(
@@ -87,8 +99,7 @@ internal class NyaaProvider(
             )
             text?.let { parameter(searchParams.getValue(SearchParam.QUERY), it) }
             parameter(searchParams.getValue(SearchParam.PAGE), page)
-        }
-        if (body == null) return error!!
+        }.bodyOrElse { return it }
         return try {
             parseResultsList(body, page)
         } catch (e: Exception) {
@@ -128,7 +139,9 @@ internal class NyaaProvider(
         val magnetUrl = links.firstOrNull { findInfoHash(it) != null }
         val torrentPath = links.firstOrNull { it.startsWith("/download/") }
         if (magnetUrl == null && torrentPath == null) return null
-        val categoryId = row.querySelector("td:nth-child(1) a")?.attr("href")?.substringAfter("c=", "")?.ifEmpty { null }
+        val categoryId = row.querySelector("td:nth-child(1) a")?.attr("href")?.substringAfter("c=", "")?.ifEmpty {
+            null
+        }
 
         return TorrentDescription(
             provider = name,

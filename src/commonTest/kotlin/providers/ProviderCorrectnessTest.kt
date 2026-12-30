@@ -4,16 +4,39 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import torrentsearch.*
-import torrentsearch.models.*
-import torrentsearch.models.Category.*
+import torrentsearch.BuiltInProviders
+import torrentsearch.TestServer
+import torrentsearch.internal.forEachEntry
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderCredentials
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ReleaseReference
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.SearchParam
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
+import torrentsearch.models.reference
+import torrentsearch.serverWith
+import torrentsearch.success
 import kotlin.io.encoding.Base64
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ProviderCorrectnessTest {
     private val config = ProviderConfig(
         ProviderCredentials(username = "user", passkey = "pass"),
-        cookies = listOf("sid=user"), apiKey = "token",
+        cookies = listOf("sid=user"),
+        apiKey = "token",
     )
 
     @Test
@@ -33,10 +56,13 @@ class ProviderCorrectnessTest {
 
     @Test
     fun gazelleFiltersFlatRowsByGroupCategory() = runTest {
-        val server = serverWith("""{"status":"success","response":{"results":[
+        val server =
+            serverWith(
+                """{"status":"success","response":{"results":[
             {"torrentId":1,"group":{"categoryId":2,"groupId":4,"groupName":"Series"}},
             {"torrentId":2,"group":{"categoryId":101,"groupId":5,"groupName":"Film"}}
-        ]}}""")
+        ]}}""",
+            )
         val site = BuiltInProviders.create("hdonly", server.client, config)
         assertEquals("2", site.latest(MOVIES).success().torrents.single().id)
     }
@@ -44,8 +70,11 @@ class ProviderCorrectnessTest {
     @Test
     fun unfilteredTorznabPagesKeepTheirOriginalPaging() = runTest {
         for (name in listOf("torrentclaw", "nekobt")) {
-            val server = serverWith("""<rss><channel><item><title>Film</title><category>2000</category>
-                <link>https://files.example/download</link></item></channel></rss>""")
+            val server =
+                serverWith(
+                    """<rss><channel><item><title>Film</title><category>2000</category>
+                <link>https://files.example/download</link></item></channel></rss>""",
+                )
             val site = BuiltInProviders.create(name, server.client, config)
             val page = site.search(TorrentQuery("Example", ANIME, limit = 1)).success()
             assertTrue(page.torrents.isEmpty())
@@ -56,7 +85,7 @@ class ProviderCorrectnessTest {
 
     @Test
     fun numericImdbFieldsOnlyStripThePrefixInIdMode() = runTest {
-        for ((name, field) in mapOf("arabafenice" to "search", "hdspace" to "search", "hdc" to "iwannaseethis")) {
+        mapOf("arabafenice" to "search", "hdspace" to "search", "hdc" to "iwannaseethis").forEachEntry { name, field ->
             val server = serverWith("No results")
             val site = BuiltInProviders.create(name, server.client, config)
             site.search(TorrentQuery(imdbId = "tt0123456"))
@@ -107,11 +136,11 @@ class ProviderCorrectnessTest {
 
     @Test
     fun errorEnvelopesAreNotEmptySearches() = runTest {
-        for ((name, body) in mapOf(
+        mapOf(
             "mteam" to """{"message":"ERROR","data":{"data":[]}}""",
             "ptp" to """{"Error":"Failed","Movies":[]}""",
             "gazellegames" to """{"status":"failure","response":{}}""",
-        )) {
+        ).forEachEntry { name, body ->
             val site = BuiltInProviders.create(name, serverWith(body).client, config)
             assertIs<ProviderResult.Error.UnexpectedPage>(site.latest())
         }
@@ -122,10 +151,17 @@ class ProviderCorrectnessTest {
     @Test
     fun malformedRowsAreDifferentFromEmptyPages() = runTest {
         val cases = listOf(
-            Triple("mteam", """{"data":{"data":[%]}}""", """{"id":7,"name":"Valid"}"""),
-            Triple("passthepopcorn", """{"Movies":[{"GroupId":"9","Torrents":[%]}]}""", """{"Id":7,"ReleaseName":"Valid"}"""),
+            ResponseCase("mteam", """{"data":{"data":[%]}}""", """{"id":7,"name":"Valid"}"""),
+            ResponseCase(
+                "passthepopcorn",
+                """{"Movies":[{"GroupId":"9","Torrents":[%]}]}""",
+                """{"Id":7,"ReleaseName":"Valid"}""",
+            ),
         )
-        for ((name, template, valid) in cases) {
+        for (case in cases) {
+            val name = case.name
+            val template = case.template
+            val valid = case.valid
             for (rows in listOf("", "null", "{}", """{"id":"bad","name":"Invalid"}""", "null,$valid")) {
                 val server = serverWith(template.replace("%", rows))
                 val result = BuiltInProviders.create(name, server.client, config).latest()
@@ -140,8 +176,11 @@ class ProviderCorrectnessTest {
 
     @Test
     fun groupedReleasesAreReachableWithSmallLimits() = runTest {
-        val server = serverWith("""{"TotalResults":"2","Movies":[{"GroupId":"9","Torrents":[
-            {"Id":7,"ReleaseName":"First"},{"Id":8,"ReleaseName":"Second"}]}]}""")
+        val server =
+            serverWith(
+                """{"TotalResults":"2","Movies":[{"GroupId":"9","Torrents":[
+            {"Id":7,"ReleaseName":"First"},{"Id":8,"ReleaseName":"Second"}]}]}""",
+            )
         val site = BuiltInProviders.create("ptp", server.client, config)
         val pages = (1..2).map { site.search(TorrentQuery("Film", limit = 1, page = it)).success() }
         assertEquals(listOf("First", "Second"), pages.map { it.torrents.single().title })
@@ -165,8 +204,11 @@ class ProviderCorrectnessTest {
 
     @Test
     fun fixedPageContinuationIsScopedToQueryAndCredentials() = runTest {
-        val server = serverWith("""{"Movies":[{"GroupId":"9","Torrents":[
-            {"Id":7,"ReleaseName":"First"},{"Id":8,"ReleaseName":"Second"}]}]}""")
+        val server =
+            serverWith(
+                """{"Movies":[{"GroupId":"9","Torrents":[
+            {"Id":7,"ReleaseName":"First"},{"Id":8,"ReleaseName":"Second"}]}]}""",
+            )
         val site = BuiltInProviders.create("ptp", server.client, config)
         site.search(TorrentQuery("Film", limit = 1)).success()
         site.search(TorrentQuery("Other", limit = 1, page = 2)).success()
@@ -180,9 +222,14 @@ class ProviderCorrectnessTest {
     fun refreshingAnEmptyPageClearsPreviousContinuation() = runTest {
         var calls = 0
         val server = TestServer {
-            respond(if (calls++ == 0) """{"Movies":[{"GroupId":"9","Torrents":[
+            respond(
+                if (calls++ == 0) {
+                    """{"Movies":[{"GroupId":"9","Torrents":[
                 {"Id":7,"ReleaseName":"First"},{"Id":8,"ReleaseName":"Second"}]}]}"""
-            else """{"Movies":[]}""")
+                } else {
+                    """{"Movies":[]}"""
+                },
+            )
         }
         val site = BuiltInProviders.create("ptp", server.client, config)
         assertTrue(site.search(TorrentQuery("Film", limit = 1)).success().hasMoreResults)
@@ -200,21 +247,29 @@ class ProviderCorrectnessTest {
     @Test
     fun aniDubExpandsDistinctVariantsFromOneDetailRequest() = runTest {
         val server = TestServer { request ->
-            if (request.url.encodedPath == "/story/7") respond("""
+            if (request.url.encodedPath == "/story/7") {
+                respond(
+                    """
                 <div id="tabs"><div class="torrent_c">
                 <div id="torrent_bad"></div><div id="torrent_7_info"></div>
                 <div id="torrent_8_info"></div><div id="torrent_7_info"></div>
-                </div></div>""")
-            else respond("""<div class="searchitem"><h3><a href="/story/7">Film</a></h3></div>""")
+                </div></div>""",
+                )
+            } else {
+                respond("""<div class="searchitem"><h3><a href="/story/7">Film</a></h3></div>""")
+            }
         }
         val site = BuiltInProviders.create("anidub", server.client, config)
         val items = site.search(TorrentQuery("Film")).success().torrents
         assertEquals(1, server.requests.size)
         val variants = site.resolve(items + items).torrents
         assertEquals(listOf("7", "8", "7", "8"), variants.map { it.id })
-        for (item in variants) assertEquals(
-            "https://tr.anidub.com/engine/download.php?id=${item.id}", site.downloadRequest(item)?.url,
-        )
+        for (item in variants) {
+            assertEquals(
+                "https://tr.anidub.com/engine/download.php?id=${item.id}",
+                site.downloadRequest(item)?.url,
+            )
+        }
         assertEquals(2, server.requests.size)
         val pinned = items.single().reference(TorrentQuery("Film")).selectVariant(variants[1])
         val restored = Json.decodeFromString<ReleaseReference>(Json.encodeToString(pinned))
@@ -229,11 +284,19 @@ class ProviderCorrectnessTest {
             val encoded = if (value == "bad") "%%%" else Base64.encode(value.encodeToByteArray())
             val server = serverWith("""<button id="magnet-button" data-link="$encoded"></button>""")
             val site = BuiltInProviders.create("blueroms", server.client)
-            val result = site.resolve(listOf(TorrentDescription("blueroms", "Game") {
-                infoUrl = "https://www.blueroms.ws/game/7"
-            }))
-            if (value == magnet) assertEquals(magnet, result.torrents.single().magnetUrl)
-            else assertIs<ResolveResult.Error>(result)
+            val result = site.resolve(
+                listOf(
+                    TorrentDescription("blueroms", "Game") {
+                        infoUrl = "https://www.blueroms.ws/game/7"
+                    },
+                ),
+            )
+            if (value == magnet) {
+                assertEquals(magnet, result.torrents.single().magnetUrl)
+            } else {
+                assertIs<ResolveResult.Error>(result)
+            }
         }
     }
+    private class ResponseCase(val name: String, val template: String, val valid: String)
 }

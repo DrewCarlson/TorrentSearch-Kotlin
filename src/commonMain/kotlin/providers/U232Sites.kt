@@ -1,6 +1,18 @@
 package torrentsearch.providers
 
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private val sharedRoute = SearchRoute(
     path = "/browse.php",
@@ -27,10 +39,14 @@ internal val u232Sites = listOf(
         language = "en-US",
         legacyHosts = setOf("abtorrents.me", "abtorrents.xyz"),
         categories = mapOf(
-            AUDIOBOOKS to ("10,20,30,40,50,70,80,90,100,130,140,150,160,170,175,180,190,200," +
-                "205,207,210,215,220,230,240,250,260,265,270,280,285,290,300,310"),
-            BOOKS to ("400,410,420,430,435,450,460,470,480,490,500,510,520,530,540,560,565,570," +
-                "580,590,600,610,620,630,640,645,650,660,665,670,690,700,710,720"),
+            AUDIOBOOKS to (
+                "10,20,30,40,50,70,80,90,100,130,140,150,160,170,175,180,190,200," +
+                    "205,207,210,215,220,230,240,250,260,265,270,280,285,290,300,310"
+                ),
+            BOOKS to (
+                "400,410,420,430,435,450,460,470,480,490,500,510,520,530,540,560,565,570," +
+                    "580,590,600,610,620,630,640,645,650,660,665,670,690,700,710,720"
+                ),
         ),
         route = SearchRoute(
             path = "/browse.php",
@@ -43,8 +59,8 @@ internal val u232Sites = listOf(
             details = "a[href*='details.php?']",
             stats = ListingStats(
                 "td:nth-last-child(4) div[title^='Size']",
-                "a[title\$='Seeders']",
-                "a[title\$='Leechers']",
+                "a[title$='Seeders']",
+                "a[title$='Leechers']",
                 "a[href^='snatches.php?id=']",
             ),
             free = "tr.freeleech_color",
@@ -67,8 +83,8 @@ internal val u232Sites = listOf(
             details = "a[href*='details.php?']",
             stats = ListingStats(
                 "td:nth-child(6)",
-                "a[href\$='seeders']",
-                "a[href\$='leechers']",
+                "a[href$='seeders']",
+                "a[href$='leechers']",
                 "td:nth-child(4)",
             ),
             file = FileLink.BY_TORRENT,
@@ -99,8 +115,11 @@ internal val u232Sites = listOf(
             filter = CategoryFilter.CHECKBOX,
             imdb = "search",
             fields = mapOf(
-                "searchin" to "title", "incldead" to "1", "only_free" to "0",
-                "sort" to "4", "type" to "desc",
+                "searchin" to "title",
+                "incldead" to "1",
+                "only_free" to "0",
+                "sort" to "4",
+                "type" to "desc",
             ),
             imdbFields = mapOf("searchin" to "descr"),
         ),
@@ -126,8 +145,10 @@ internal val u232Sites = listOf(
             BOOKS to "39,47",
             COMICS to "56",
             GAMES to "5,6,7,8",
-            MOVIES to ("1,9,10,13,14,15,16,17,18,19,21,22,60,62,64,67,69,71," +
-                "72"),
+            MOVIES to (
+                "1,9,10,13,14,15,16,17,18,19,21,22,60,62,64,67,69,71," +
+                    "72"
+                ),
             AUDIO to "23,24,26,27,29",
             MUSIC to "25,28,36",
             OTHER to "40,59,61",
@@ -166,8 +187,11 @@ internal val u232Sites = listOf(
             query = "search",
             filter = CategoryFilter.CHECKBOX,
             fields = mapOf(
-                "searchin" to "title", "incldead" to "1", "only_free" to "0",
-                "sort" to "4", "type" to "2",
+                "searchin" to "title",
+                "incldead" to "1",
+                "only_free" to "0",
+                "sort" to "4",
+                "type" to "2",
             ),
         ),
         layout = sharedLayout,

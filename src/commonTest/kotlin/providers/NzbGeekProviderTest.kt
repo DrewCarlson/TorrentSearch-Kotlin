@@ -2,9 +2,20 @@ package torrentsearch.providers
 
 import io.ktor.http.Url
 import kotlinx.coroutines.test.runTest
-import torrentsearch.*
-import torrentsearch.models.*
-import kotlin.test.*
+import torrentsearch.models.Category
+import torrentsearch.models.Protocol
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentQuery
+import torrentsearch.serverWith
+import torrentsearch.success
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class NzbGeekProviderTest {
@@ -28,8 +39,10 @@ class NzbGeekProviderTest {
         <newznab:attr name="usenetdate" value="Sat, 26 Dec 2026 23:00:00 +0000"/></item>"""
 
     private fun feed(vararg items: String, total: Int? = items.size) = """<?xml version="1.0" encoding="utf-8"?>
-        <rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><title>api</title>
-        ${total?.let { """<newznab:response offset="0" total="$it"/>""" }.orEmpty()}${items.joinToString("")}</channel></rss>"""
+        <rss version="2.0" xmlns:newznab="urn:newznab:test"><channel><title>api</title>
+        ${total?.let {
+        """<newznab:response offset="0" total="$it"/>"""
+    }.orEmpty()}${items.joinToString("")}</channel></rss>"""
 
     @Test
     fun readsAllFields() = runTest {
@@ -67,7 +80,15 @@ class NzbGeekProviderTest {
         val result = nzbGeek.create(serverWith(feed(small)).client, config = config)
             .search(TorrentQuery("a")).success().torrents.single()
         assertEquals("https://api.nzbgeek.info/api?t=get&id=1", result.nzbUrl)
-        listOf(result.size, result.publishedAt, result.grabs, result.category, result.season, result.hasPassword, result.id)
+        listOf(
+            result.size,
+            result.publishedAt,
+            result.grabs,
+            result.category,
+            result.season,
+            result.hasPassword,
+            result.id,
+        )
             .forEach(::assertNull)
     }
 
@@ -89,8 +110,15 @@ class NzbGeekProviderTest {
 
     @Test
     fun episodesAreSearchedByIdOrText() = runTest {
-        val byId = requestFor(TorrentQuery("Show", tvdbId = 5, season = 0, episode = 2, category = Category.TV)).parameters
-        assertEquals(listOf("tvsearch", "5", "00", "2", null), listOf("t", "tvdbid", "season", "ep", "q").map { byId[it] })
+        val byId = requestFor(
+            TorrentQuery("Show", tvdbId = 5, season = 0, episode = 2, category = Category.TV),
+        ).parameters
+        assertEquals(
+            listOf("tvsearch", "5", "00", "2", null),
+            listOf("t", "tvdbid", "season", "ep", "q").map {
+                byId[it]
+            },
+        )
         assertContains(byId["cat"].orEmpty().split(','), "5045")
         val byText = requestFor(TorrentQuery("Show", season = 1)).parameters
         assertEquals(listOf("tvsearch", "Show", "1", null), listOf("t", "q", "season", "ep").map { byText[it] })

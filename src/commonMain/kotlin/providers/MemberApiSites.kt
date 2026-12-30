@@ -1,11 +1,49 @@
 package torrentsearch.providers
 
-import io.ktor.http.*
-import torrentsearch.DownloadType.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.ParametersBuilder
+import io.ktor.http.encodeURLParameter
+import io.ktor.http.encodeURLPathPart
+import torrentsearch.DownloadType.MAGNET
+import torrentsearch.DownloadType.TORRENT_FILE
 import torrentsearch.ProviderAccess
-import torrentsearch.internal.*
-import torrentsearch.models.Category.*
-import torrentsearch.models.CredentialField.*
+import torrentsearch.internal.int
+import torrentsearch.internal.text
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
+import torrentsearch.models.CredentialField.API_KEY
+import torrentsearch.models.CredentialField.PASSKEY
+
+private fun ParametersBuilder.appendMediaIds(lookup: Lookup) {
+    lookup.tmdbId?.let { value -> append("tmdbid", value.toString()) }
+    lookup.query.season?.let { value -> append("season", value.toString()) }
+    lookup.query.episode?.let { value -> append("ep", value.toString()) }
+}
+
+internal val hellasHutCategories = mapOf(
+    ANIME to "85,28,47,48,50,51",
+    APPS to "77,20,19,68,21,18,57",
+    BOOKS to "52,80",
+    AUDIOBOOKS to "86",
+    DOCUMENTARIES to "9,53,54",
+    MOVIES to "55,1,2,42,78,58,84,4,69,3,67,73,72",
+    GAMES to "17,11,10,13",
+    OTHER to "56",
+    AUDIO to "71,59",
+    MUSIC to "23,22,25",
+    TV to "35,34,79,5,6,7,60,41,61,82,83,62,63,64,65,66",
+)
 
 internal val memberApiSites = listOf(
     member(
@@ -180,7 +218,9 @@ internal val memberApiSites = listOf(
         seedMinutes = 4320,
     ),
     member(
-        "flood", "Flood", listOf("https://flood.st"),
+        "flood",
+        "Flood",
+        listOf("https://flood.st"),
         Endpoint("/api/torrents", "name", imdbKey = "imdb_id", tmdb = "tmdb_id") {
             append("name", if (it.imdb) "" else it.text)
             it.query.season?.let { value -> append("show_season_number", value.toString()) }
@@ -219,19 +259,7 @@ internal val memberApiSites = listOf(
         setOf(TORRENT_FILE),
         language = "el-GR",
         auth = passkeyAccount,
-        categories = mapOf(
-            ANIME to "85,28,47,48,50,51",
-            APPS to "77,20,19,68,21,18,57",
-            BOOKS to "52,80",
-            AUDIOBOOKS to "86",
-            DOCUMENTARIES to "9,53,54",
-            MOVIES to "55,1,2,42,78,58,84,4,69,3,67,73,72",
-            GAMES to "17,11,10,13",
-            OTHER to "56",
-            AUDIO to "71,59",
-            MUSIC to "23,22,25",
-            TV to "35,34,79,5,6,7,60,41,61,82,83,62,63,64,65,66",
-        ),
+        categories = hellasHutCategories,
         legacyHosts = setOf("hellashut.de"),
         ratio = 1.0,
         seedMinutes = 14400,
@@ -380,7 +408,8 @@ internal val memberApiSites = listOf(
         ratio = 1.1,
     ),
     member(
-        "torrentleech", "TorrentLeech", listOf(
+        "torrentleech", "TorrentLeech",
+        listOf(
             "https://www.torrentleech.org",
             "https://www.torrentleech.cc",
             "https://www.torrentleech.me",
@@ -407,7 +436,12 @@ internal val memberApiSites = listOf(
             "/torrent/$id" to row.text("filename")?.let { "/download/$id/" + it.encodeURLPathPart() }
         },
         setOf(TORRENT_FILE),
-        login = LoginForm("/user/account/login/", "/user/account/login/", selector = "form[name=login-form]", useAction = true),
+        login = LoginForm(
+            "/user/account/login/",
+            "/user/account/login/",
+            selector = "form[name=login-form]",
+            useAction = true,
+        ),
         categories = mapOf(
             MOVIES to "8,9,11,37,43,14,12,13,47,15,29,36",
             TV to "26,32,27,35,44",
@@ -454,9 +488,7 @@ internal val memberApiSites = listOf(
             append("apikey", it.key)
             categories("cat", it.category)
             if (it.imdb) append("imdbid", ImdbFormat.DIGITS.encode(it.text))
-            it.tmdbId?.let { value -> append("tmdbid", value.toString()) }
-            it.query.season?.let { value -> append("season", value.toString()) }
-            it.query.episode?.let { value -> append("ep", value.toString()) }
+            appendMediaIds(it)
             append("sort", "added")
             append("order", "desc")
             append("limit", "100")
@@ -493,9 +525,7 @@ internal val memberApiSites = listOf(
             append("apikey", it.key)
             append("q", it.text)
             categories("cat", it.category)
-            it.tmdbId?.let { value -> append("tmdbid", value.toString()) }
-            it.query.season?.let { value -> append("season", value.toString()) }
-            it.query.episode?.let { value -> append("ep", value.toString()) }
+            appendMediaIds(it)
             append("freeleech", "0")
             append("limit", "100")
         },
@@ -530,7 +560,7 @@ internal val memberApiSites = listOf(
         seedMinutes = 2880,
     ),
     member(
-        "postman-api", "Postman (API)", listOf("http://tracker2.postman.i2p"),
+        "postman-api", "Postman (API)", listOf(legacyHttp("tracker2.postman.i2p")),
         Endpoint("/api/torrents", "name") {
             append("name", it.text)
             append("sort_id", "1")

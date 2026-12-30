@@ -1,12 +1,25 @@
 package torrentsearch.providers
 
-import torrentsearch.DownloadType.*
+import torrentsearch.DownloadType.MAGNET
+import torrentsearch.DownloadType.TORRENT_FILE
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 internal val blogSites = listOf(
     discovery(
-        "crackingpatching", "CrackingPatching", listOf("https://crackingpatching.com"),
+        "crackingpatching",
+        "CrackingPatching",
+        listOf("https://crackingpatching.com"),
         wordpress(),
         WebListing("article.post-entry", "h2 > a", matchWords = true),
         setOf(MAGNET),
@@ -21,31 +34,48 @@ internal val blogSites = listOf(
             if (request.category.isNotEmpty()) request.category.split(',').forEach { append("category[]", it) }
         },
         WebListing(
-            "table.min-w-full tr", "a[href*='/td/']",
+            "table.min-w-full tr",
+            "a[href*='/td/']",
             file = "a[href*='/download/']",
-            stats = ListingStats("td:nth-of-type(6)", "td:nth-of-type(7)", "td:nth-of-type(8)", null, "td:nth-of-type(4)"),
+            stats = ListingStats(
+                "td:nth-of-type(6)",
+                "td:nth-of-type(7)",
+                "td:nth-of-type(8)",
+                null,
+                "td:nth-of-type(4)",
+            ),
             attributeTitle = true,
         ),
         setOf(TORRENT_FILE),
         categories = mapOf(
-            MOVIES to "64,83,84,52,73,29,61,65,82,37,20,48,54", TV to "80,62,38,78,75,30,77,34", MUSIC to
-            "58,5,39,59,57", APPS to "79,49", GAMES to "50", BOOKS to "44", AUDIO to "46", COMICS to "45", OTHER to
-            "28", DOCUMENTARIES to "43", XXX to "60,63",
+            MOVIES to "64,83,84,52,73,29,61,65,82,37,20,48,54", TV to "80,62,38,78,75,30,77,34",
+            MUSIC to
+                "58,5,39,59,57",
+            APPS to "79,49", GAMES to "50", BOOKS to "44", AUDIO to "46", COMICS to "45",
+            OTHER to
+                "28",
+            DOCUMENTARIES to "43", XXX to "60,63",
         ),
         language = "sr-SP",
         aliases = setOf("crnaberza2fa"),
         access = ProviderAccess.PRIVATE,
         login = LoginForm(
-            "/prijava/", "/prijava/", selector = "form#crna-login-form", useAction = true,
+            "/prijava/",
+            "/prijava/",
+            selector = "form#crna-login-form",
+            useAction = true,
             fields = mapOf("rememberme" to "1", "_wp_http_referer" to "/prijava/"),
         ),
         legacyHosts = setOf("www.crnaberza.com"),
     ),
     discovery(
-        "ebookbay", "EBookBay", listOf("https://ebb.la"),
+        "ebookbay",
+        "EBookBay",
+        listOf("https://ebb.la"),
         wordpress(),
         WebListing(
-            "div#content > div.poststuff, div#content > div.entry", "div.postname a",
+            "div#content > div.poststuff, div#content > div.entry",
+            "div.postname a",
             info = "a.detail",
             paired = true,
             matchWords = true,
@@ -55,10 +85,13 @@ internal val blogSites = listOf(
         detail = Detail("td", hashText = true),
     ),
     discovery(
-        "mactorrentsdownload", "Mac Torrents Download", listOf("https://www.torrentmac.net"),
+        "mactorrentsdownload",
+        "Mac Torrents Download",
+        listOf("https://www.torrentmac.net"),
         wordpress(),
         WebListing(
-            "article[id^='post-'][class*='type-post']", "a",
+            "article[id^='post-'][class*='type-post']",
+            "a",
             stats = ListingStats(null, null, null, null, "time"),
             attributeTitle = true,
             matchWords = true,
@@ -67,10 +100,13 @@ internal val blogSites = listOf(
         detail = Detail("a.download-btn"),
     ),
     discovery(
-        "plugintorrent", "plugintorrent", listOf("https://plugintorrent.com"),
+        "plugintorrent",
+        "plugintorrent",
+        listOf("https://plugintorrent.com"),
         wordpress(sorted = true),
         WebListing(
-            "article", ".entry-title",
+            "article",
+            ".entry-title",
             info = ".entry-title > a",
             stats = ListingStats(null, null, null, null, "span.date"),
             matchWords = true,
@@ -80,10 +116,13 @@ internal val blogSites = listOf(
         detail = Detail(),
     ),
     discovery(
-        "pornrips", "PornRips", listOf("https://pornrips.to"),
+        "pornrips",
+        "PornRips",
+        listOf("https://pornrips.to"),
         wordpress(),
         WebListing(
-            "article", ".entry-title",
+            "article",
+            ".entry-title",
             info = ".entry-title > a",
             stats = ListingStats("p", null, null, null, "time"),
             matchWords = true,
@@ -93,10 +132,13 @@ internal val blogSites = listOf(
         detail = Detail("a[href*='/torrents/']"),
     ),
     discovery(
-        "vstorrent", "VSTorrent", listOf("https://vstorrent.org"),
+        "vstorrent",
+        "VSTorrent",
+        listOf("https://vstorrent.org"),
         wordpress(sorted = true),
         WebListing(
-            "article", ".entry-title",
+            "article",
+            ".entry-title",
             info = ".entry-title > a",
             stats = ListingStats(null, null, null, null, "span.date"),
             matchWords = true,
@@ -109,7 +151,8 @@ internal val blogSites = listOf(
         "vsttorrents", "VST Torrentz", listOf("https://vsttorrentz.net"),
         wordpress(),
         WebListing(
-            "article", ".entry-title",
+            "article",
+            ".entry-title",
             info = ".entry-title > a",
             matchWords = true,
         ),
@@ -125,7 +168,8 @@ internal val blogSites = listOf(
             extra = mapOf("search_start" to "0", "result_from" to "1"),
         ),
         WebListing(
-            "div.short_game_search", "div.short_game_title",
+            "div.short_game_search",
+            "div.short_game_title",
             info = "a[href$='.html']",
         ),
         setOf(TORRENT_FILE),
@@ -143,7 +187,8 @@ internal val blogSites = listOf(
             extra = mapOf("search_start" to "0", "full_search" to "1", "result_from" to "1"),
         ),
         WebListing(
-            "div.dshort", "div.d3-title",
+            "div.dshort",
+            "div.d3-title",
             info = "a",
             stats = ListingStats("div.d3-raz", null, null),
             matchWords = true,
@@ -166,15 +211,24 @@ internal val blogSites = listOf(
         language = "ru-RU",
         access = ProviderAccess.SEMI_PRIVATE,
         login = LoginForm(
-            "/", "/", "login_name", "login_password",
-            mapOf("login" to "submit"), "form[onsubmit]", useAction = true,
+            "/",
+            "/",
+            "login_name",
+            "login_password",
+            mapOf("login" to "submit"),
+            "form[onsubmit]",
+            useAction = true,
         ),
         detail = Detail(),
     ),
     discovery(
-        "selezen", "seleZen", listOf(
-            "https://use.selezen.club", "https://www.selezen.club", "https://selezen.net",
-            "https://www.selezen.net", "https://selezen.org",
+        "selezen", "seleZen",
+        listOf(
+            "https://use.selezen.club",
+            "https://www.selezen.club",
+            "https://selezen.net",
+            "https://www.selezen.net",
+            "https://selezen.org",
         ),
         dataLife(
             categories = true,
@@ -182,24 +236,35 @@ internal val blogSites = listOf(
             extra = mapOf("showposts" to "1", "titleonly" to "3", "sortby" to "date", "resorder" to "desc"),
         ),
         WebListing(
-            "div.card", "h4",
+            "div.card",
+            "h4",
             info = "a",
             detailTitle = true,
         ),
         setOf(MAGNET),
         categories = mapOf(
             MOVIES to
-            "0,40,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,74,75,76,77,69,70,71,72", OTHER to
-            "78",
+                "0,40,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,74,75,76,77,69,70,71,72",
+            OTHER to
+                "78",
         ),
         language = "ru-RU",
         access = ProviderAccess.SEMI_PRIVATE,
         login = LoginForm(
-            "/login.html", "/login.html", "login_name", "login_password",
-            mapOf("login" to "submit", "login_not_save" to ""), "form[role=form]", useAction = true,
+            "/login.html",
+            "/login.html",
+            "login_name",
+            "login_password",
+            mapOf("login" to "submit", "login_not_save" to ""),
+            "form[role=form]",
+            useAction = true,
         ),
         legacyHosts = setOf(
-            "www.selezen.site", "mel.selezen.net", "s1.selezen.site", "open.selezen.org", "open.selezen.top",
+            "www.selezen.site",
+            "mel.selezen.net",
+            "s1.selezen.site",
+            "open.selezen.org",
+            "open.selezen.top",
             "www.selezen.top",
         ),
         detail = Detail(),
@@ -210,12 +275,19 @@ internal val blogSites = listOf(
             path = "/",
             latestPath = "/lastnews/",
             extra = mapOf(
-                "search_start" to "0", "full_search" to "1", "result_from" to "1", "titleonly" to "3", "catlist[]" to
-                "0", "searchdate" to "0", "resorder" to "desc",
+                "search_start" to "0",
+                "full_search" to "1",
+                "result_from" to "1",
+                "titleonly" to "3",
+                "catlist[]" to
+                    "0",
+                "searchdate" to "0",
+                "resorder" to "desc",
             ),
         ),
         WebListing(
-            "tr.fr_viewn_in", "td.titlelast a",
+            "tr.fr_viewn_in",
+            "td.titlelast a",
             stats = ListingStats("td.frs", "td.frsl_s", "td.frsl_p", null, "i"),
             attributeTitle = true,
         ),
@@ -238,14 +310,23 @@ internal val blogSites = listOf(
         detail = Detail(),
     ),
     discovery(
-        "skidrowrepack", "SkidrowRepack", listOf("https://skidrowrepack.com"),
+        "skidrowrepack",
+        "SkidrowRepack",
+        listOf("https://skidrowrepack.com"),
         dataLife(
             categories = true,
             referer = "/",
             fallback = "game",
             extra = mapOf(
-                "search_start" to "0", "full_search" to "1", "result_from" to "1", "showposts" to "1", "titleonly" to
-                "3", "searchdate" to "0", "sortby" to "date", "resorder" to "desc",
+                "search_start" to "0",
+                "full_search" to "1",
+                "result_from" to "1",
+                "showposts" to "1",
+                "titleonly" to
+                    "3",
+                "searchdate" to "0",
+                "sortby" to "date",
+                "resorder" to "desc",
             ),
         ),
         WebListing("div.mov", "a.mov-t"),

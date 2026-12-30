@@ -1,7 +1,7 @@
 package torrentsearch.models
 
 import dev.drewhamilton.poko.Poko
-import io.ktor.http.*
+import io.ktor.http.HttpStatusCode
 
 /**
  * [ResolveResult] contains details and resolved torrents from a single provider.
@@ -19,10 +19,8 @@ public sealed class ResolveResult {
      * resolved.
      */
     @Poko
-    public class Success(
-        override val providerName: String,
-        override val torrents: List<TorrentDescription>,
-    ) : ResolveResult()
+    public class Success(override val providerName: String, override val torrents: List<TorrentDescription>) :
+        ResolveResult()
 
     /**
      * Indicates that there was an error resolving at least one [TorrentDescription].
@@ -34,10 +32,7 @@ public sealed class ResolveResult {
         public abstract val message: String?
 
         /** A saved release or selected file no longer has a unique match. */
-        public class Unavailable(
-            override val providerName: String,
-            override val message: String,
-        ) : Error() {
+        public class Unavailable(override val providerName: String, override val message: String) : Error() {
             override val torrents: List<TorrentDescription> = emptyList()
         }
 

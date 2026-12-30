@@ -1,14 +1,35 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ALL
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.VIDEO
+import torrentsearch.models.Category.XXX
 import torrentsearch.models.Protocol
 
 internal val torznabSites = listOf(
     znabDefinition(
         "anibt", "AniBT", listOf("https://anibt.net"), Protocol.TORRENT,
         path = "/rss/magnets.xml",
-        categories = mapOf(ALL to "", ANIME to "anime", COMICS to "manga", MUSIC to "music", AUDIO to "stage", VIDEO to "raw"),
+        categories = mapOf(
+            ALL to "",
+            ANIME to "anime",
+            COMICS to "manga",
+            MUSIC to "music",
+            AUDIO to "stage",
+            VIDEO to "raw",
+        ),
         access = ProviderAccess.PUBLIC,
         languages = setOf("zh-CN"),
         requiresApiKey = false,
@@ -298,7 +319,8 @@ internal val torznabSites = listOf(
         options = ZnabOptions(
             movieImdb = false,
             searchOnly = true,
-            filterCategories = false, localFilter = true,
+            filterCategories = false,
+            localFilter = true,
         ),
     ),
     znabDefinition(
@@ -375,7 +397,8 @@ internal val torznabSites = listOf(
         path = "/public/torznab",
         categories = mapOf(
             ALL to "",
-            TV to "5000,5060,101000,101010,101020,101030,101040,101050,101060,101080,105000,105010,105020,105030,105040,106000,106010,106020,106030,106040,106050,106060,108000,108010,108020,108030,108040,108050,108060,109000,109010,109020,109030,109040,109050,109060,109070,110000,110010,110020,110030,110040,110050,110060,110080,111000,111010,111020,111030,111040,111050,111060,111070,111080,111090,111100,112000,112010,112020,112030,112040,112050,112060,113000,113010,113020,113030,113040,113050,113060,113070,114000,114010,114020,114030,114040,114050,116000,116010,116020,116030,116040,116050,116060,116070,116080,118000,118010,118020,118030,118040,118050,119000,119010,119020,119030,119040,119050,119051,119052,119053,119054,119055",
+            TV to
+                "5000,5060,101000,101010,101020,101030,101040,101050,101060,101080,105000,105010,105020,105030,105040,106000,106010,106020,106030,106040,106050,106060,108000,108010,108020,108030,108040,108050,108060,109000,109010,109020,109030,109040,109050,109060,109070,110000,110010,110020,110030,110040,110050,110060,110080,111000,111010,111020,111030,111040,111050,111060,111070,111080,111090,111100,112000,112010,112020,112030,112040,112050,112060,113000,113010,113020,113030,113040,113050,113060,113070,114000,114010,114020,114030,114040,114050,116000,116010,116020,116030,116040,116050,116060,116070,116080,118000,118010,118020,118030,118040,118050,119000,119010,119020,119030,119040,119050,119051,119052,119053,119054,119055",
         ),
         access = ProviderAccess.PRIVATE,
         languages = setOf("en-US"),
@@ -497,7 +520,8 @@ internal val torznabSites = listOf(
         path = "/tmgu/torznab.php",
         categories = mapOf(
             ALL to "",
-            MOVIES to "2000,2020,2030,2040,2050,2070,2080,100001,100011,100013,100014,100015,100017,100019,100020,100021,100022,100029,100032,100033,100042,100044,100045",
+            MOVIES to
+                "2000,2020,2030,2040,2050,2070,2080,100001,100011,100013,100014,100015,100017,100019,100020,100021,100022,100029,100032,100033,100042,100044,100045",
             AUDIO to "3000,100002,100027,100037",
             MUSIC to "3020,100023",
             TV to "5000,5060,100024,100025,100028,100040",
@@ -533,7 +557,8 @@ internal val torznabSites = listOf(
             imdbFormat = ImdbFormat.FULL,
             movieImdb = false,
             textSearch = true,
-            filterCategories = false, localFilter = true,
+            filterCategories = false,
+            localFilter = true,
         ),
     ),
     znabDefinition(
@@ -679,7 +704,10 @@ internal val torznabSites = listOf(
         ),
     ),
     znab(
-        "torrentnetwork", "Torrent Network", listOf("https://tntracker.org"), Protocol.TORRENT,
+        "torrentnetwork",
+        "Torrent Network",
+        listOf("https://tntracker.org"),
+        Protocol.TORRENT,
         path = "/api/torznab/api",
         access = ProviderAccess.PRIVATE,
         languages = setOf("de-DE"),

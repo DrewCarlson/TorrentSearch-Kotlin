@@ -2,20 +2,36 @@ package torrentsearch.providers
 
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
-import io.ktor.http.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.http.parseQueryString
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import torrentsearch.TestServer
-import torrentsearch.models.*
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderCredentials
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentDescription
 import torrentsearch.serverWith
 import torrentsearch.success
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TrackerLoginTest {
     private val credentials = ProviderConfig(ProviderCredentials("pid-1", "member", "p&a"))
     private val site = tracker(
-        TrackerFormat.NEXUS_HTML, "test", "Test", listOf("https://test.example"), emptyMap(),
+        TrackerFormat.NEXUS_HTML,
+        "test",
+        "Test",
+        listOf("https://test.example"),
+        emptyMap(),
         TrackerOptions(login = LoginForm()),
     )
 
@@ -23,13 +39,21 @@ class TrackerLoginTest {
     fun concurrentSearchesShareFormAndForwardHiddenInputs() = runTest {
         val server = TestServer { request ->
             when (request.url.encodedPath) {
-                "/login.php" -> respond("""
+                "/login.php" -> respond(
+                    """
                     <form action="takelogin.php"><input type=hidden name=csrf value="a+b"></form>
-                """)
-                "/takelogin.php" -> respond("", HttpStatusCode.Found, headersOf(
-                    HttpHeaders.SetCookie to listOf("sid=private; Path=/; HttpOnly"),
-                    HttpHeaders.Location to listOf("/index.php"),
-                ))
+                """,
+                )
+
+                "/takelogin.php" -> respond(
+                    "",
+                    HttpStatusCode.Found,
+                    headersOf(
+                        HttpHeaders.SetCookie to listOf("sid=private; Path=/; HttpOnly"),
+                        HttpHeaders.Location to listOf("/index.php"),
+                    ),
+                )
+
                 else -> respond("No torrents found")
             }
         }
@@ -53,10 +77,16 @@ class TrackerLoginTest {
         val server = TestServer { request ->
             when (request.url.encodedPath) {
                 "/login.php" -> respond("""<form action="takelogin.php"></form>""")
+
                 "/takelogin.php" -> respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=old; Path=/"))
-                else -> respond("No torrents found", headers = headersOf(
-                    HttpHeaders.SetCookie, listOf("sid=new; Path=/", "listing=only; Path=/torrents.php"),
-                ))
+
+                else -> respond(
+                    "No torrents found",
+                    headers = headersOf(
+                        HttpHeaders.SetCookie,
+                        listOf("sid=new; Path=/", "listing=only; Path=/torrents.php"),
+                    ),
+                )
             }
         }
         val provider = site.create(server.client, credentials)
@@ -75,7 +105,11 @@ class TrackerLoginTest {
     @Test
     fun tokenIsRefreshedOnceOnPreconditionFailure() = runTest {
         val definition = apiTracker(
-            "test", "Test", listOf("https://test.example"), emptyMap(), ApiOptions(ApiFormat.AVISTAZ, ApiAuth.BEARER),
+            "test",
+            "Test",
+            listOf("https://test.example"),
+            emptyMap(),
+            ApiOptions(ApiFormat.AVISTAZ, ApiAuth.BEARER),
         )
         var logins = 0
         val server = TestServer { request ->
@@ -84,7 +118,9 @@ class TrackerLoginTest {
                     logins++
                     respond("""{"token":"session$logins"}""")
                 }
+
                 request.headers[HttpHeaders.Authorization] == "Bearer session2" -> respond("""{"data":[]}""")
+
                 else -> respond("", HttpStatusCode.PreconditionFailed)
             }
         }
@@ -97,7 +133,11 @@ class TrackerLoginTest {
     @Test
     fun rejectedLoginDoesNotRunASearch() = runTest {
         val definition = apiTracker(
-            "test", "Test", listOf("https://test.example"), emptyMap(), ApiOptions(ApiFormat.SPEED_APP, ApiAuth.BEARER),
+            "test",
+            "Test",
+            listOf("https://test.example"),
+            emptyMap(),
+            ApiOptions(ApiFormat.SPEED_APP, ApiAuth.BEARER),
         )
         val server = serverWith("denied", HttpStatusCode.Unauthorized)
         assertIs<ProviderResult.Error.LoginRefused>(definition.create(server.client, credentials).latest())

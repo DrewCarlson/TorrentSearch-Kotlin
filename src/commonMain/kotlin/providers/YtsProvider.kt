@@ -7,7 +7,18 @@ import kotlinx.serialization.json.JsonObject
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
+import torrentsearch.internal.cleanBaseUrl
+import torrentsearch.internal.hasNextPage
+import torrentsearch.internal.int
+import torrentsearch.internal.long
+import torrentsearch.internal.normalizeImdbId
+import torrentsearch.internal.normalizeInfoHash
+import torrentsearch.internal.obj
+import torrentsearch.internal.objects
+import torrentsearch.internal.parseJson
+import torrentsearch.internal.parseSize
+import torrentsearch.internal.takeIfWebAddress
+import torrentsearch.internal.text
 import torrentsearch.models.Category
 import torrentsearch.models.ProviderCapabilities
 import torrentsearch.models.ProviderConfig
@@ -87,21 +98,15 @@ internal class YtsProvider(
         return load(text = null, page, limit = -1) { true }
     }
 
-    private suspend fun load(
-        text: String?,
-        page: Int,
-        limit: Int,
-        isWanted: (JsonObject) -> Boolean,
-    ): ProviderResult {
+    private suspend fun load(text: String?, page: Int, limit: Int, isWanted: (JsonObject) -> Boolean): ProviderResult {
         val pageSize = pageSize(limit)
-        val (body, error) = httpGet(httpClient) {
+        val body = httpGet(httpClient) {
             url.takeFrom(baseUrl + searchPath)
             text?.let { parameter(searchParams.getValue(SearchParam.QUERY), it) }
             parameter("sort_by", "date_added")
             parameter(searchParams.getValue(SearchParam.LIMIT), pageSize)
             parameter(searchParams.getValue(SearchParam.PAGE), page)
-        }
-        if (body == null) return error!!
+        }.bodyOrElse { return it }
 
         val response = parseJson(body) as? JsonObject
         val data = response?.obj("data")

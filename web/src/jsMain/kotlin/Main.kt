@@ -1,14 +1,34 @@
 package torrentsearch.web
 
-import androidx.compose.runtime.*
-import io.ktor.client.*
-import io.ktor.client.request.*
-import io.ktor.http.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestPipeline
+import io.ktor.http.path
+import io.ktor.http.takeFrom
 import kotlinx.browser.window
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.onEach
-import org.jetbrains.compose.web.css.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.web.css.DisplayStyle
+import org.jetbrains.compose.web.css.FlexDirection
+import org.jetbrains.compose.web.css.JustifyContent
+import org.jetbrains.compose.web.css.display
+import org.jetbrains.compose.web.css.em
+import org.jetbrains.compose.web.css.flexDirection
+import org.jetbrains.compose.web.css.flexGrow
+import org.jetbrains.compose.web.css.flexShrink
+import org.jetbrains.compose.web.css.gap
+import org.jetbrains.compose.web.css.height
+import org.jetbrains.compose.web.css.justifyContent
+import org.jetbrains.compose.web.css.marginBottom
+import org.jetbrains.compose.web.css.marginTop
+import org.jetbrains.compose.web.css.percent
+import org.jetbrains.compose.web.css.width
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Text
 import org.jetbrains.compose.web.renderComposable
@@ -22,6 +42,7 @@ import torrentsearch.web.components.CategorySelect
 import torrentsearch.web.components.QueryStatus
 import torrentsearch.web.components.SearchQueryInput
 import torrentsearch.web.components.TorrentItem
+import kotlin.time.Duration.Companion.milliseconds
 
 fun main() {
     val httpClient = HttpClient {
@@ -31,7 +52,7 @@ fun main() {
                 context.url {
                     path("")
                     parameters.clear()
-                    takeFrom("https://crossorigin.me/${originalUrl}")
+                    takeFrom("https://crossorigin.me/$originalUrl")
                 }
                 proceed()
             }
@@ -42,17 +63,15 @@ fun main() {
         enableProvider("libre")
     }
     val startParams = URLSearchParams(window.location.search)
-    val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    val providers = torrentSearch.enabledProviders()
     renderComposable("root") {
-        var searchQuery by remember { mutableStateOf(startParams.get("q")?.decodeURLQueryComponent()) }
+        val scope = rememberCoroutineScope()
+        var searchQuery by remember { mutableStateOf(startParams.get("q")) }
         var searchImdbQuery by remember { mutableStateOf(startParams.get("imdb")) }
         var searchTmdbQuery by remember { mutableStateOf(startParams.get("tmdb")) }
         var searchPageQuery by remember { mutableStateOf(startParams.get("page")) }
         var searchCategory: Category? by remember {
-            mutableStateOf(startParams.get("c")?.takeIf(String::isNotBlank)?.run(Category::valueOf))
-        }
-        val resolvedTorrents = remember {
-            mutableStateMapOf<String, TorrentDescription>()
+            mutableStateOf(Category.entries.find { it.name == startParams.get("c") })
         }
         val searchResult by produceState<SearchResult?>(
             null,
@@ -63,42 +82,45 @@ fun main() {
             searchPageQuery,
         ) {
             val queries = listOfNotNull(searchQuery, searchImdbQuery, searchTmdbQuery)
-            if (queries.isEmpty() || queries.all(String::isBlank)) {
+            if (queries.all(String::isBlank)) {
                 value = null
-                resolvedTorrents.clear()
                 return@produceState
             }
 
-            delay(500)
-            resolvedTorrents.clear()
-            value = torrentSearch.search {
+            delay(500.milliseconds)
+            val search = torrentSearch.search {
                 content = searchQuery
                 imdbId = searchImdbQuery
                 tmdbId = searchTmdbQuery?.toIntOrNull()
                 category = searchCategory
-                page = searchPageQuery?.toIntOrNull() ?: 1
+                page = searchPageQuery?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            }
+            value = search
+            awaitDispose { search.cancel() }
+        }
+        val providerResults by produceState(emptyMap<String, ProviderResult>(), searchResult) {
+            value = emptyMap()
+            searchResult?.providerResults()?.collect { result ->
+                value = value + (result.providerName to result)
             }
         }
-        val torrents by produceState(emptyList<TorrentDescription>(), searchResult) {
-            value = emptyList()
-            searchResult?.torrents()?.onEach {
-                value = (value + it).sortedByDescending { torrent -> torrent.seeds ?: -1 }
-            }?.collect()
-        }
-        val providerResults by produceState(emptyList<ProviderResult>(), searchResult) {
-            value = emptyList()
-            searchResult?.providerResults()?.onEach {
-                value = (value + it).sortedBy(ProviderResult::providerName)
-            }?.collect()
+        val torrents = remember(providerResults) {
+            providerResults.values
+                .filterIsInstance<ProviderResult.Success>()
+                .flatMap { it.torrents }
+                .sortedByDescending { it.seeds ?: -1 }
         }
 
-        val onResolve = remember {
+        val resolvedTorrents = remember(searchResult) {
+            mutableStateMapOf<TorrentDescription, TorrentDescription>()
+        }
+        val onResolve = remember(searchResult) {
             { torrent: TorrentDescription ->
                 scope.launch {
                     val resultSet = torrentSearch.resolve(listOf(torrent))
                     val resolved = resultSet.resolved.firstOrNull()
                     if (resolved != null) {
-                        resolvedTorrents[resolved.title] = resolved
+                        resolvedTorrents[torrent] = resolved
                     }
                 }
                 Unit
@@ -160,14 +182,11 @@ fun main() {
                 }
             }) {
                 QueryStatus(searchResult)
-                torrentSearch.enabledProviders().forEach { provider ->
-                    val result = providerResults.find { it.providerName == provider.name }
-                    val providerStatus by derivedStateOf {
-                        when (result) {
-                            is ProviderResult.Success -> result.torrents.size.toString()
-                            is ProviderResult.Error -> result::class.simpleName
-                            else -> ""
-                        }
+                providers.forEach { provider ->
+                    val providerStatus = when (val result = providerResults[provider.name]) {
+                        is ProviderResult.Success -> result.torrents.size.toString()
+                        is ProviderResult.Error -> result::class.simpleName
+                        null -> ""
                     }
                     Div { Text("${provider.name}: $providerStatus") }
                 }
@@ -188,7 +207,7 @@ fun main() {
                     }
                 }) {
                     torrents.forEach { torrent ->
-                        val actualTorrent = resolvedTorrents[torrent.title] ?: torrent
+                        val actualTorrent = resolvedTorrents[torrent] ?: torrent
                         TorrentItem(actualTorrent, onResolve)
                     }
                 }
@@ -203,7 +222,7 @@ private fun updateQueryParam(name: String, value: String?, vararg reset: String)
     if (value.isNullOrBlank()) {
         params.delete(name)
     } else {
-        params.set(name, value.encodeURLQueryComponent())
+        params.set(name, value)
     }
-    window.history.replaceState(null, window.document.title, "?${params}")
+    window.history.replaceState(null, window.document.title, "?$params")
 }

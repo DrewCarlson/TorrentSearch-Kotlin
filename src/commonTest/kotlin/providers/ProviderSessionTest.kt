@@ -5,7 +5,14 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.cookies.HttpCookies
-import io.ktor.http.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
+import io.ktor.http.headersOf
+import io.ktor.http.parameters
+import io.ktor.http.parseQueryString
+import io.ktor.http.takeFrom
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.currentTime
@@ -14,9 +21,22 @@ import kotlinx.coroutines.yield
 import torrentsearch.TestServer
 import torrentsearch.TorrentSearch
 import torrentsearch.internal.localLink
-import torrentsearch.models.*
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderCredentials
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.SearchParam
+import torrentsearch.models.TorrentQuery
 import torrentsearch.serverWith
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -33,10 +53,13 @@ class ProviderSessionTest {
         override suspend fun search(query: TorrentQuery) = ProviderResult.Success(name, emptyList())
 
         suspend fun get(address: String = baseUrl) = httpGet(client) { url.takeFrom(address) }
-        suspend fun login() = httpPostForm(client, parameters {
-            append("username", checkNotNull(username))
-            append("password", checkNotNull(password))
-        }) { url.takeFrom("$baseUrl/login") }
+        suspend fun login() = httpPostForm(
+            client,
+            parameters {
+                append("username", checkNotNull(username))
+                append("password", checkNotNull(password))
+            },
+        ) { url.takeFrom("$baseUrl/login") }
         suspend fun json() = httpPostJson(client, """{"q":"test"}""") { url.takeFrom("$baseUrl/query") }
         suspend fun authorized(refresh: suspend () -> AccessToken) =
             authenticatedGet(client, refresh) { url.takeFrom(baseUrl) }
@@ -48,10 +71,10 @@ class ProviderSessionTest {
         val config = ProviderConfig(secrets, apiKey = "my-key", cookies = listOf("sid=private-cookie"))
         val server = serverWith("pass%2Bkey account password1 my-key private-cookie", HttpStatusCode.BadRequest)
         val site = Site(server.client, config)
-        val error = assertIs<ProviderResult.Error.RequestError>(site.get().second)
+        val error = assertIs<ProviderResult.Error.RequestError>(site.get().error)
         assertEquals("*** *** *** *** ***", error.body)
         assertFalse("pass+" in secrets.toString() + config.toString())
-        assertIs<ProviderResult.Error.NetworkError>(site.get("https://other.example/").second)
+        assertIs<ProviderResult.Error.NetworkError>(site.get("https://other.example/").error)
         assertEquals(1, server.requests.size)
         assertEquals("sid=private-cookie", server.requests.single().headers[HttpHeaders.Cookie])
     }
@@ -61,14 +84,18 @@ class ProviderSessionTest {
         val server = TestServer { request ->
             if (request.url.encodedPath == "/login") {
                 respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=abc; Path=/"))
-            } else respond("ok")
+            } else {
+                respond("ok")
+            }
         }
         val site = Site(server.client)
         site.enable("someone", "a&b", emptyList())
-        assertEquals("ok", site.login().first)
-        assertEquals("ok", site.json().first)
-        assertEquals("ok", Site(server.client).get().first)
-        val (login, json, other) = server.requests
+        assertEquals("ok", site.login().body)
+        assertEquals("ok", site.json().body)
+        assertEquals("ok", Site(server.client).get().body)
+        val login = server.requests[0]
+        val json = server.requests[1]
+        val other = server.requests[2]
         assertEquals(HttpMethod.Post, login.method)
         assertEquals("username=someone&password=a%26b", login.body.toByteArray().decodeToString())
         assertEquals(HttpMethod.Post, json.method)
@@ -94,7 +121,7 @@ class ProviderSessionTest {
                 assertIs<ProviderResult.Error.UnexpectedPage>(site.latest())
             }
         }
-        assertEquals("ok", Site(client).get().first)
+        assertEquals("ok", Site(client).get().body)
         assertEquals(1, installations)
         client.close()
     }
@@ -105,20 +132,22 @@ class ProviderSessionTest {
             if (request.url.encodedPath == "/login") {
                 val user = parseQueryString(request.body.toByteArray().decodeToString())["username"]
                 respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=$user; Path=/; HttpOnly"))
-            } else respond(request.headers[HttpHeaders.Cookie] ?: "anonymous")
+            } else {
+                respond(request.headers[HttpHeaders.Cookie] ?: "anonymous")
+            }
         }
         List(12) { i ->
             async {
                 Site(server.client).use { site ->
                     site.enable("account$i", "password", emptyList())
                     site.login()
-                    assertEquals("sid=account$i", site.get().first)
+                    assertEquals("sid=account$i", site.get().body)
                     site.enable(apiKey = "rotated")
-                    assertEquals("anonymous", site.get().first)
+                    assertEquals("anonymous", site.get().body)
                 }
             }
         }.awaitAll()
-        assertEquals("anonymous", Site(server.client).get().first)
+        assertEquals("anonymous", Site(server.client).get().body)
     }
 
     @Test
@@ -129,27 +158,30 @@ class ProviderSessionTest {
                 if (cookies) install(HttpCookies)
             }
             val site = Site(client, ProviderConfig(apiKey = "secret"))
-            assertIs<ProviderResult.Error.InvalidQueryError>(site.get().second)
+            assertIs<ProviderResult.Error.InvalidQueryError>(site.get().error)
             client.close()
         }
     }
 
     @Test
     fun redirectsAndChallengesDoNotReplayCredentials() = runTest {
-        val redirect = serverWith("", HttpStatusCode.Found, HttpHeaders.Location to "https://other.example/")
+        val redirect = serverWith("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://other.example/"))
         val config = ProviderConfig(apiKey = "key", challengeSolver = { fail("POST must not be retried") })
-        assertIs<ProviderResult.Error.RequestError>(Site(redirect.client, config).get().second)
+        assertIs<ProviderResult.Error.RequestError>(Site(redirect.client, config).get().error)
         assertEquals(1, redirect.requests.size)
         val challenge = serverWith(torrentsearch.CHALLENGE_PAGE, HttpStatusCode.Forbidden)
-        assertIs<ProviderResult.Error.Blocked>(Site(challenge.client, config).json().second)
+        assertIs<ProviderResult.Error.Blocked>(Site(challenge.client, config).json().error)
         assertEquals(1, challenge.requests.size)
     }
 
     @Test
     fun concurrentRejectionsShareARefresh() = runTest {
         val server = TestServer { request ->
-            if (request.headers[HttpHeaders.Authorization] == "Bearer new") respond("ok")
-            else respond("expired", HttpStatusCode.Unauthorized)
+            if (request.headers[HttpHeaders.Authorization] == "Bearer new") {
+                respond("ok")
+            } else {
+                respond("expired", HttpStatusCode.Unauthorized)
+            }
         }
         var attempts = 0
         val site = Site(server.client)
@@ -161,14 +193,19 @@ class ProviderSessionTest {
                 }
             }
         }.awaitAll()
-        assertTrue(answers.all { it.first == "ok" })
+        assertTrue(answers.all { it.body == "ok" })
         assertEquals(2, attempts)
     }
 
     @Test
     fun startsAreSpacedAcrossCallers() = runTest {
         val pacer = RequestPacer(testScheduler.timeSource)
-        val times = List(4) { async { pacer.await(2.seconds); currentTime } }.awaitAll()
+        val times = List(4) {
+            async {
+                pacer.await(2.seconds)
+                currentTime
+            }
+        }.awaitAll()
         assertEquals(listOf(0L, 2000L, 4000L, 6000L), times)
     }
 

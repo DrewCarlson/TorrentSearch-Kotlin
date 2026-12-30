@@ -7,16 +7,28 @@ import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.cleanBaseUrl
+import torrentsearch.internal.findInfoHash
+import torrentsearch.internal.findMonth
+import torrentsearch.internal.instantOf
+import torrentsearch.internal.parseCount
+import torrentsearch.internal.parseHtml
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.ResolveResult
+import torrentsearch.models.SearchParam
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 internal object X1337Site {
-    val categorySearchPath = "category-search"
-    val latestPath = "cat"
+    const val CATEGORY_SEARCH_PATH = "category-search"
+    const val LATEST_PATH = "cat"
 
     private val categories: Map<Category, String> = mapOf(
         Category.ALL to "",
@@ -47,8 +59,13 @@ internal object X1337Site {
         ),
         capabilities = ProviderCapabilities(
             searchParams = setOf(
-                SearchParam.QUERY, SearchParam.CATEGORY, SearchParam.PAGE,
-                SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR,
+                SearchParam.QUERY,
+                SearchParam.CATEGORY,
+                SearchParam.PAGE,
+                SearchParam.SEASON,
+                SearchParam.EPISODE,
+                SearchParam.AIR_DATE,
+                SearchParam.YEAR,
             ),
             categories = categories.keys,
             // The site has no list with everything.
@@ -73,14 +90,13 @@ internal class X1337Provider(
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         requireCategory(query.category)?.let { return it }
-        requireQueryContent(query)?.let { return it }
         // A slash would end the path of the search.
-        val text = query.searchText()!!.replace('/', ' ')
+        val text = query.searchText()?.replace('/', ' ') ?: return missingQuery()
         val category = query.category?.takeIf { it != Category.ALL }
         return if (category == null) {
             load(null, query.page, searchPath, text)
         } else {
-            load(category, query.page, X1337Site.categorySearchPath, text, categories.getValue(category))
+            load(category, query.page, X1337Site.CATEGORY_SEARCH_PATH, text, categories.getValue(category))
         }
     }
 
@@ -88,15 +104,16 @@ internal class X1337Provider(
         if (category !in capabilities.latestCategories) {
             return ProviderResult.Error.InvalidQueryError(name, "$name has no list of the newest entries in $category")
         }
-        return load(category, page, X1337Site.latestPath, categories.getValue(category))
+        return load(category, page, X1337Site.LATEST_PATH, categories.getValue(category))
     }
 
     override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult =
         resolveDownloads(torrents) { item ->
             val path = item.infoUrl?.let { TORRENT_PATH.find(it) }?.value
                 ?: return@resolveDownloads null to ProviderResult.Error.InvalidQueryError(name, "Invalid detail URL")
-            val (body, error) = httpGet(httpClient) { url.takeFrom(baseUrl + path) }
-            if (body == null) return@resolveDownloads null to error
+            val body = httpGet(httpClient) { url.takeFrom(baseUrl + path) }.bodyOrElse {
+                return@resolveDownloads null to it
+            }
             try {
                 parseDetails(item, body) to null
             } catch (_: Exception) {
@@ -129,7 +146,8 @@ internal class X1337Provider(
         val name = magnetUrl.substringAfter("&dn=", "").substringBefore('&')
             .let { runCatching { it.decodeURLQueryComponent(plusIsSpace = true) }.getOrDefault("") }
             .trim()
-        val isSame = name.isNotEmpty() && name.filter(Char::isLetterOrDigit).equals(title.filter(Char::isLetterOrDigit), true)
+        val isSame =
+            name.isNotEmpty() && name.filter(Char::isLetterOrDigit).equals(title.filter(Char::isLetterOrDigit), true)
         return if (isSame) name else title
     }
 
@@ -137,13 +155,12 @@ internal class X1337Provider(
         categories.entries.firstOrNull { it.value.isNotEmpty() && it.value.equals(siteName, ignoreCase = true) }?.key
 
     private suspend fun load(category: Category?, page: Int, vararg path: String): ProviderResult {
-        val (body, error) = httpGet(httpClient) {
+        val body = httpGet(httpClient) {
             url {
                 takeFrom(baseUrl)
                 appendPathSegments(*path, page.toString(), "")
             }
-        }
-        if (body == null) return error!!
+        }.bodyOrElse { return it }
         return try {
             parseResultsList(body, category, page)
         } catch (e: Exception) {
@@ -185,7 +202,8 @@ internal class X1337Provider(
         val nameTd = row.querySelector("td.name") ?: return null
         val nameLink = nameTd.querySelector("a[href*=\"/torrent/\"]") ?: return null
         val path = nameLink.attr("href")?.let { TORRENT_PATH.find(it) } ?: return null
-        val (id, slug) = path.destructured
+        val id = path.groupValues[1]
+        val slug = path.groupValues[2]
 
         return TorrentDescription(
             provider = name,
@@ -240,17 +258,27 @@ private val TIME_ONLY = Regex("""^(\d{1,2}):(\d{2})(am|pm)$""")
  */
 internal fun parse1337xDate(text: String, now: Instant): Instant? {
     val value = text.trim()
-    DATE_WITH_YEAR.find(value)?.destructured?.let { (month, day, year) ->
+    DATE_WITH_YEAR.find(value)?.groupValues?.let { parts ->
+        val month = parts[1]
+        val day = parts[2]
+        val year = parts[3]
         return instantOf(2000 + year.toInt(), findMonth(month), day.toInt())
     }
     val today = now.toString().substringBefore('T').split('-').map(String::toInt)
-    DATE_WITH_HOUR.find(value)?.destructured?.let { (hour, half, month, day) ->
+    DATE_WITH_HOUR.find(value)?.groupValues?.let { parts ->
+        val hour = parts[1]
+        val half = parts[2]
+        val month = parts[3]
+        val day = parts[4]
         val time = formatTime(hour, "00", half)
         val date = instantOf(today[0], findMonth(month), day.toInt(), time) ?: return null
         // Without a year it's the latest one that isn't in the future.
         return if (date > now + 1.days) instantOf(today[0] - 1, findMonth(month), day.toInt(), time) else date
     }
-    TIME_ONLY.find(value)?.destructured?.let { (hour, minute, half) ->
+    TIME_ONLY.find(value)?.groupValues?.let { parts ->
+        val hour = parts[1]
+        val minute = parts[2]
+        val half = parts[3]
         val date = instantOf(today[0], today[1], today[2], formatTime(hour, minute, half)) ?: return null
         return if (date > now) date - 1.days else date
     }

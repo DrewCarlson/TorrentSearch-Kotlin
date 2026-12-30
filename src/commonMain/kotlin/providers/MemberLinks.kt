@@ -1,8 +1,11 @@
 package torrentsearch.providers
 
-import io.ktor.http.*
+import io.ktor.http.encodeURLPathPart
+import io.ktor.http.parseQueryString
 import ktsoup.KtSoupElement
-import torrentsearch.internal.*
+import torrentsearch.internal.href
+import torrentsearch.internal.parseHtml
+import torrentsearch.internal.text
 
 private val quoted = Regex("'([^']+)'")
 private val digits = Regex("[0-9]+")

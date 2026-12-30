@@ -1,9 +1,18 @@
 package torrentsearch.providers
 
 import kotlinx.coroutines.test.runTest
-import torrentsearch.*
-import torrentsearch.models.*
-import kotlin.test.*
+import torrentsearch.models.Category
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentQuery
+import torrentsearch.serverWith
+import torrentsearch.success
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class YtsProviderTest {
@@ -25,7 +34,8 @@ class YtsProviderTest {
     @Test
     fun readsAllFields() = runTest {
         val result = YtsProvider(serverWith(page()).client).search(TorrentQuery("sintel")).success()
-        val (first, second) = result.torrents
+        val first = result.torrents[0]
+        val second = result.torrents[1]
         assertEquals("Sintel (2010) 720p BluRay x264 2.0-YTS", first.title)
         assertEquals("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1", first.hash)
         assertEquals(143151596L, first.size)
@@ -78,7 +88,10 @@ class YtsProviderTest {
         assertEquals("date_added", parameters["sort_by"])
         assertEquals("50", parameters["limit"])
         assertEquals("2", parameters["page"])
-        assertEquals("https://movies-api.accel.li/api/v2/list_movies.json", server.urls.first().toString().substringBefore('?'))
+        assertEquals(
+            "https://movies-api.accel.li/api/v2/list_movies.json",
+            server.urls.first().toString().substringBefore('?'),
+        )
     }
 
     @Test

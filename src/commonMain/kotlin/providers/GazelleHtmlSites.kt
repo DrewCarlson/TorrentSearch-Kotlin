@@ -1,13 +1,26 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 private val sharedLogin = LoginForm(page = null, submit = "/login.php", fields = mapOf("keeplogged" to "1"))
 
 internal val gazelleHtmlSites = listOf(
     classic(
-        "4thd", "4thD",
+        "4thd",
+        "4thD",
         addresses = listOf("https://4thd.xyz"),
         language = "en-US",
         categories = mapOf(
@@ -26,8 +39,11 @@ internal val gazelleHtmlSites = listOf(
             filter = CategoryFilter.GAZELLE,
             paging = Paging.ONE,
             fields = mapOf(
-                "order_by" to "time", "order_way" to "desc", "filter_freeleech" to "0",
-                "search_type" to "1", "tags_type" to "0",
+                "order_by" to "time",
+                "order_way" to "desc",
+                "filter_freeleech" to "0",
+                "search_type" to "1",
+                "tags_type" to "0",
             ),
         ),
         layout = Listing(
@@ -40,7 +56,7 @@ internal val gazelleHtmlSites = listOf(
                 "td:nth-child(7)",
                 "td:nth-child(5)",
             ),
-            free = "img[src\$='/freedownload.gif']",
+            free = "img[src$='/freedownload.gif']",
         ),
         login = LoginForm(
             page = "/login.php",
@@ -74,7 +90,9 @@ internal val gazelleHtmlSites = listOf(
             paging = Paging.ONE,
             imdb = "searchstr",
             fields = mapOf(
-                "order_by" to "time", "order_way" to "desc", "action" to "basic",
+                "order_by" to "time",
+                "order_way" to "desc",
+                "action" to "basic",
                 "searchsubmit" to "1",
             ),
         ),
@@ -114,8 +132,11 @@ internal val gazelleHtmlSites = listOf(
             filter = CategoryFilter.CHECKBOX,
             paging = Paging.ONE,
             fields = mapOf(
-                "action" to "browse", "showsearch" to "1", "incldead" to "0",
-                "orderby" to "added", "sort" to "desc",
+                "action" to "browse",
+                "showsearch" to "1",
+                "incldead" to "0",
+                "orderby" to "added",
+                "sort" to "desc",
             ),
         ),
         layout = Listing(
@@ -158,8 +179,11 @@ internal val gazelleHtmlSites = listOf(
             paging = Paging.ONE,
             imdb = "searchstr",
             fields = mapOf(
-                "order_by" to "time", "order_way" to "desc", "group_results" to "0",
-                "action" to "basic", "searchsubmit" to "1",
+                "order_by" to "time",
+                "order_way" to "desc",
+                "group_results" to "0",
+                "action" to "basic",
+                "searchsubmit" to "1",
             ),
         ),
         layout = Listing(
@@ -179,7 +203,8 @@ internal val gazelleHtmlSites = listOf(
         ratio = 1.0,
     ),
     classic(
-        "cgpeers", "CGPeers",
+        "cgpeers",
+        "CGPeers",
         addresses = listOf("https://cgpeers.to"),
         language = "en-US",
         legacyHosts = setOf("www.cgpeers.com"),
@@ -222,8 +247,11 @@ internal val gazelleHtmlSites = listOf(
             filter = CategoryFilter.GAZELLE,
             paging = Paging.ONE,
             fields = mapOf(
-                "group_results" to "0", "action" to "advanced", "order_by" to "time",
-                "order_way" to "desc", "searchsubmit" to "1",
+                "group_results" to "0",
+                "action" to "advanced",
+                "order_by" to "time",
+                "order_way" to "desc",
+                "searchsubmit" to "1",
             ),
         ),
         layout = Listing(
@@ -260,8 +288,11 @@ internal val gazelleHtmlSites = listOf(
             filter = CategoryFilter.NONE,
             paging = Paging.ONE,
             fields = mapOf(
-                "action" to "basic", "tags_type" to "1", "order_by" to "time",
-                "order_way" to "desc", "filter_cat[1]" to "1",
+                "action" to "basic",
+                "tags_type" to "1",
+                "order_by" to "time",
+                "order_way" to "desc",
+                "filter_cat[1]" to "1",
             ),
         ),
         layout = Listing(
@@ -301,8 +332,12 @@ internal val gazelleHtmlSites = listOf(
             filter = CategoryFilter.GAZELLE,
             paging = Paging.ONE,
             fields = mapOf(
-                "section" to "torrents", "disablegrouping" to "1", "action" to "basic",
-                "tags_type" to "1", "order_by" to "s3", "order_way" to "desc",
+                "section" to "torrents",
+                "disablegrouping" to "1",
+                "action" to "basic",
+                "tags_type" to "1",
+                "order_by" to "s3",
+                "order_way" to "desc",
             ),
             delay = 3,
             ajax = true,
@@ -383,8 +418,11 @@ internal val gazelleHtmlSites = listOf(
             filter = CategoryFilter.GAZELLE,
             paging = Paging.ONE,
             fields = mapOf(
-                "group_results" to "0", "action" to "advanced", "order" to "time",
-                "sort" to "desc", "searchsubmit" to "1",
+                "group_results" to "0",
+                "action" to "advanced",
+                "order" to "time",
+                "sort" to "desc",
+                "searchsubmit" to "1",
             ),
         ),
         layout = Listing(

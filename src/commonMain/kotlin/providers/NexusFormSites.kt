@@ -1,7 +1,19 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderAccess
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.GAMES
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 internal val loginFields = mapOf("logout" to "", "securelogin" to "", "ssl" to "true", "trackerssl" to "true")
 internal val standardLogin = LoginForm(fields = loginFields)
@@ -10,7 +22,9 @@ private val directLogin = LoginForm(page = null, fields = loginFields)
 
 internal val nexusFormSites = listOf(
     tracker(
-        TrackerFormat.NEXUS_HTML, "52pt", "52PT",
+        TrackerFormat.NEXUS_HTML,
+        "52pt",
+        "52PT",
         addresses = listOf("https://52pt.site"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -25,7 +39,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(seedMinutes = 1440, login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "btschool", "BTSCHOOL",
+        TrackerFormat.NEXUS_HTML,
+        "btschool",
+        "BTSCHOOL",
         addresses = listOf("https://pt.btschool.club"),
         categories = mapOf(
             MOVIES to listOf(405),
@@ -40,7 +56,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(minimumRatio = 1.0, login = LoginForm(), imdbArea = 4, doubanArea = 1),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "carpt", "CarPT",
+        TrackerFormat.NEXUS_HTML,
+        "carpt",
+        "CarPT",
         addresses = listOf("https://carpt.net"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -50,10 +68,18 @@ internal val nexusFormSites = listOf(
             AUDIO to listOf(406),
             OTHER to listOf(407),
         ),
-        options = TrackerOptions(minimumRatio = 10.0, seedMinutes = 1440, login = secretLogin, imdbArea = 4, doubanArea = 1),
+        options = TrackerOptions(
+            minimumRatio = 10.0,
+            seedMinutes = 1440,
+            login = secretLogin,
+            imdbArea = 4,
+            doubanArea = 1,
+        ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "ceskeforum", "CeskeForum",
+        TrackerFormat.NEXUS_HTML,
+        "ceskeforum",
+        "CeskeForum",
         addresses = listOf("https://t.ceskeforum.com"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -70,7 +96,9 @@ internal val nexusFormSites = listOf(
         language = "cs-CZ",
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "chdbits", "CHDBits",
+        TrackerFormat.NEXUS_HTML,
+        "chdbits",
+        "CHDBits",
         addresses = listOf("https://ptchdbits.co", "https://chdbits.co"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -90,7 +118,9 @@ internal val nexusFormSites = listOf(
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "haidan", "HaiDan",
+        TrackerFormat.NEXUS_HTML,
+        "haidan",
+        "HaiDan",
         addresses = listOf("https://www.haidan.cc"),
         legacyHosts = setOf("www.haidan.video"),
         categories = mapOf(
@@ -106,11 +136,14 @@ internal val nexusFormSites = listOf(
             minimumRatio = 1.0,
             login = standardLogin,
             layout = Layout.VIDEO,
-            imdbArea = 4, doubanArea = 1,
+            imdbArea = 4,
+            doubanArea = 1,
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "hdarea", "HDArea",
+        TrackerFormat.NEXUS_HTML,
+        "hdarea",
+        "HDArea",
         addresses = listOf("https://hdarea.club"),
         legacyHosts = setOf("www.hdarea.club", "www.hdarea.co"),
         categories = mapOf(
@@ -126,12 +159,15 @@ internal val nexusFormSites = listOf(
             minimumRatio = 0.8,
             layout = Layout.TRAILING,
             resolveDetails = true,
-            imdbArea = 0, doubanArea = 0,
+            imdbArea = 0,
+            doubanArea = 0,
             includeDead = 1,
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "hdc", "HDCiTY",
+        TrackerFormat.NEXUS_HTML,
+        "hdc",
+        "HDCiTY",
         addresses = listOf("https://hdcity.city", "https://hdcity.work", "https://hdcity.leniter.org"),
         legacyHosts = setOf("hdcity4.leniter.org"),
         categories = mapOf(
@@ -152,11 +188,14 @@ internal val nexusFormSites = listOf(
             queryKey = "iwannaseethis",
             imdbFormat = ImdbFormat.DIGITS,
             layout = Layout.MEDIA,
-            imdbArea = 4, doubanArea = 1,
+            imdbArea = 4,
+            doubanArea = 1,
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "hdclone", "HDClone",
+        TrackerFormat.NEXUS_HTML,
+        "hdclone",
+        "HDClone",
         addresses = listOf("https://pt.hdclone.top"),
         legacyHosts = setOf("pt.hdclone.org"),
         categories = mapOf(
@@ -168,10 +207,18 @@ internal val nexusFormSites = listOf(
             AUDIO to listOf(408),
             OTHER to listOf(407),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 4320, login = secretLogin, imdbArea = 4, doubanArea = 1),
+        options = TrackerOptions(
+            minimumRatio = 1.0,
+            seedMinutes = 4320,
+            login = secretLogin,
+            imdbArea = 4,
+            doubanArea = 1,
+        ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "hdfans", "HDFans",
+        TrackerFormat.NEXUS_HTML,
+        "hdfans",
+        "HDFans",
         addresses = listOf("https://hdfans.org"),
         categories = mapOf(
             MOVIES to listOf(401, 409),
@@ -190,12 +237,15 @@ internal val nexusFormSites = listOf(
             minimumRatio = 1.0,
             seedMinutes = 4320,
             login = secretLogin,
-            imdbArea = 4, doubanArea = 1,
+            imdbArea = 4,
+            doubanArea = 1,
             includeDead = 1,
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "hdsky", "HDSky",
+        TrackerFormat.NEXUS_HTML,
+        "hdsky",
+        "HDSky",
         addresses = listOf("https://hdsky.me"),
         categories = mapOf(
             MOVIES to listOf(401, 410),
@@ -209,7 +259,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(layout = Layout.DOWNLOAD_FORM, imdbArea = 4, sort = false),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "hdu", "HDU",
+        TrackerFormat.NEXUS_HTML,
+        "hdu",
+        "HDU",
         addresses = listOf("https://pt.upxin.net"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -225,11 +277,14 @@ internal val nexusFormSites = listOf(
             minimumRatio = 1.0,
             seedMinutes = 4320,
             login = LoginForm(fields = mapOf("ssl" to "true", "trackerssl" to "true")),
-            imdbArea = 1, doubanArea = 1,
+            imdbArea = 1,
+            doubanArea = 1,
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "hhanclub", "HHanClub",
+        TrackerFormat.NEXUS_HTML,
+        "hhanclub",
+        "HHanClub",
         addresses = listOf("https://hhanclub.net", "https://hhan.club"),
         legacyHosts = setOf("hhanclub.top"),
         categories = mapOf(
@@ -244,12 +299,15 @@ internal val nexusFormSites = listOf(
             seedMinutes = 2880,
             login = secretLogin,
             layout = Layout.INFO,
-            imdbArea = 4, doubanArea = 1,
+            imdbArea = 4,
+            doubanArea = 1,
             categoryKey = "cat[]",
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "hudbt", "HUDBT (蝴蝶)",
+        TrackerFormat.NEXUS_HTML,
+        "hudbt",
+        "HUDBT (蝴蝶)",
         addresses = listOf("https://hudbt.hust.edu.cn"),
         categories = mapOf(
             MOVIES to listOf(401, 413, 414, 415, 433),
@@ -265,13 +323,16 @@ internal val nexusFormSites = listOf(
         ),
         options = TrackerOptions(
             login = standardLogin,
-            imdbArea = 4, doubanArea = 1,
+            imdbArea = 4,
+            doubanArea = 1,
             searchMode = false,
             extra = mapOf("indate" to "0"),
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "haitang", "Hǎitáng (海棠PT)",
+        TrackerFormat.NEXUS_HTML,
+        "haitang",
+        "Hǎitáng (海棠PT)",
         addresses = listOf("https://www.htpt.cc"),
         categories = mapOf(
             AUDIO to listOf(1, 4091, 4097, 4098, 4099, 4101, 4104),
@@ -288,7 +349,9 @@ internal val nexusFormSites = listOf(
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "kelu", "Kelu",
+        TrackerFormat.NEXUS_HTML,
+        "kelu",
+        "Kelu",
         addresses = listOf("https://our.kelu.one"),
         categories = mapOf(
             XXX to listOf(401, 402, 403, 404, 405, 408, 409, 410),
@@ -297,7 +360,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(login = secretLogin),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "nethd", "NetHD",
+        TrackerFormat.NEXUS_HTML,
+        "nethd",
+        "NetHD",
         access = ProviderAccess.SEMI_PRIVATE,
         addresses = listOf("https://nethd.org"),
         categories = mapOf(
@@ -320,7 +385,9 @@ internal val nexusFormSites = listOf(
         language = "vi-VN",
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "njtupt", "njtupt (浦园)",
+        TrackerFormat.NEXUS_HTML,
+        "njtupt",
+        "njtupt (浦园)",
         addresses = listOf("https://njtupt.top"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -336,7 +403,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "ptlgs", "PTLGS",
+        TrackerFormat.NEXUS_HTML,
+        "ptlgs",
+        "PTLGS",
         addresses = listOf("https://ptlgs.org"),
         categories = mapOf(
             OTHER to listOf(409, 411),
@@ -349,7 +418,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(seedMinutes = 300, login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "pttime", "PTTime",
+        TrackerFormat.NEXUS_HTML,
+        "pttime",
+        "PTTime",
         addresses = listOf("https://www.pttime.org"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -363,7 +434,14 @@ internal val nexusFormSites = listOf(
             XXX to listOf(440, 441, 442, 443, 444, 445, 446, 447, 448, 449),
         ),
         options = TrackerOptions(
-            login = LoginForm(page = null, fields = mapOf("loginmethod" to "username", "dutime" to "month", "ssl" to "true")),
+            login = LoginForm(
+                page = null,
+                fields = mapOf(
+                    "loginmethod" to "username",
+                    "dutime" to "month",
+                    "ssl" to "true",
+                ),
+            ),
             layout = Layout.SIXTH,
             imdbArea = 3, doubanArea = 3,
             searchArea = 2,
@@ -374,7 +452,9 @@ internal val nexusFormSites = listOf(
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "ptitzmx", "PT分享站 (itzmx)",
+        TrackerFormat.NEXUS_HTML,
+        "ptitzmx",
+        "PT分享站 (itzmx)",
         addresses = listOf("https://pt.itzmx.com"),
         categories = mapOf(
             ANIME to listOf(405),
@@ -388,7 +468,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(minimumRatio = 1.0, login = standardLogin, imdbArea = 1, doubanArea = 1),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "putao", "PuTao (葡萄)",
+        TrackerFormat.NEXUS_HTML,
+        "putao",
+        "PuTao (葡萄)",
         addresses = listOf("https://pt.sjtu.edu.cn"),
         categories = mapOf(
             MOVIES to listOf(401, 402, 403),
@@ -404,12 +486,15 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(
             minimumRatio = 0.7,
             login = LoginForm(fields = mapOf("checkcode" to "XxXx", "logout" to "")),
-            imdbArea = 4, doubanArea = 1,
+            imdbArea = 4,
+            doubanArea = 1,
             extra = mapOf("picktype" to "0"),
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "sbpt", "SBPT",
+        TrackerFormat.NEXUS_HTML,
+        "sbpt",
+        "SBPT",
         addresses = listOf("https://sbpt.link"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -423,7 +508,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(seedMinutes = 300, login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "sewerpt", "SewerPT",
+        TrackerFormat.NEXUS_HTML,
+        "sewerpt",
+        "SewerPT",
         addresses = listOf("https://sewerpt.com"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -435,11 +522,14 @@ internal val nexusFormSites = listOf(
         ),
         options = TrackerOptions(
             login = LoginForm(fields = mapOf("secret" to "", "ssl" to "true", "trackerssl" to "true")),
-            imdbArea = 1, doubanArea = 1,
+            imdbArea = 1,
+            doubanArea = 1,
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "teamctgame", "Team CT Game",
+        TrackerFormat.NEXUS_HTML,
+        "teamctgame",
+        "Team CT Game",
         addresses = listOf("https://tctg.pm"),
         legacyHosts = setOf("tctg.in", "teamctgame.co", "teamctgame.xyz"),
         categories = mapOf(
@@ -467,7 +557,9 @@ internal val nexusFormSites = listOf(
         language = "fr-FR",
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "tlfbits", "TLFBits",
+        TrackerFormat.NEXUS_HTML,
+        "tlfbits",
+        "TLFBits",
         addresses = listOf("https://pt.eastgame.org"),
         categories = mapOf(
             MOVIES to listOf(438),
@@ -483,7 +575,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(login = standardLogin, imdbArea = 4),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "u2", "U2",
+        TrackerFormat.NEXUS_HTML,
+        "u2",
+        "U2",
         addresses = listOf("https://u2.dmhy.org"),
         categories = mapOf(
             ANIME to listOf(9, 12, 13, 14, 15, 16, 17, 410, 411, 412, 413),
@@ -495,7 +589,9 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(resolveDetails = true),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "wintersakura", "WinterSakura",
+        TrackerFormat.NEXUS_HTML,
+        "wintersakura",
+        "WinterSakura",
         addresses = listOf("https://wintersakura.net"),
         categories = mapOf(
             OTHER to listOf(409, 424, 425),
@@ -511,12 +607,15 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(
             minimumRatio = 0.4,
             login = secretLogin,
-            imdbArea = 1, doubanArea = 1,
+            imdbArea = 1,
+            doubanArea = 1,
             special = setOf(427, 426, 428, 425, 424),
         ),
     ),
     tracker(
-        TrackerFormat.NEXUS_HTML, "xingtan", "Xingtan (杏坛)",
+        TrackerFormat.NEXUS_HTML,
+        "xingtan",
+        "Xingtan (杏坛)",
         addresses = listOf("https://xingtan.one"),
         categories = mapOf(
             BOOKS to listOf(),

@@ -1,7 +1,23 @@
 package torrentsearch.models
 
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -63,12 +79,15 @@ public class SearchResult internal constructor(
     }
 
     /** The results of [providers] as they arrive, completes with the last one or after [cancel]. */
-    private val resultsFlow: Flow<ProviderResult> = flow {
-        var count = 0
-        state.transformWhile { current ->
-            while (count < current.count) emit(checkNotNull(results[count++]))
-            !current.isFinished
-        }.collect { emit(it) }
+    private val resultsFlow: Flow<ProviderResult> = flow { emitResults() }
+
+    private suspend fun FlowCollector<ProviderResult>.emitResults() {
+        var emitted = 0
+        state.first { current ->
+            for (index in emitted until current.count) emit(checkNotNull(results[index]))
+            emitted = current.count
+            current.isFinished
+        }
     }
 
     /**
@@ -139,32 +158,24 @@ public class SearchResult internal constructor(
     /**
      * True when all providers have produced a [ProviderResult].
      */
-    public fun isCompleted(): Boolean {
-        return state.value.count == providers.size
-    }
+    public fun isCompleted(): Boolean = state.value.count == providers.size
 
     /**
      * True after [cancel] is called, no further requests will be completed.
      */
-    public fun isCancelled(): Boolean {
-        return state.value.isCancelled
-    }
+    public fun isCancelled(): Boolean = state.value.isCancelled
 
     /**
      * The number of [TorrentProvider]s that were selected to handle
      * the [TorrentQuery].
      */
-    public fun providerCount(): Int {
-        return providers.size
-    }
+    public fun providerCount(): Int = providers.size
 
     /**
      * The number of [ProviderResult]s that may be contained in this
      * [SearchResult].
      */
-    public fun providerResultCount(): Int {
-        return providers.size + previousPages.sumOf { it.size }
-    }
+    public fun providerResultCount(): Int = providers.size + previousPages.sumOf { it.size }
 
     /**
      * Returns true when one or more providers has results that can be
@@ -230,15 +241,13 @@ public class SearchResult internal constructor(
         state.update { current -> State(current.count, isFinished = true, isCancelled = true) }
     }
 
-    override fun toString(): String {
-        return "SearchResult(" +
-            "isCompleted=${isCompleted()}, " +
-            "isCancelled=${isCancelled()}, " +
-            "hasNextResult=${hasNextResultSync() ?: "(pending)"}, " +
-            "providers=${providers.joinToString { it.name }}, " +
-            "query=$query, " +
-            "completed=${state.value.count})"
-    }
+    override fun toString(): String = "SearchResult(" +
+        "isCompleted=${isCompleted()}, " +
+        "isCancelled=${isCancelled()}, " +
+        "hasNextResult=${hasNextResultSync() ?: "(pending)"}, " +
+        "providers=${providers.joinToString { it.name }}, " +
+        "query=$query, " +
+        "completed=${state.value.count})"
 
     private suspend fun search(provider: TorrentProvider): ProviderResult {
         val cache = providerCache?.takeIf { !query.skipCache && provider.canCacheResults }

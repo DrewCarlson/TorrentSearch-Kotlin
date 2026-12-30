@@ -1,11 +1,28 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
-import io.ktor.http.*
+import io.ktor.http.Url
+import io.ktor.http.parameters
+import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
 import torrentsearch.ProviderDefinition
-import torrentsearch.internal.*
-import torrentsearch.models.*
+import torrentsearch.internal.cell
+import torrentsearch.internal.findMonth
+import torrentsearch.internal.href
+import torrentsearch.internal.instantOf
+import torrentsearch.internal.localLink
+import torrentsearch.internal.parseCount
+import torrentsearch.internal.parseHtml
+import torrentsearch.internal.parseSize
+import torrentsearch.internal.text
+import torrentsearch.internal.titleOrText
+import torrentsearch.internal.trackerTime
+import torrentsearch.models.Category
+import torrentsearch.models.DownloadRequest
+import torrentsearch.models.ProviderConfig
+import torrentsearch.models.ProviderResult
+import torrentsearch.models.TorrentDescription
+import torrentsearch.models.TorrentQuery
 import kotlin.time.Instant
 
 internal class BrowseProvider(
@@ -44,7 +61,7 @@ internal class BrowseProvider(
             }
             options.extra.forEach { (key, value) -> append(key, value) }
         }
-        val (body, error) = if (options.post) {
+        val reply = if (options.post) {
             httpPostForm(client, params) { url.takeFrom("$baseUrl/?p=torrents&pid=10") }
         } else {
             httpGet(client) {
@@ -52,7 +69,7 @@ internal class BrowseProvider(
                 url.parameters.appendAll(params)
             }
         }
-        if (body == null) return error!!
+        val body = reply.bodyOrElse { return it }
         return parseHtml(body).use { doc ->
             if (doc.querySelector("input[type=password]") != null) return@use login()
             val selector = when {
@@ -84,13 +101,21 @@ internal class BrowseProvider(
     }
 
     private fun parse(row: KtSoupElement, requested: Category?): TorrentDescription? {
-        val link = row.querySelector(if (tsue) "a[href*='action=details'], td.torrent_name > a"
-            else "a[href*='torrents.php?id=']") ?: return null
+        val link = row.querySelector(
+            if (tsue) {
+                "a[href*='action=details'], td.torrent_name > a"
+            } else {
+                "a[href*='torrents.php?id=']"
+            },
+        ) ?: return null
         val details = origin.localLink(link.attr("href")) ?: return null
         val download = file(row.href("a[href*='action=download']")) ?: return null
-        val category = if (tsue) origin.localLink(row.href("a[href*='cid=']"))?.parameters?.get("cid")?.toIntOrNull()
-            else origin.localLink(row.href("a[href*='filter_cat']"))?.parameters?.names()
+        val category = if (tsue) {
+            origin.localLink(row.href("a[href*='cid=']"))?.parameters?.get("cid")?.toIntOrNull()
+        } else {
+            origin.localLink(row.href("a[href*='filter_cat']"))?.parameters?.names()
                 ?.firstOrNull { it.startsWith("filter_cat[") }?.substringAfter('[')?.substringBefore(']')?.toIntOrNull()
+        }
         fun value(column: Int, rel: String) = if (tsue) row.text("a[rel='$rel']") else row.cell(column)?.textContent()
         val free = row.querySelector(
             "img[src*='torrent_free'], img[src*='freedownload'], img[title='FREE!'], span[title*='Freeleech'], img[alt=Freeleech]",

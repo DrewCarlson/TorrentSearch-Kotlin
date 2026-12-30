@@ -1,10 +1,16 @@
 package torrentsearch.providers
 
-import torrentsearch.models.Category.*
+import torrentsearch.models.Category.ANIME
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.MOVIES
+import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.XXX
 
 internal val avistaZSites = listOf(
     apiTracker(
-        "animez", "AnimeZ",
+        "animez",
+        "AnimeZ",
         addresses = listOf("https://animez.to"),
         categories = mapOf(
             ANIME to listOf(0, 1, 3, 4, 5, 6),
@@ -21,7 +27,8 @@ internal val avistaZSites = listOf(
         ),
     ),
     apiTracker(
-        "avistaz", "AvistaZ",
+        "avistaz",
+        "AvistaZ",
         addresses = listOf("https://avistaz.to"),
         categories = mapOf(
             MOVIES to listOf(1),
@@ -30,7 +37,8 @@ internal val avistaZSites = listOf(
         api = ApiOptions(format = ApiFormat.AVISTAZ, auth = ApiAuth.BEARER, imdb = true, tmdb = true),
     ),
     apiTracker(
-        "cinemaz", "CinemaZ",
+        "cinemaz",
+        "CinemaZ",
         addresses = listOf("https://cinemaz.to"),
         categories = mapOf(
             MOVIES to listOf(1),
@@ -39,7 +47,8 @@ internal val avistaZSites = listOf(
         api = ApiOptions(format = ApiFormat.AVISTAZ, auth = ApiAuth.BEARER, imdb = true, tmdb = true),
     ),
     apiTracker(
-        "exoticaz", "ExoticaZ",
+        "exoticaz",
+        "ExoticaZ",
         addresses = listOf("https://exoticaz.to"),
         categories = mapOf(
             XXX to listOf(1, 2, 3, 4, 5, 6, 7, 8),
@@ -47,7 +56,8 @@ internal val avistaZSites = listOf(
         api = ApiOptions(format = ApiFormat.AVISTAZ, auth = ApiAuth.BEARER, imdb = true, tmdb = true),
     ),
     apiTracker(
-        "privatehd", "PrivateHD",
+        "privatehd",
+        "PrivateHD",
         addresses = listOf("https://privatehd.to"),
         categories = mapOf(
             MOVIES to listOf(1),

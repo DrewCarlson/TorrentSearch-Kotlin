@@ -4,7 +4,47 @@ import io.ktor.client.HttpClient
 import io.ktor.http.Url
 import torrentsearch.models.Protocol
 import torrentsearch.models.ProviderConfig
-import torrentsearch.providers.*
+import torrentsearch.providers.EztvSite
+import torrentsearch.providers.LibreSite
+import torrentsearch.providers.NyaaSite
+import torrentsearch.providers.PirateBaySite
+import torrentsearch.providers.X1337Site
+import torrentsearch.providers.YtsSite
+import torrentsearch.providers.avistaZSites
+import torrentsearch.providers.blogSites
+import torrentsearch.providers.customApiSites
+import torrentsearch.providers.customWebSites
+import torrentsearch.providers.discoverySites
+import torrentsearch.providers.forumSites
+import torrentsearch.providers.gazelleHtmlSites
+import torrentsearch.providers.gazelleSites
+import torrentsearch.providers.luminanceSites
+import torrentsearch.providers.memberApiSites
+import torrentsearch.providers.memberBrowseSites
+import torrentsearch.providers.memberWebSites
+import torrentsearch.providers.netVisionSites
+import torrentsearch.providers.newznabSites
+import torrentsearch.providers.nexusFormSites
+import torrentsearch.providers.nexusHtmlSites
+import torrentsearch.providers.pairedNexusSites
+import torrentsearch.providers.phpBBSites
+import torrentsearch.providers.rarTrackerSites
+import torrentsearch.providers.speedAppSites
+import torrentsearch.providers.tbDevSites
+import torrentsearch.providers.threeXtSites
+import torrentsearch.providers.thxSites
+import torrentsearch.providers.torrentPierSites
+import torrentsearch.providers.torrentTraderSites
+import torrentsearch.providers.torznabSites
+import torrentsearch.providers.tsSpecialSites
+import torrentsearch.providers.tsueSites
+import torrentsearch.providers.u232Sites
+import torrentsearch.providers.unit3dHtmlSites
+import torrentsearch.providers.unit3dSites
+import torrentsearch.providers.webSites
+import torrentsearch.providers.xbtitSites
+import torrentsearch.providers.xbttSites
+import torrentsearch.providers.xwtSites
 
 public object BuiltInProviders {
     public val definitions: List<ProviderDefinition> = buildList {
@@ -14,51 +54,57 @@ public object BuiltInProviders {
         add(X1337Site.definition)
         add(NyaaSite.definition)
         add(LibreSite.definition)
-        addAll(newznabSites)
-        addAll(torznabSites)
-        addAll(unit3dSites)
-        addAll(pairedNexusSites)
-        addAll(xbttSites)
-        addAll(nexusHtmlSites)
-        addAll(nexusFormSites)
-        addAll(luminanceSites)
-        addAll(tsueSites)
-        addAll(gazelleSites)
-        addAll(avistaZSites)
-        addAll(speedAppSites)
-        addAll(thxSites)
-        addAll(rarTrackerSites)
-        addAll(torrentPierSites)
-        addAll(forumSites)
-        addAll(phpBBSites)
-        addAll(tsSpecialSites)
-        addAll(xbtitSites)
-        addAll(tbDevSites)
-        addAll(u232Sites)
-        addAll(netVisionSites)
-        addAll(xwtSites)
-        addAll(threeXtSites)
-        addAll(torrentTraderSites)
-        addAll(gazelleHtmlSites)
-        addAll(unit3dHtmlSites)
-        addAll(blogSites)
-        addAll(webSites)
-        addAll(discoverySites)
-        addAll(memberApiSites)
-        addAll(memberBrowseSites)
-        addAll(memberWebSites)
-        addAll(customApiSites)
-        addAll(customWebSites)
+        val families = listOf(
+            newznabSites,
+            torznabSites,
+            unit3dSites,
+            pairedNexusSites,
+            xbttSites,
+            nexusHtmlSites,
+            nexusFormSites,
+            luminanceSites,
+            tsueSites,
+            gazelleSites,
+            avistaZSites,
+            speedAppSites,
+            thxSites,
+            rarTrackerSites,
+            torrentPierSites,
+            forumSites,
+            phpBBSites,
+            tsSpecialSites,
+            xbtitSites,
+            tbDevSites,
+            u232Sites,
+            netVisionSites,
+            xwtSites,
+            threeXtSites,
+            torrentTraderSites,
+            gazelleHtmlSites,
+            unit3dHtmlSites,
+            blogSites,
+            webSites,
+            discoverySites,
+            memberApiSites,
+            memberBrowseSites,
+            memberWebSites,
+            customApiSites,
+            customWebSites,
+        )
+        families.forEach(::addAll)
     }
 
     public val names: List<String> = definitions.map { it.name }
 
-    private val byName = buildMap<String, ProviderDefinition> {
+    private val byName: Map<String, ProviderDefinition> = buildMap {
         for (definition in definitions) {
-            for (key in definition.aliases + definition.name + definition.displayName) {
+            fun register(key: String) {
                 val previous = put(key.lowercase(), definition)
                 check(previous == null || previous === definition) { "Duplicate provider name: $key" }
             }
+            register(definition.name)
+            register(definition.displayName)
+            definition.aliases.forEach(::register)
         }
     }
 
@@ -79,7 +125,7 @@ public object BuiltInProviders {
     }
 
     private val byHost by lazy {
-        buildMap<String, HostRoutes> {
+        buildMap {
             for (site in definitions) {
                 val hosts = site.addresses.mapTo(mutableSetOf()) { Url(it).host.hostKey() }
                 for (host in hosts) getOrPut(host, ::HostRoutes).current.add(site)
@@ -117,9 +163,11 @@ public object BuiltInProviders {
         val matches = routes.matches(protocol, includeLegacy = requested != null)
         var result: ProviderDefinition? = null
         val requireAccount = matches.size > 1 && requested == null && config != null &&
-            (!config.apiKey.isNullOrBlank() || config.cookies.isNotEmpty() ||
-                !config.credentials.username.isNullOrBlank() || !config.credentials.password.isNullOrEmpty() ||
-                !config.credentials.passkey.isNullOrBlank())
+            (
+                !config.apiKey.isNullOrBlank() || config.cookies.isNotEmpty() ||
+                    !config.credentials.username.isNullOrBlank() || !config.credentials.password.isNullOrEmpty() ||
+                    !config.credentials.passkey.isNullOrBlank()
+                )
         for (site in matches) {
             if (requested != null && site !== requested) continue
             if (download != null && download !in site.downloads) continue
