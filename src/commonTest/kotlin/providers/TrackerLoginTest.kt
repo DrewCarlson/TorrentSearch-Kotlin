@@ -1,0 +1,91 @@
+package torrentsearch.providers
+
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.runTest
+import torrentsearch.TestServer
+import torrentsearch.models.*
+import torrentsearch.serverWith
+import torrentsearch.success
+import kotlin.test.*
+
+class TrackerLoginTest {
+    private val credentials = ProviderConfig(ProviderCredentials("pid-1", "member", "p&a"))
+    private val site = tracker(
+        TrackerFormat.NEXUS_HTML, "test", "Test", listOf("https://test.example"), emptyMap(),
+        TrackerOptions(login = LoginForm()),
+    )
+
+    @Test
+    fun concurrentSearchesShareFormAndForwardHiddenInputs() = runTest {
+        val server = TestServer { request ->
+            when (request.url.encodedPath) {
+                "/login.php" -> respond("""
+                    <form action="takelogin.php"><input type=hidden name=csrf value="a+b"></form>
+                """)
+                "/takelogin.php" -> respond("", HttpStatusCode.Found, headersOf(
+                    HttpHeaders.SetCookie to listOf("sid=private; Path=/; HttpOnly"),
+                    HttpHeaders.Location to listOf("/index.php"),
+                ))
+                else -> respond("No torrents found")
+            }
+        }
+        val provider = site.create(server.client, credentials)
+        List(2) { async { provider.latest().success() } }.awaitAll()
+        val post = server.requests.single { it.method == HttpMethod.Post }
+        val fields = parseQueryString(post.body.toByteArray().decodeToString())
+        assertEquals("a+b", fields["csrf"])
+        assertEquals("member", fields["username"])
+        assertEquals("p&a", fields["password"])
+        assertEquals(4, server.requests.size)
+        assertTrue(server.requests.takeLast(2).all { it.headers[HttpHeaders.Cookie] == "sid=private" })
+        val torrent = TorrentDescription("test", "Example") { torrentUrl = "https://test.example/download.php?id=3" }
+        assertEquals("sid=private", provider.downloadRequest(torrent)?.headers?.get(HttpHeaders.Cookie))
+        provider.enable("new", "other", emptyList())
+        assertNull(provider.downloadRequest(torrent))
+    }
+
+    @Test
+    fun interactiveLoginNeverPostsAPartialForm() = runTest {
+        val server = serverWith("""<form action="takelogin.php"><input name="imagestring"></form>""")
+        assertIs<ProviderResult.Error.LoginRefused>(site.create(server.client, credentials).latest())
+        assertEquals(HttpMethod.Get, server.requests.single().method)
+    }
+
+    @Test
+    fun tokenIsRefreshedOnceOnPreconditionFailure() = runTest {
+        val definition = apiTracker(
+            "test", "Test", listOf("https://test.example"), emptyMap(), ApiOptions(ApiFormat.AVISTAZ, ApiAuth.BEARER),
+        )
+        var logins = 0
+        val server = TestServer { request ->
+            when {
+                request.method == HttpMethod.Post -> {
+                    logins++
+                    respond("""{"token":"session$logins"}""")
+                }
+                request.headers[HttpHeaders.Authorization] == "Bearer session2" -> respond("""{"data":[]}""")
+                else -> respond("", HttpStatusCode.PreconditionFailed)
+            }
+        }
+        definition.create(server.client, credentials).latest().success()
+        assertEquals(2, logins)
+        assertEquals(4, server.requests.size)
+        assertContains(server.requests.first().body.toByteArray().decodeToString(), "pid=pid-1")
+    }
+
+    @Test
+    fun rejectedLoginDoesNotRunASearch() = runTest {
+        val definition = apiTracker(
+            "test", "Test", listOf("https://test.example"), emptyMap(), ApiOptions(ApiFormat.SPEED_APP, ApiAuth.BEARER),
+        )
+        val server = serverWith("denied", HttpStatusCode.Unauthorized)
+        assertIs<ProviderResult.Error.LoginRefused>(definition.create(server.client, credentials).latest())
+        val request = server.requests.single()
+        assertEquals("/api/login", request.url.encodedPath)
+        assertEquals("""{"username":"member","password":"p&a"}""", request.body.toByteArray().decodeToString())
+    }
+}

@@ -1,5 +1,9 @@
 package torrentsearch.providers
 
+import io.ktor.client.HttpClient
+import io.ktor.http.HttpHeaders
+import io.ktor.http.Parameters
+import io.ktor.http.takeFrom
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
@@ -7,15 +11,33 @@ import torrentsearch.internal.cleanBaseUrl
 import torrentsearch.internal.normalizeImdbId
 import torrentsearch.models.*
 
+internal val accountFields = setOf(CredentialField.USERNAME, CredentialField.PASSWORD)
+internal val cookieFields = setOf(CredentialField.COOKIES)
+
 internal enum class TrackerFormat(val path: String, val categoryKey: String) {
     NEXUS_JSON("/api/v1/torrents", "filter[category][in][]"),
     NEXUS_HTML("/torrents.php", "cat"),
+    LUMINANCE("/torrents.php", "filter_cat"),
+    TSUE("/", "cid[]"),
     XBTT("/browse.php", "filter_cat"),
 }
 
-internal enum class Layout { STANDARD, TRAILING, CARDS, HD_CHINA, STAFF, COMMENTS, OPEN_CD, AZUSA }
+internal enum class Layout {
+    STANDARD, TRAILING, CARDS, HD_CHINA, STAFF, COMMENTS, OPEN_CD, AZUSA,
+    SIX_FROM_END, SIXTH, VIDEO, MEDIA, INFO, SLUG, DOWNLOAD_FORM,
+}
 
 internal class TrackerOptions(
+    val login: LoginForm? = null,
+    val path: String? = null,
+    val specialPath: String = "/special.php",
+    val post: Boolean = false,
+    val pid: Int = 32,
+    val searchType: String = "name",
+    val filter: Boolean = true,
+    val searchMode: Boolean = true,
+    val includeDead: Int = 0,
+    val queryKey: String? = null,
     val minimumRatio: Double? = null,
     val seedMinutes: Int? = null,
     val imdbArea: Int? = null,
@@ -37,14 +59,17 @@ internal fun tracker(
     options: TrackerOptions,
     language: String = "zh-CN",
     legacyHosts: Set<String> = emptySet(),
+    aliases: Set<String> = emptySet(),
 ): ProviderDefinition {
     val json = format == TrackerFormat.NEXUS_JSON
     val params = buildMap {
-        put(SearchParam.QUERY, if (json) "filter[title]" else "search")
-        put(SearchParam.CATEGORY, options.categoryKey ?: format.categoryKey)
+        put(SearchParam.QUERY, options.queryKey ?: if (json) "filter[title]" else "search")
+        if (options.filter) put(SearchParam.CATEGORY, options.categoryKey ?: format.categoryKey)
         put(SearchParam.PAGE, "page")
         if (json) put(SearchParam.LIMIT, "per_page")
-        if (options.imdbArea != null) put(SearchParam.IMDB_ID, "search")
+        if (options.imdbArea != null) {
+            put(SearchParam.IMDB_ID, if (format == TrackerFormat.LUMINANCE) "searchtext" else getValue(SearchParam.QUERY))
+        }
     }
     val mapping = buildMap {
         put(Category.ALL, "")
@@ -55,18 +80,19 @@ internal fun tracker(
         displayName = displayName,
         addresses = addresses,
         legacyHosts = legacyHosts,
-        aliases = if (json) setOf("$name-api", "$displayName (API)") else emptySet(),
+        aliases = if (json) setOf("$name-api", "$displayName (API)") else aliases,
         languages = setOf(language),
         access = ProviderAccess.PRIVATE,
         downloads = setOf(DownloadType.TORRENT_FILE),
-        searchPath = format.path,
+        searchPath = options.path ?: format.path,
         searchParams = params,
         categories = mapping,
-        requiredCredentials = if (json) {
-            setOf(CredentialField.API_KEY, CredentialField.PASSKEY)
-        } else {
-            setOf(CredentialField.COOKIES)
+        requiredCredentials = when {
+            json -> setOf(CredentialField.API_KEY, CredentialField.PASSKEY)
+            options.login != null -> accountFields
+            else -> cookieFields
         },
+        alternativeCredentials = if (options.login != null) listOf(cookieFields) else emptyList(),
         capabilities = ProviderCapabilities(
             searchParams = params.keys + setOf(
                 SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR,
@@ -78,8 +104,12 @@ internal fun tracker(
         ),
         preferImdb = options.imdbArea != null,
         factory = { client, enabled, config ->
-            if (json) NexusJsonProvider(this, enabled, config, options, categories, client)
-            else TrackerHtmlProvider(this, enabled, config, options, categories, client, format == TrackerFormat.XBTT)
+            when (format) {
+                TrackerFormat.NEXUS_JSON -> NexusJsonProvider(this, enabled, config, options, categories, client)
+                TrackerFormat.LUMINANCE, TrackerFormat.TSUE ->
+                    BrowseProvider(this, enabled, config, options, categories, client, format == TrackerFormat.TSUE)
+                else -> TrackerHtmlProvider(this, enabled, config, options, categories, client, format == TrackerFormat.XBTT)
+            }
         },
     )
 }
@@ -99,6 +129,22 @@ internal abstract class TrackerProvider(
         }
     }
 
+    internal suspend fun loginPage(client: HttpClient, path: String) = httpGet(client) {
+        url.takeFrom(baseUrl + path)
+    }
+
+    internal suspend fun submitLogin(client: HttpClient, form: LoginForm, fields: Parameters) =
+        httpPostForm(client, fields) {
+            url.takeFrom(baseUrl + form.submit)
+            headers[HttpHeaders.Referrer] = baseUrl + (form.page ?: form.submit)
+            if (form.securityToken) headers["X-Requested-With"] = "XMLHttpRequest"
+        }
+
+    protected fun cookieDownload(url: String): DownloadRequest? {
+        val cookies = cookieHeader.takeIf { it.isNotBlank() } ?: return null
+        return DownloadRequest(url, mapOf(HttpHeaders.Cookie to cookies, HttpHeaders.UserAgent to userAgent))
+    }
+
     protected fun categoryFor(id: Int?, requested: Category?): Category? = when {
         requested == null || requested == Category.ALL -> byId[id]
         id == null || id in ids[requested].orEmpty() -> requested
@@ -111,15 +157,22 @@ internal abstract class TrackerProvider(
     }
 
     final override suspend fun search(query: TorrentQuery): ProviderResult {
-        val imdb = options.imdbArea?.let { normalizeImdbId(query.imdbId) }
+        val imdb = if (SearchParam.IMDB_ID in searchParams) normalizeImdbId(query.imdbId) else null
+        if (imdb == null && ((SearchParam.TMDB_ID in searchParams && (query.tmdbId ?: 0) > 0) ||
+                (SearchParam.TVDB_ID in searchParams && (query.tvdbId ?: 0) > 0))) {
+            return load(query, query.searchText().orEmpty(), null)
+        }
         val text = imdb ?: query.searchText() ?: return invalid()
-        return load(query, text, imdb?.let { options.imdbArea })
+        return load(query, text, imdb?.let { options.imdbArea ?: 1 })
     }
 
     private suspend fun load(query: TorrentQuery, text: String, area: Int?): ProviderResult {
         if (query.page < 1) return invalid()
         requireCategory(query.category)?.let { return it }
-        return fetch(query, text, area ?: options.searchArea, ids[query.category].orEmpty())
+        val session = currentSession
+        val result = fetch(query, text, area ?: options.searchArea, ids[query.category].orEmpty())
+        if (result is ProviderResult.Error.LoginRefused) session.formCookies = emptyList()
+        return result
     }
 
     protected abstract suspend fun fetch(query: TorrentQuery, text: String, area: Int, ids: List<Int>): ProviderResult

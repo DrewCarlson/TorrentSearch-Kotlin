@@ -52,6 +52,7 @@ public final class torrentsearch/ProviderDefinition {
 	public final fun getAccess ()Ltorrentsearch/ProviderAccess;
 	public final fun getAddresses ()Ljava/util/List;
 	public final fun getAliases ()Ljava/util/Set;
+	public final fun getAlternativeCredentials ()Ljava/util/List;
 	public final fun getCapabilities ()Ltorrentsearch/models/ProviderCapabilities;
 	public final fun getCategories ()Ljava/util/Map;
 	public final fun getDisplayName ()Ljava/lang/String;

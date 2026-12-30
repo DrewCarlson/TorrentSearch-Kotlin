@@ -88,8 +88,9 @@ public abstract class BaseTorrentProvider(
     protected val username: String? get() = session.username
     protected val password: String? get() = session.password
     protected val passkey: String? = config.credentials.passkey?.trim()?.ifEmpty { null }
+    internal val currentSession: ProviderSession get() = session
     internal val userAgent: String get() = session.userAgent
-    internal val cookieHeader: String get() = session.cookies.joinToString("; ")
+    internal val cookieHeader: String get() = session.cookies.ifEmpty { session.formCookies }.joinToString("; ")
     protected val hasCookies: Boolean get() = session.cookies.any { it.substringAfter('=', "").isNotBlank() }
 
     /** The key of the user's account. */
@@ -235,7 +236,9 @@ public abstract class BaseTorrentProvider(
         }
         val token = tokens.get(refresh = refresh)
         val result = fetch(token)
-        return if (result.second is ProviderResult.Error.LoginRefused) fetch(tokens.get(token, refresh)) else result
+        val rejected = result.second is ProviderResult.Error.LoginRefused ||
+            (result.second as? ProviderResult.Error.RequestError)?.httpStatusCode == HttpStatusCode.PreconditionFailed
+        return if (rejected) fetch(tokens.get(token, refresh)) else result
     }
 
     private suspend fun request(

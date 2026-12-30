@@ -56,14 +56,16 @@ public class TorrentQuery internal constructor(
         if (text.isNullOrEmpty()) return null
         val addition = when {
             airDate != null -> airDate!!.replace('-', ' ')
-            season != null -> buildString {
-                append('S').append(season.toString().padStart(2, '0'))
-                episode?.let { append('E').append(it.toString().padStart(2, '0')) }
-            }
+            season != null -> episodeText()
             year != null -> year.toString()
             else -> return text
         }
         return if (text.endsWith(addition, ignoreCase = true)) text else "$text $addition"
+    }
+
+    internal fun episodeText(): String = buildString {
+        append('S').append(season.toString().padStart(2, '0'))
+        episode?.let { append('E').append(it.toString().padStart(2, '0')) }
     }
 
     /** Checks the values, which can be changed until then. */

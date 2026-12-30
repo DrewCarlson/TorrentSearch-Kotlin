@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -19,6 +20,8 @@ internal class ProviderSession(
     val cookies: List<String>,
     val userAgent: String,
 ) {
+    val loginLock = Mutex()
+    @Volatile var formCookies: List<String> = emptyList()
     val tokens = TokenSession()
     private val client = MutableStateFlow<HttpClient?>(null)
 
@@ -53,7 +56,7 @@ internal class ProviderSession(
         hide(password)
         hide(username)
         hide(token)
-        for (cookie in cookies) hide(cookie.substringAfter('='))
+        for (cookie in cookies + formCookies) hide(cookie.substringAfter('='))
         return result
     }
 }

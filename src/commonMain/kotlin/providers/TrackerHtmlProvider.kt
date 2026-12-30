@@ -20,18 +20,22 @@ internal class TrackerHtmlProvider(
     private val xbtt: Boolean,
 ) : TrackerProvider(definition, enabled, config, options, categories) {
     private val origin = Url(baseUrl)
-    private val filePath = Url("$baseUrl/download.php").encodedPath
+    private val filePath = Url(baseUrl + if (options.layout == Layout.MEDIA) "/download" else "/download.php").encodedPath
     private val rows = when {
         xbtt -> "tr.ttable"
+        options.layout == Layout.VIDEO -> "div.group_content"
+        options.layout == Layout.MEDIA -> "div.mitem"
+        options.layout == Layout.INFO -> "div.w-full"
+        options.layout == Layout.SLUG -> "tr"
         options.layout == Layout.CARDS -> "div.torrents > div > div.torrent-table-sub-info"
         options.layout == Layout.HD_CHINA -> "table.torrent_list > tbody > tr, table.torrent_list > tr"
         else -> "table.torrents > tbody > tr, table.torrents > tr"
     }
 
     override fun downloadRequest(torrent: TorrentDescription): DownloadRequest? {
-        if (!hasCookies || !torrent.provider.equals(name, true)) return null
+        if (!torrent.provider.equals(name, true)) return null
         val file = fileLink(torrent.torrentUrl) ?: return null
-        return DownloadRequest(file.toString(), mapOf(HttpHeaders.Cookie to cookieHeader, HttpHeaders.UserAgent to userAgent))
+        return cookieDownload(file.toString())
     }
 
     private fun fileLink(href: String?): Url? {
@@ -46,13 +50,13 @@ internal class TrackerHtmlProvider(
     }
 
     override suspend fun fetch(query: TorrentQuery, text: String, area: Int, ids: List<Int>): ProviderResult {
-        if (!hasCookies) return login()
+        ensureLogin(client, options.login)?.let { return it }
         if (options.special.isEmpty()) return loadPage(searchPath, query, text, area, ids)
         val (special, regular) = ids.partition { it in options.special }
-        if (ids.isNotEmpty() && regular.isEmpty()) return loadPage("/special.php", query, text, area, special)
+        if (ids.isNotEmpty() && regular.isEmpty()) return loadPage(options.specialPath, query, text, area, special)
         val first = loadPage(searchPath, query, text, area, regular)
         if (first !is ProviderResult.Success || (ids.isNotEmpty() && special.isEmpty())) return first
-        val second = loadPage("/special.php", query, text, area, special)
+        val second = loadPage(options.specialPath, query, text, area, special)
         if (second !is ProviderResult.Success) return second
         val items = (first.torrents + second.torrents).distinctBy { it.id }.sortedByDescending { it.publishedAt }
         return ProviderResult.Success(
@@ -65,7 +69,7 @@ internal class TrackerHtmlProvider(
     ): ProviderResult {
         val (body, error) = httpGet(client) {
             url.takeFrom(baseUrl + path)
-            parameter("search", text)
+            parameter(searchParams.getValue(SearchParam.QUERY), text)
             parameter("page", query.page - 1)
             if (xbtt) xbttParams(ids) else nexusParams(ids, area)
         }
@@ -99,14 +103,18 @@ internal class TrackerHtmlProvider(
     }
 
     private fun HttpRequestBuilder.nexusParams(ids: List<Int>, area: Int) {
-        val prefix = searchParams.getValue(SearchParam.CATEGORY)
+        val prefix = searchParams[SearchParam.CATEGORY]
         for (id in ids) {
-            if (prefix == "cat[]") parameter(prefix, id) else parameter("$prefix$id", 1)
+            when (prefix) {
+                null -> break
+                "cat[]", "cat=" -> parameter(prefix.removeSuffix("="), id)
+                else -> parameter("$prefix$id", 1)
+            }
         }
-        parameter("incldead", 0)
+        parameter("incldead", options.includeDead)
         parameter("spstate", 0)
         parameter("search_area", area)
-        parameter("search_mode", 0)
+        if (options.searchMode) parameter("search_mode", 0)
         if (options.layout != Layout.AZUSA) parameter("notnewword", 1)
         if (options.sort) {
             parameter("sort", 4)
@@ -116,14 +124,36 @@ internal class TrackerHtmlProvider(
     }
 
     private fun description(row: KtSoupElement, requested: Category?): TorrentDescription? {
-        val link = row.querySelector("a[title][href*='details.php?id='], a[title][href*='detailsgame.php?id=']")
-            ?: row.querySelector("a[href*='details.php?id='], a[href*='detailsgame.php?id=']") ?: return null
-        val details = origin.localLink(link.attr("href")) ?: return null
-        val id = details.parameters["id"]?.toLongOrNull()?.takeIf { it > 0 } ?: return null
-        val href = if (options.deriveDownload) "download.php?id=$id" else row.href("a[href*='download.php']")
-        val file = fileLink(href) ?: return null
-        val category = if (options.layout == Layout.OPEN_CD) openCdCategories[row.cell(1)?.attr("title")] ?: 9
-            else origin.localLink(row.href("a[href*='cat=']"))?.parameters?.get("cat")?.toIntOrNull()
+        val link = when (options.layout) {
+            Layout.MEDIA -> row.querySelector(".mtop a[href^='t-']")
+            Layout.SLUG -> row.querySelector("td.name a[href*='-torrent-']")
+            Layout.VIDEO -> row.querySelector("a.video_name_str")
+            Layout.DOWNLOAD_FORM -> row.querySelector("a[onmouseover*='details.php?id='], a[href*='details.php?id=']")
+            else -> row.querySelector("a[title][href*='details.php?id='], a[title][href*='detailsgame.php?id=']")
+                ?: row.querySelector("a[href*='details.php?id='], a[href*='detailsgame.php?id=']")
+        } ?: return null
+        val details = origin.localLink(link.attr("href"))
+        val href = when (options.layout) {
+            Layout.MEDIA -> row.href("a[href*='download?id=']")
+            Layout.DOWNLOAD_FORM -> row.querySelector("form[action*='download.php?id=']")?.attr("action")
+            else -> row.href("a[href*='download.php']")
+        }
+        val direct = fileLink(href)
+        val rawId = when (options.layout) {
+            Layout.SLUG -> details?.encodedPath?.substringAfterLast("-torrent-")?.substringBefore('.')
+            Layout.DOWNLOAD_FORM, Layout.MEDIA -> direct?.parameters?.get("id")
+            else -> details?.parameters?.get("id") ?: direct?.parameters?.get("id")
+        }
+        val id = rawId?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+        if (details == null && options.layout != Layout.DOWNLOAD_FORM) return null
+        val file = if (options.deriveDownload) Url("$baseUrl/download.php?id=$id") else direct ?: return null
+        val category = when (options.layout) {
+            Layout.OPEN_CD -> openCdCategories[row.cell(1)?.attr("title")] ?: 9
+            Layout.MEDIA -> row.querySelector(".mcontent")?.attr("style")?.substringBefore(".png")
+                ?.substringAfterLast('/')?.toIntOrNull()
+            Layout.INFO -> origin.localLink(row.href("a[href*='cat[]']"))?.parameters?.get("cat[]")?.toIntOrNull()
+            else -> origin.localLink(row.href("a[href*='cat=']"))?.parameters?.get("cat")?.toIntOrNull()
+        }
         val stats = row.readStats(options.layout, xbtt)
         val (down, up) = row.multipliers(xbtt)
         return TorrentDescription(
@@ -131,7 +161,7 @@ internal class TrackerHtmlProvider(
             title = link.titleOrText().ifEmpty { return null },
             id = id.toString(),
             isPrivate = true,
-            infoUrl = details.toString(),
+            infoUrl = if (options.layout == Layout.DOWNLOAD_FORM) "$baseUrl/details.php?id=$id" else details.toString(),
             torrentUrl = file.toString(),
             category = categoryFor(category, requested),
             providerCategory = category?.toString(),
@@ -149,7 +179,7 @@ internal class TrackerHtmlProvider(
     }
 }
 
-private val emptyMessages = listOf("No torrents found", "No results", "Nothing found", "没有种子", "没有找到", "沒有找到")
+internal val emptyMessages = listOf("No torrents found", "No results", "Nothing found", "没有种子", "没有找到", "沒有找到")
 
 private val openCdCategories = mapOf(
     "华语流行" to 2, "古典音乐" to 3, "民族音乐" to 11, "原声配乐" to 4,

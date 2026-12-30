@@ -564,6 +564,8 @@ final class torrentsearch/ProviderDefinition { // torrentsearch/ProviderDefiniti
         final fun <get-addresses>(): kotlin.collections/List<kotlin/String> // torrentsearch/ProviderDefinition.addresses.<get-addresses>|<get-addresses>(){}[0]
     final val aliases // torrentsearch/ProviderDefinition.aliases|{}aliases[0]
         final fun <get-aliases>(): kotlin.collections/Set<kotlin/String> // torrentsearch/ProviderDefinition.aliases.<get-aliases>|<get-aliases>(){}[0]
+    final val alternativeCredentials // torrentsearch/ProviderDefinition.alternativeCredentials|{}alternativeCredentials[0]
+        final fun <get-alternativeCredentials>(): kotlin.collections/List<kotlin.collections/Set<torrentsearch.models/CredentialField>> // torrentsearch/ProviderDefinition.alternativeCredentials.<get-alternativeCredentials>|<get-alternativeCredentials>(){}[0]
     final val capabilities // torrentsearch/ProviderDefinition.capabilities|{}capabilities[0]
         final fun <get-capabilities>(): torrentsearch.models/ProviderCapabilities // torrentsearch/ProviderDefinition.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
     final val categories // torrentsearch/ProviderDefinition.categories|{}categories[0]
