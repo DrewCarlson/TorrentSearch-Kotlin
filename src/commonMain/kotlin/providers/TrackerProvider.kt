@@ -91,6 +91,7 @@ internal fun tracker(
     aliases: Set<String> = emptySet(),
     access: ProviderAccess = ProviderAccess.PRIVATE,
     serviceId: String = name.lowercase(),
+    contentCategories: Set<Category> = categories.keys,
 ): ProviderDefinition {
     val json = format == TrackerFormat.NEXUS_JSON
     val params = buildMap {
@@ -129,6 +130,7 @@ internal fun tracker(
         searchPath = options.path ?: format.path,
         searchParams = params,
         categories = mapping,
+        contentCategories = contentCategories,
         requiredCredentials = when {
             json -> setOf(CredentialField.API_KEY, CredentialField.PASSKEY)
             options.login != null -> accountFields

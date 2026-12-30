@@ -15,6 +15,7 @@ import torrentsearch.models.Category.MOVIES
 import torrentsearch.models.Category.MUSIC
 import torrentsearch.models.Category.OTHER
 import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.VIDEO
 import torrentsearch.models.Category.XXX
 import torrentsearch.models.CredentialField.API_KEY
 import torrentsearch.models.CredentialField.COOKIES
@@ -45,7 +46,7 @@ class ProviderRegistryTest {
     private fun site(id: String) = assertNotNull(BuiltInProviders.find(id), id)
 
     @Test
-    fun generalIndexesAndDocumentarySitesAcceptUnfilteredSearches() {
+    fun contentDescriptionsAllowUnfilteredSearches() {
         val general = listOf(
             "btdirectory",
             "damagnet",
@@ -68,6 +69,25 @@ class ProviderRegistryTest {
             assertTrue(definition.canSearch(query, cookies), id)
             assertEquals(CategoryFiltering.NONE, definition.categoryFiltering(DOCUMENTARIES), id)
         }
+        val learningSites = mapOf(
+            "thegeeks" to setOf(AUDIOBOOKS, BOOKS, DOCUMENTARIES, TV, VIDEO),
+            "theoccult" to setOf(AUDIO, BOOKS, VIDEO),
+            "theplace" to setOf(AUDIO, BOOKS, VIDEO),
+            "theshow" to setOf(APPS, AUDIO, BOOKS, MUSIC, TV, VIDEO),
+            "thevault" to setOf(APPS, AUDIO, BOOKS, VIDEO),
+        )
+        learningSites.forEachEntry { id, content ->
+            val definition = site(id)
+            assertEquals(content, definition.contentCategories, id)
+            assertEquals(setOf(ALL, OTHER), definition.capabilities.categories, id)
+            assertTrue(definition.canSearch(query, cookies), id)
+        }
+    }
+
+    @Test
+    fun otherOnlyContentRequiresAnExplicitException() {
+        val otherOnly = BuiltInProviders.definitions.filter { it.contentCategories == setOf(OTHER) }
+        assertEquals(emptySet(), otherOnly.map { it.id }.toSet())
     }
 
     @Test

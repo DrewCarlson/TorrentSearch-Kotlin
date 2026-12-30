@@ -285,6 +285,18 @@ class TrackerSitesTest {
     }
 
     @Test
+    fun xbttLearningSitesOmitTopicFiltersForAll() = runTest {
+        for (id in listOf("thegeeks", "theoccult", "theplace", "theshow", "thevault")) {
+            val server = serverWith(fixture("xbtt", 1))
+            val site = BuiltInProviders.create(id, server.client, cookieConfig)
+            site.search(TorrentQuery("Example", category = Category.ALL)).success()
+            val params = server.requests.single().url.parameters
+            assertEquals("Example", params["search"], id)
+            assertTrue(params.names().none { it.startsWith("filter_cat") }, id)
+        }
+    }
+
+    @Test
     fun xbttExcludesRestrictedEntries() = runTest {
         val row = fixture("xbtt", 53)
         val server = serverWith(row.replace("green", "blue") + row.replace("Ex...", "*TCG*"))

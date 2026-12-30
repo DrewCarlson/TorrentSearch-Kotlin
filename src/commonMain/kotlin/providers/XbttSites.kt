@@ -1,7 +1,14 @@
 package torrentsearch.providers
 
+import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
+import torrentsearch.models.Category.DOCUMENTARIES
+import torrentsearch.models.Category.MUSIC
 import torrentsearch.models.Category.OTHER
 import torrentsearch.models.Category.TV
+import torrentsearch.models.Category.VIDEO
 
 internal val xbttSites = listOf(
     tracker(
@@ -24,6 +31,7 @@ internal val xbttSites = listOf(
         "thegeeks",
         "The Geeks",
         addresses = listOf("https://thegeeks.click"),
+        contentCategories = setOf(AUDIOBOOKS, BOOKS, DOCUMENTARIES, TV, VIDEO),
         categories = mapOf(
             OTHER to listOf(
                 1, 2, 3, 4, 9, 10, 11, 12, 14, 15, 16, 18, 20, 21, 22, 23,
@@ -58,6 +66,7 @@ internal val xbttSites = listOf(
         "theoccult",
         "The Occult",
         addresses = listOf("https://theoccult.click"),
+        contentCategories = setOf(AUDIO, BOOKS, VIDEO),
         categories = mapOf(
             OTHER to listOf(
                 1, 4, 6, 7, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21,
@@ -74,6 +83,7 @@ internal val xbttSites = listOf(
         "theplace",
         "The Place",
         addresses = listOf("https://theplace.click"),
+        contentCategories = setOf(AUDIO, BOOKS, VIDEO),
         categories = mapOf(
             OTHER to listOf(39, 40, 41, 42, 43, 44, 45, 47, 57, 58, 59, 64, 200, 201),
         ),
@@ -85,6 +95,7 @@ internal val xbttSites = listOf(
         "theshow",
         "The Show",
         addresses = listOf("https://theshow.click"),
+        contentCategories = setOf(APPS, AUDIO, BOOKS, MUSIC, TV, VIDEO),
         categories = mapOf(
             OTHER to listOf(
                 1, 4, 6, 7, 9, 10, 11, 13, 17, 21, 25, 26, 29, 30, 32, 49,
@@ -101,6 +112,7 @@ internal val xbttSites = listOf(
         "thevault",
         "The Vault",
         addresses = listOf("https://thevault.click"),
+        contentCategories = setOf(APPS, AUDIO, BOOKS, VIDEO),
         categories = mapOf(
             OTHER to listOf(
                 62, 63, 65, 67, 68, 70, 71, 72, 73, 75, 76, 80, 81, 82, 83, 84,
