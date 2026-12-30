@@ -197,9 +197,12 @@ abstract class torrentsearch.providers/BaseTorrentProvider : torrentsearch/Torre
 
 final class torrentsearch.models/DownloadRequest { // torrentsearch.models/DownloadRequest|null[0]
     constructor <init>(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // torrentsearch.models/DownloadRequest.<init>|<init>(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    constructor <init>(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>, io.ktor.http/HttpMethod) // torrentsearch.models/DownloadRequest.<init>|<init>(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;io.ktor.http.HttpMethod){}[0]
 
     final val headers // torrentsearch.models/DownloadRequest.headers|{}headers[0]
         final fun <get-headers>(): kotlin.collections/Map<kotlin/String, kotlin/String> // torrentsearch.models/DownloadRequest.headers.<get-headers>|<get-headers>(){}[0]
+    final val method // torrentsearch.models/DownloadRequest.method|{}method[0]
+        final fun <get-method>(): io.ktor.http/HttpMethod // torrentsearch.models/DownloadRequest.method.<get-method>|<get-method>(){}[0]
     final val url // torrentsearch.models/DownloadRequest.url|{}url[0]
         final fun <get-url>(): kotlin/String // torrentsearch.models/DownloadRequest.url.<get-url>|<get-url>(){}[0]
 

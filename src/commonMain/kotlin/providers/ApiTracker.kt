@@ -7,6 +7,7 @@ import torrentsearch.ProviderDefinition
 import torrentsearch.models.*
 import torrentsearch.models.CredentialField.*
 import torrentsearch.models.SearchParam.*
+import kotlin.time.Duration.Companion.milliseconds
 
 internal enum class ApiFormat(val path: String) {
     GAZELLE("/ajax.php"), AVISTAZ("/api/v1/jackett/torrents"), SPEED_APP("/api/torrent"),
@@ -22,6 +23,7 @@ internal class ApiOptions(
     val anime: Boolean = false,
     val flat: Boolean = false,
     val offset: String = "Z",
+    val delayMillis: Int = if (format == ApiFormat.AVISTAZ) 6100 else 2000,
     val categoryNames: Map<String, Int> = emptyMap(),
 )
 
@@ -97,6 +99,7 @@ internal fun apiTracker(
             categories = mapping.keys,
             latestCategories = mapping.keys,
             requiresApiKey = API_KEY in credentials,
+            minimumDelay = api.delayMillis.milliseconds,
         ),
         preferImdb = api.imdb,
         factory = { client, enabled, config ->

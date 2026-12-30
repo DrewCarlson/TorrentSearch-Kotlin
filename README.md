@@ -24,6 +24,12 @@ TorrentSearch-Kotlin enables you to query multiple torrent & NZB providers in on
 | [UNIT3D](src/commonMain/kotlin/providers/Unit3dSites.kt) | Torrent | 86 sites with tracker-specific categories | yes | no |
 | [NexusPHP JSON](src/commonMain/kotlin/providers/NexusJsonSites.kt) | Torrent | 32 sites, text and categories | yes | no |
 | [NexusPHP HTML](src/commonMain/kotlin/providers/NexusHtmlSites.kt) | Torrent | 41 sites, text and site-specific IMDb support | yes | no |
+| [NexusPHP variants](src/commonMain/kotlin/providers/NexusFormSites.kt) | Torrent | 29 sites with form or cookie login | yes | no |
+| [Gazelle](src/commonMain/kotlin/providers/GazelleSites.kt) | Torrent | 11 sites with grouped or flat results | yes | no |
+| [Luminance](src/commonMain/kotlin/providers/LuminanceSites.kt) | Torrent | 6 sites with advanced search | yes | no |
+| [TSUE](src/commonMain/kotlin/providers/TsueSites.kt) | Torrent | 10 sites with keyword search | yes | no |
+| [AvistaZ](src/commonMain/kotlin/providers/AvistaZSites.kt) | Torrent | 5 sites with text and ID search | yes | no |
+| [SpeedApp](src/commonMain/kotlin/providers/SpeedAppSites.kt) | Torrent | 2 sites with text and IMDb search | yes | no |
 | [XBTT TCG](src/commonMain/kotlin/providers/XbttSites.kt) | Torrent | 7 sites, text and categories | yes | no |
 
 `TorrentProvider.capabilities` has the details. Sites move, change and block clients at any time, so expect errors.
@@ -116,7 +122,13 @@ search.enableProvider("animetosho")
 Use `ProviderDefinition.requiredCredentials` to determine which settings to request.
 NexusPHP JSON uses an API token for search and a separate passkey for download.
 Resolve selected results with `provider.resolve(selected)` before requesting files.
-NexusPHP HTML and XBTT TCG use session cookies supplied by the caller.
+Check `alternativeCredentials` for other accepted combinations. Form-based trackers can also
+use a signed-in session via `ProviderConfig.cookies`. Supply cookies when a site asks for a
+CAPTCHA or two-factor code. XBTT TCG requires cookies.
+
+For AvistaZ, pass the tracker PID as `ProviderCredentials.passkey` alongside the username and password.
+For SpeedApp, use the account email as `username`. Both families also accept an existing bearer
+token in `ProviderConfig.apiKey`.
 
 ```kotlin
 val api = BuiltInProviders.create(
@@ -128,7 +140,7 @@ val html = BuiltInProviders.create(
 ```
 
 For file downloads, call `provider.downloadRequest(torrent)` on the provider that returned the result.
-Send its headers only to the returned URL. Disable automatic redirects for requests with cookies.
+Use its `method` and send its headers only to the returned URL. HDSky requires POST. Disable automatic redirects for requests with cookies.
 Keep resolved files' URLs and request headers out of logs and caches.
 
 Site profiles use the [v11 indexer catalog](https://github.com/Prowlarr/Indexers/tree/84efb4528e4121d43a692200a43c6be836dd8376/definitions/v11)

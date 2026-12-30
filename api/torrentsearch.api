@@ -182,7 +182,9 @@ public final class torrentsearch/models/CredentialField : java/lang/Enum {
 public final class torrentsearch/models/DownloadRequest {
 	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;Lio/ktor/http/HttpMethod;)V
 	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getMethod ()Lio/ktor/http/HttpMethod;
 	public final fun getUrl ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }

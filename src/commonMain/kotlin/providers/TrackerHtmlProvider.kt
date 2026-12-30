@@ -35,7 +35,31 @@ internal class TrackerHtmlProvider(
     override fun downloadRequest(torrent: TorrentDescription): DownloadRequest? {
         if (!torrent.provider.equals(name, true)) return null
         val file = fileLink(torrent.torrentUrl) ?: return null
-        return cookieDownload(file.toString())
+        val request = cookieDownload(file.toString()) ?: return null
+        if (options.layout != Layout.DOWNLOAD_FORM) return request
+        val headers = request.headers + (HttpHeaders.Referrer to baseUrl + searchPath)
+        return DownloadRequest(request.url, headers, HttpMethod.Post)
+    }
+
+    override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult {
+        if (!options.resolveDetails) return super.resolve(torrents)
+        return resolveDownloads(torrents) { item ->
+            val details = origin.localLink(item.infoUrl)
+            if (details == null || details.encodedPath != Url("$baseUrl/details.php").encodedPath ||
+                item.id == null || details.parameters["id"] != item.id) {
+                return@resolveDownloads null to unexpected()
+            }
+            ensureLogin(client, options.login)?.let { return@resolveDownloads null to it }
+            val (body, error) = httpGet(client) { url.takeFrom(details) }
+            if (body == null) return@resolveDownloads null to error
+            KtSoupParser.parse(body).use { doc ->
+                if (doc.querySelector("input[type=password]") != null) return@use null to login()
+                val file = doc.querySelectorAll("a[href*='download.php?id=']").firstNotNullOfOrNull { link ->
+                    fileLink(link.attr("href"))?.takeIf { it.parameters["id"] == item.id }
+                } ?: return@use null to unexpected()
+                item.toBuilder().apply { torrentUrl = file.toString() }.build() to null
+            }
+        }
     }
 
     private fun fileLink(href: String?): Url? {
@@ -78,18 +102,21 @@ internal class TrackerHtmlProvider(
             if (document.querySelector("input[type=password], form[action*=takelogin]") != null) return@use login()
             val candidates = document.querySelectorAll(rows)
             var filtered = false
-            val items = candidates.mapNotNull { row ->
+            val matches = candidates.mapNotNull { row ->
                 if (xbtt && (row.querySelector("font[color=blue]") != null || "*TCG*" in row.textContent())) {
                     filtered = true
                     null
                 } else description(row, query.category)
             }
+            val items = if (options.layout == Layout.INFO) matches.distinctBy { it.id } else matches
             if (items.isEmpty() && !filtered && emptyMessages.none { body.contains(it, true) }) return@use unexpected()
             val more = document.querySelectorAll("a[href*='page=']").any {
                 val page = origin.localLink(it.attr("href"))?.parameters?.get("page")?.toIntOrNull()
                 page != null && page >= query.page
             }
-            ProviderResult.Success(name, items, page = query.page, hasMoreResults = more)
+            ProviderResult.Success(
+                name, items, page = query.page, hasMoreResults = more, requiresResolution = options.resolveDetails,
+            )
         }
     }
 
@@ -146,7 +173,11 @@ internal class TrackerHtmlProvider(
         }
         val id = rawId?.toLongOrNull()?.takeIf { it > 0 } ?: return null
         if (details == null && options.layout != Layout.DOWNLOAD_FORM) return null
-        val file = if (options.deriveDownload) Url("$baseUrl/download.php?id=$id") else direct ?: return null
+        val file = when {
+            options.resolveDetails -> null
+            options.deriveDownload -> Url("$baseUrl/download.php?id=$id")
+            else -> direct ?: return null
+        }
         val category = when (options.layout) {
             Layout.OPEN_CD -> openCdCategories[row.cell(1)?.attr("title")] ?: 9
             Layout.MEDIA -> row.querySelector(".mcontent")?.attr("style")?.substringBefore(".png")
@@ -162,7 +193,7 @@ internal class TrackerHtmlProvider(
             id = id.toString(),
             isPrivate = true,
             infoUrl = if (options.layout == Layout.DOWNLOAD_FORM) "$baseUrl/details.php?id=$id" else details.toString(),
-            torrentUrl = file.toString(),
+            torrentUrl = file?.toString(),
             category = categoryFor(category, requested),
             providerCategory = category?.toString(),
             size = stats.size?.let(::parseSize),

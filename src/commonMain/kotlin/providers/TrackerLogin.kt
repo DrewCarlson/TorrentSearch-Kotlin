@@ -46,7 +46,10 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
             if (html == null) return@withLock error
             val found = KtSoupParser.parse(html).use { doc ->
                 val element = doc.querySelector(form.selector) ?: return@use false
-                if (element.querySelector("img[alt=CAPTCHA], input[name=imagestring]") != null) return@use false
+                val challenge = element.querySelector(
+                    "img[alt=CAPTCHA], input[name=imagestring], input[name=two_step_code][required]",
+                )
+                if (challenge != null) return@use false
                 for (input in element.querySelectorAll("input[type=hidden][name]")) {
                     val key = input.attr("name") ?: continue
                     fields[key] = input.attr("value").orEmpty()
@@ -66,7 +69,7 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
         })
         val redirected = error is ProviderResult.Error.RequestError && error.httpStatusCode?.value in listOf(302, 303)
         if (error != null && !redirected) return@withLock error
-        if (body != null && ("-ERROR-" in body || "bad credentials" in body.lowercase())) return@withLock refused()
+        if (body != null && ("-ERROR-" in body || body.contains("bad credentials", true))) return@withLock refused()
         val cookies = account.scopedClient(client).cookies(Url("$baseUrl/"))
         if (cookies.isEmpty()) return@withLock refused()
         account.formCookies = cookies.map { it.name + "=" + it.value }

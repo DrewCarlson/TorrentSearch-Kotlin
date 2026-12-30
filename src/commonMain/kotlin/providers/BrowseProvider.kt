@@ -56,9 +56,13 @@ internal class BrowseProvider(
         if (body == null) return error!!
         return KtSoupParser.parse(body).use { doc ->
             if (doc.querySelector("input[type=password]") != null) return@use login()
-            val selector = if (tsue) "div.torrent-box, table#torrents_table_classic tr, table#torrents_tables_classic tr"
-                else "table#torrent_table tr.torrent"
-            val items = doc.querySelectorAll(selector).mapNotNull { parse(it, query.category) }
+            val selector = when {
+                !tsue -> "table#torrent_table tr.torrent"
+                options.post -> "div.torrent-box, tr"
+                else -> "div.torrent-box, table#torrents_table_classic tr, table#torrents_tables_classic tr"
+            }
+            val rows = doc.querySelectorAll(selector).mapNotNull { parse(it, query.category) }
+            val items = if (options.post) rows.distinctBy { it.id } else rows
             if (items.isEmpty() && emptyMessages.none { body.contains(it, true) }) return@use unexpected()
             val more = doc.querySelectorAll("a[href*='page=']").any {
                 val next = origin.localLink(it.attr("href"))?.parameters?.get("page")?.toIntOrNull()

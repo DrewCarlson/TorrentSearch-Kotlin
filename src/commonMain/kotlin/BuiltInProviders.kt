@@ -20,6 +20,12 @@ public object BuiltInProviders {
         addAll(nexusJsonSites)
         addAll(xbttSites)
         addAll(nexusHtmlSites)
+        addAll(nexusFormSites)
+        addAll(luminanceSites)
+        addAll(tsueSites)
+        addAll(gazelleSites)
+        addAll(avistaZSites)
+        addAll(speedAppSites)
     }
 
     public val names: List<String> = definitions.map { it.name }

@@ -38,7 +38,10 @@ internal class TokenProvider(
                 append("username", user)
                 append("password", secret)
                 append("pid", pid)
-            }) { url.takeFrom("$baseUrl/api/v1/jackett/auth") }
+            }) {
+                url.takeFrom("$baseUrl/api/v1/jackett/auth")
+                headers[HttpHeaders.Accept] = "application/json"
+            }
         }
         if (body == null) throw AuthFailure(error!!)
         val response = parseJson(body) as? JsonObject ?: throw AuthFailure(unexpected())
@@ -116,10 +119,15 @@ internal class TokenProvider(
         val movie = obj("movie_tv")
         val size = long(if (speed) "size" else "file_size")
         val title = if (speed) text("name") else text("file_name")
-        val categoryId = obj("category")?.int("id") ?: when (text("type")?.lowercase()) {
-            "movie", "movies" -> 1
-            "tv", "tv show", "tv shows" -> 2
-            else -> null
+        val category = obj("category")
+        val categoryId = when {
+            speed -> category?.int("id")
+            api.anime -> animeFormats.indexOf(text("format")).takeIf { it >= 0 }
+            else -> category?.keys?.firstNotNullOfOrNull { it.toIntOrNull() } ?: when (text("type")?.lowercase()) {
+                "movie", "movies" -> 1
+                "tv", "tv-show", "tv show", "tv shows" -> 2
+                else -> null
+            }
         }
         val file = if (speed) "$baseUrl/api/torrent/" + (id ?: return null) + "/download"
             else origin.localLink(text("download"))?.toString() ?: return null
@@ -134,7 +142,7 @@ internal class TokenProvider(
             size = size,
             fileCount = int("file_count"),
             category = categoryFor(categoryId, requested),
-            providerCategory = categoryId?.toString() ?: text("type"),
+            providerCategory = if (api.anime) text("format") else categoryId?.toString() ?: text("type"),
             seeds = int(if (speed) "seeders" else "seed"),
             leechers = int(if (speed) "leechers" else "leech"),
             grabs = int(if (speed) "times_completed" else "completed"),

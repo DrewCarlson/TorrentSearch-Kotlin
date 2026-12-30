@@ -10,6 +10,7 @@ import torrentsearch.ProviderDefinition
 import torrentsearch.internal.cleanBaseUrl
 import torrentsearch.internal.normalizeImdbId
 import torrentsearch.models.*
+import kotlin.time.Duration.Companion.seconds
 
 internal val accountFields = setOf(CredentialField.USERNAME, CredentialField.PASSWORD)
 internal val cookieFields = setOf(CredentialField.COOKIES)
@@ -36,6 +37,7 @@ internal class TrackerOptions(
     val searchType: String = "name",
     val filter: Boolean = true,
     val searchMode: Boolean = true,
+    val delaySeconds: Int = 2,
     val includeDead: Int = 0,
     val queryKey: String? = null,
     val minimumRatio: Double? = null,
@@ -45,6 +47,7 @@ internal class TrackerOptions(
     val special: Set<Int> = emptySet(),
     val layout: Layout = Layout.STANDARD,
     val categoryKey: String? = null,
+    val resolveDetails: Boolean = false,
     val deriveDownload: Boolean = false,
     val sort: Boolean = true,
     val extra: Map<String, String> = emptyMap(),
@@ -100,7 +103,8 @@ internal fun tracker(
             categories = mapping.keys,
             latestCategories = mapping.keys,
             requiresApiKey = json,
-            requiresResolution = json,
+            requiresResolution = json || options.resolveDetails,
+            minimumDelay = options.delaySeconds.seconds,
         ),
         preferImdb = options.imdbArea != null,
         factory = { client, enabled, config ->
@@ -146,6 +150,7 @@ internal abstract class TrackerProvider(
     }
 
     protected fun categoryFor(id: Int?, requested: Category?): Category? = when {
+        !options.filter && ids.size == 1 -> ids.keys.first()
         requested == null || requested == Category.ALL -> byId[id]
         id == null || id in ids[requested].orEmpty() -> requested
         else -> byId[id]
@@ -158,12 +163,11 @@ internal abstract class TrackerProvider(
 
     final override suspend fun search(query: TorrentQuery): ProviderResult {
         val imdb = if (SearchParam.IMDB_ID in searchParams) normalizeImdbId(query.imdbId) else null
-        if (imdb == null && ((SearchParam.TMDB_ID in searchParams && (query.tmdbId ?: 0) > 0) ||
-                (SearchParam.TVDB_ID in searchParams && (query.tvdbId ?: 0) > 0))) {
-            return load(query, query.searchText().orEmpty(), null)
-        }
-        val text = imdb ?: query.searchText() ?: return invalid()
-        return load(query, text, imdb?.let { options.imdbArea ?: 1 })
+        if (imdb != null) return load(query, imdb, options.imdbArea ?: 1)
+        val hasId = (SearchParam.TMDB_ID in searchParams && (query.tmdbId ?: 0) > 0) ||
+            (SearchParam.TVDB_ID in searchParams && (query.tvdbId ?: 0) > 0)
+        val text = query.searchText() ?: if (hasId) "" else return invalid()
+        return load(query, text, null)
     }
 
     private suspend fun load(query: TorrentQuery, text: String, area: Int?): ProviderResult {
