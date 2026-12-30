@@ -99,3 +99,26 @@ internal class JsonListing(
         return items.takeIf { array.isEmpty() || it.isNotEmpty() }
     }
 }
+
+internal fun member(
+    name: String,
+    display: String,
+    addresses: List<String>,
+    endpoint: Endpoint,
+    results: Results,
+    downloads: Set<torrentsearch.DownloadType> = setOf(torrentsearch.DownloadType.TORRENT_FILE),
+    categories: Map<Category, String> = emptyMap(),
+    language: String = "en-US",
+    access: torrentsearch.ProviderAccess = torrentsearch.ProviderAccess.PRIVATE,
+    aliases: Set<String> = emptySet(),
+    legacyHosts: Set<String> = emptySet(),
+    detail: Detail? = null,
+    login: LoginForm? = null,
+    pageSize: Int = 100,
+    auth: MemberAuth = cookieAccount,
+    ratio: Double? = null,
+    seedMinutes: Int? = null,
+) = discovery(
+    name, display, addresses, endpoint, results, downloads, categories, language, access, aliases,
+    legacyHosts, detail, login, pageSize, auth = auth, ratio = ratio, seedMinutes = seedMinutes,
+)
