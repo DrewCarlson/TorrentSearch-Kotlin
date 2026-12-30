@@ -109,7 +109,7 @@ internal val memberWebSites = listOf(
             "/browse.php", "search",
             category = "c#",
             fields = mapOf("search_where" to "0", "status" to "1", "orderby" to "added", "sort" to "desc"),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("search_where" to "3"),
         ),
         WebListing(
             "tr", "a[href^='details.php']",
@@ -171,7 +171,7 @@ internal val memberWebSites = listOf(
                 "d" to "DESC",
                 "list" to "1",
             ),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("type" to "2"),
             charset = LegacyCharset.LATIN,
         ),
         WebListing(
@@ -282,7 +282,7 @@ internal val memberWebSites = listOf(
             "/browse", "search",
             category = "category[]",
             fields = mapOf("s_alapjan" to "7", "s_sorrend" to "desc"),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("imdb" to "1"),
         ),
         WebListing(
             "div.torrent_row, div.torrent_details", "a.box_name_a > span",
@@ -319,7 +319,7 @@ internal val memberWebSites = listOf(
         seedMinutes = 2880,
     ),
     member(
-        "dimeadozen", "DimeADozen", listOf("http://www.dimeadozen.org"),
+        "dimeadozen", "DimeADozen", listOf("https://www.dimeadozen.org"),
         memberSearch(
             "/torrents-browse.php", "search",
             fields = mapOf("incldead" to "1", "searchscope" to "1"),
@@ -517,7 +517,7 @@ internal val memberWebSites = listOf(
             "/GT_torrents/GT_ajax_search.php", "filename",
             page = "page",
             zeroBased = true,
-            imdb = true,
+            imdb = true, imdbKey = "description",
             referer = "/",
         ),
         WebListing(
@@ -909,7 +909,7 @@ internal val memberWebSites = listOf(
                 "type" to "DESC",
                 "redir" to "False",
             ),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("searchin" to "descr"),
         ),
         WebListing(
             "div.bgPreview", "a[href^='/podrobnosti/']",
@@ -1000,7 +1000,7 @@ internal val memberWebSites = listOf(
             "/torrents.php", "mire",
             category = "kivalasztott_tipus[]",
             fields = mapOf("miben" to "name", "tipus" to "all_own", "submit.x" to "1", "submit.y" to "1"),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("miben" to "imdb"),
         ),
         WebListing(
             ".box_torrent", "div[class^='torrent_txt'] > a",
@@ -1045,7 +1045,7 @@ internal val memberWebSites = listOf(
                 "time" to "0",
                 "details" to "title",
             ),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("details" to "all"),
             charset = LegacyCharset.LATIN,
         ),
         WebListing(
@@ -1290,7 +1290,7 @@ internal val memberWebSites = listOf(
             "/selection.php", "search",
             category = "scat[]",
             fields = mapOf("blah" to "0", "orderby" to "added", "sort" to "desc"),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("blah" to "3"),
         ),
         WebListing(
             "div.selection_wrap", "a[href^='details.php?id=']",
@@ -1443,7 +1443,7 @@ internal val memberWebSites = listOf(
     ),
     member(
         "torrenting", "Torrenting", listOf("https://torrenting.com"),
-        memberSearch("/t", "q", fields = mapOf("qf" to "ti"), imdb = true),
+        memberSearch("/t", "q", fields = mapOf("qf" to "ti"), imdb = true, imdbFields = mapOf("qf" to "adv")),
         WebListing(
             "tr", "a[href^='/t/']",
             file = "a[href^='/download.php/']",
@@ -1554,7 +1554,7 @@ internal val memberWebSites = listOf(
                 "sort" to "id",
                 "order" to "desc",
             ),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("blah" to "1"),
         ),
         WebListing(
             "tr", "a[href^='torrents-details.php?id=']",

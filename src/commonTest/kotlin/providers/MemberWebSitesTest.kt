@@ -243,11 +243,43 @@ class MemberWebSitesTest {
         detail = """<button class="border-success" onclick="go('download.php?id=7')"></button>""",
     )
 
-    @Test fun siteTorrentHeaven() = checkSite(
-        "torrent-heaven", "/browse.php", "search",
-        table("""<td><a href='details.php?id=7' title='Example'>Example</a></td>""", table = "class=mainouter"),
-        detail = """<a href='download.php?id=7'></a>""",
-    )
+    @Test fun siteTorrentHeaven() = runTest {
+        val server = TestServer {
+            when (it.url.encodedPath) {
+                "/browse.php" -> respond(table("<td><a href='details.php?id=7'>Example</a></td>", table = "class=mainouter"))
+                "/comment.php" -> respond("ok")
+                else -> respond("<a href='download.php?id=7'></a>")
+            }
+        }
+        val site = assertNotNull(BuiltInProviders.find("torrent-heaven"))
+        assertTrue(site.requiresThanksComment)
+        val missing = site.create(server.client, config)
+        val item = missing.search(TorrentQuery("Example")).success().torrents.single()
+        assertIs<ResolveResult.Error>(missing.resolve(listOf(item)))
+        assertEquals(1, server.urls.size)
+        val approved = ProviderConfig(cookies = config.cookies, allowTrackerThanks = true, trackerThanksComment = "Thank you")
+        val provider = site.create(server.client, approved)
+        val result = provider.resolve(listOf(item, item))
+        assertEquals(2, result.torrents.size)
+        val post = server.requests.single { it.method == HttpMethod.Post }
+        assertEquals("/comment.php", post.url.encodedPath)
+        val fields = parseQueryString(post.body.toByteArray().decodeToString())
+        assertEquals("7", fields["tid"])
+        assertEquals("Thank you", fields["text"])
+    }
+
+    @Test fun kinozalMagnet() = runTest {
+        val hash = "0123456789abcdef0123456789abcdef01234567"
+        val server = TestServer {
+            if (it.url.encodedPath == "/browse.php") respond(table("<td class='nam'><a href='/details.php?id=7'>Example</a></td>"))
+            else respond("<ul><li>Hash $hash</li></ul>")
+        }
+        val provider = BuiltInProviders.create("kinozal-magnet", server.client, config)
+        val item = provider.search(TorrentQuery("Example")).success().torrents.single()
+        val ready = provider.resolve(listOf(item)).torrents.single()
+        assertEquals("/get_srv_details.php", server.urls.last().encodedPath)
+        assertEquals("magnet:?xt=urn:btih:$hash", ready.magnetUrl)
+    }
 
     @Test fun siteTotheglory2fa() = checkSite(
         "totheglory2fa", "/browse.php", "search_field",

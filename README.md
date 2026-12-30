@@ -152,13 +152,29 @@ token in `ProviderConfig.apiKey`.
 
 For sites requiring a PIN or CSRF token, use `ProviderCredentials.pin` or `csrfToken`.
 Use HTTPS for account credentials. The catalog lists only HTTP addresses for 3D Torrents,
-Drugari, Fényárnyék, KinoRun and Korsar. The library tries HTTPS by default for these five
-sites and never automatically downgrades to HTTP.
+DimeADozen, Drugari, Fényárnyék, HDRoute, KinoRun, Korsar and Red Star Torrent.
+The library tries HTTPS by default for these sites and never automatically downgrades to HTTP.
 
 When `ProviderDefinition.requiresTrackerThanks` is true, the site records thanks on the
 account before it releases a file. Search never sends thanks. Only enable
 `ProviderConfig(allowTrackerThanks = true, cookies = accountCookies)` for an account
 that has agreed to this action. Pass only the selected releases to `resolve`.
+When `requiresThanksComment` is true (Torrent Heaven), resolution also requires
+`trackerThanksComment`. The tracker receives the text you supply as an account comment.
+
+The 146 additional sites are disabled by default. See their
+[JSON](src/commonMain/kotlin/providers/MemberApiSites.kt),
+[browse](src/commonMain/kotlin/providers/MemberBrowseSites.kt),
+[web](src/commonMain/kotlin/providers/MemberWebSites.kt),
+[custom API](src/commonMain/kotlin/providers/CustomApiSites.kt) and
+[custom web](src/commonMain/kotlin/providers/CustomWebSites.kt) profiles for request details.
+`postman-api`, `hellashut` and `kinozal-magnet` select alternate routes.
+`pwtorrents`, `totheglory`, `fappaizuri` and `trezzor` share their respective
+session-based definitions. Use existing account cookies for interactive login flows.
+
+For FileList, supply a username and passkey. For HDBits, supply a username and API key.
+PassThePopcorn takes its API user as `username`. GazelleGames requires both an API key
+and a passkey. Postman requires a client configured for I2P.
 
 ```kotlin
 val api = BuiltInProviders.create(

@@ -273,7 +273,7 @@ internal val memberBrowseSites = listOf(
             "/browse.php", "search",
             category = "c#",
             fields = mapOf("onlytitle" to "yes", "sort" to "added", "d" to "DESC"),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("onlytitle" to ""),
             charset = LegacyCharset.CENTRAL,
         ),
         WebListing(
@@ -335,7 +335,7 @@ internal val memberBrowseSites = listOf(
                 "sort" to "2",
                 "type" to "desc",
             ),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("blah" to "1"),
             charset = LegacyCharset.CENTRAL,
         ),
         WebListing(
@@ -365,7 +365,7 @@ internal val memberBrowseSites = listOf(
             "/browse.php", "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "added", "type" to "desc"),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("Lysing" to "1"),
         ),
         WebListing(
             "tr", "a.br-title",
@@ -406,7 +406,7 @@ internal val memberBrowseSites = listOf(
                 "sort" to "4",
                 "type" to "desc",
             ),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("blah" to "1"),
         ),
         WebListing(
             "tr", "a[href^='details.php?id=']",
@@ -470,7 +470,7 @@ internal val memberBrowseSites = listOf(
             "/browse.php", "search",
             category = "c#",
             fields = mapOf("hae" to "1", "incldead" to "1", "sort" to "1", "type" to "desc"),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("hae" to "4"),
         ),
         WebListing(
             "tr", "a[href^='/details/']",
@@ -553,12 +553,12 @@ internal val memberBrowseSites = listOf(
         ratio = 1.0,
     ),
     member(
-        "hdroute", "HDRoute", listOf("http://hdroute.org"),
+        "hdroute", "HDRoute", listOf("https://hdroute.org"),
         memberSearch(
             "/browse.php", "s",
             category = "c#",
             fields = mapOf("dp" to "0", "add" to "0", "or" to "1", "action" to "s"),
-            imdb = true,
+            imdb = true, imdbKey = "imdb",
         ),
         WebListing(
             "dl", "div.torrent_title",
@@ -657,7 +657,7 @@ internal val memberBrowseSites = listOf(
                 "sort" to "added",
                 "d" to "DESC",
             ),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("search_type" to "imdb"),
             charset = LegacyCharset.LATIN,
         ),
         WebListing(
@@ -703,12 +703,42 @@ internal val memberBrowseSites = listOf(
         ratio = 1.0,
     ),
     member(
+        "kinozal-magnet", "Kinozal (M)", listOf("https://kinozal.me", "https://kinozal.guru"),
+        memberSearch(
+            "/browse.php", "s",
+            fields = mapOf(
+                "c" to "0",
+                "g" to "0",
+                "v" to "0",
+                "d" to "0",
+                "w" to "0",
+                "t" to "0",
+                "f" to "0",
+            ),
+            charset = LegacyCharset.CYRILLIC,
+        ),
+        WebListing(
+            "tr", "td.nam a[href^='/details.php?']",
+            stats = ListingStats("td:nth-child(4)", "td:nth-child(5)", "td:nth-child(6)"),
+        ),
+        setOf(MAGNET),
+        auth = MemberAuth(hashOnly = true),
+        detail = Detail("li:first-child", hashText = true, target = {
+            it.replace("details.php?", "get_srv_details.php?action=2&")
+        }),
+        access = ProviderAccess.SEMI_PRIVATE,
+        language = "ru-RU",
+        login = passwordLogin,
+        legacyHosts = setOf("kinozal-tv.appspot.com", "kinozal.tv", "kinozal-guru.appspot.com"),
+        ratio = 1.0,
+    ),
+    member(
         "linkomanija", "LinkoManija", listOf("https://www.linkomanija.net"),
         memberSearch(
             "/browse.php", "search",
             category = "c#",
             fields = mapOf("incldead" to "1", "sort" to "added", "d" to "DESC"),
-            imdb = true,
+            imdb = true, imdbFields = mapOf("searchindesc" to "1"),
         ),
         WebListing(
             "tr", "a[href^='details?']",
@@ -899,7 +929,7 @@ internal val memberBrowseSites = listOf(
         ratio = 0.7,
     ),
     member(
-        "redstartorrent", "Red Star Torrent", listOf("http://rstorrent.org.pl"),
+        "redstartorrent", "Red Star Torrent", listOf("https://rstorrent.org.pl"),
         memberSearch(
             "/browse.php", "search",
             category = "c#",
@@ -1013,7 +1043,10 @@ internal val memberBrowseSites = listOf(
             selector = "form[action='takelogin.php']",
             useAction = true,
         ),
-        detail = Detail("a[href^='download.php?id='], a[href^='downloadv1.php?id=']"),
+        detail = Detail(
+            "a[href^='download.php?id='], a[href^='downloadv1.php?id=']",
+            thanksPath = "/comment.php", comment = true,
+        ),
         categories = mapOf(
             MOVIES to "129,123,130,10,111,125,143,118",
             TV to "132,139",

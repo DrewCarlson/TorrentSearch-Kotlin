@@ -8,6 +8,46 @@ import kotlin.test.*
 
 class MemberSearchTest {
     @Test
+    fun imdbSearchOverridesTitleMode() = runTest {
+        val server = serverWith("No results")
+        val config = ProviderConfig(cookies = listOf("sid=user"))
+        val site = BuiltInProviders.create("karagarga", server.client, config)
+        site.search(TorrentQuery(imdbId = "tt1234567")).success()
+        val fields = server.urls.single().parameters
+        assertEquals(listOf("imdb"), fields.getAll("search_type"))
+        assertEquals("tt1234567", fields["search"])
+    }
+
+    @Test
+    fun tmdbSearchWithoutTitle() = runTest {
+        val server = serverWith("""{"items":[]}""")
+        val site = BuiltInProviders.create("flood", server.client, ProviderConfig(apiKey = "key"))
+        site.search(TorrentQuery(tmdbId = 123)).success()
+        assertEquals(listOf("123"), server.urls.single().parameters.getAll("tmdb_id"))
+    }
+
+    @Test
+    fun torrentDayCategorySelection() = runTest {
+        val server = serverWith("[]")
+        val config = ProviderConfig(cookies = listOf("sid=user"))
+        val site = BuiltInProviders.create("torrentday", server.client, config)
+        site.search(TorrentQuery("Example", Category.GAMES)).success()
+        assertEquals("10;4;18;8;9;q=Example", server.urls.single().encodedQuery)
+    }
+
+    @Test
+    fun alternateLoginsShareDefinitions() {
+        for ((alias, name) in mapOf(
+            "pwtorrents" to "pwtorrents2fa",
+            "totheglory" to "totheglory2fa",
+            "fappaizuri" to "fappaizuri2fa",
+            "trezzor" to "trezzorcookie",
+        )) {
+            assertSame(assertNotNull(BuiltInProviders.find(name)), BuiltInProviders.find(alias))
+        }
+    }
+
+    @Test
     fun scopedApiCredentialsAndMalformedRows() = runTest {
         val definition = discovery(
             "test", "Test", listOf("https://site.example"), memberSearch(category = "cat[]"),

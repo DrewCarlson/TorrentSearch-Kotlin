@@ -43,7 +43,20 @@ public class ProviderConfig(
     public val challengeSolver: ChallengeSolver? = null,
     /** Permit a tracker to record thanks when resolving a selected download. */
     public val allowTrackerThanks: Boolean,
+    /** Exact text to post on trackers requiring a comment, only with [allowTrackerThanks]. */
+    public val trackerThanksComment: String?,
 ) {
+    public constructor(
+        credentials: ProviderCredentials = ProviderCredentials(),
+        baseUrl: String? = null,
+        apiKey: String? = null,
+        cookies: List<String> = emptyList(),
+        userAgent: String? = null,
+        timeout: Duration = 30.seconds,
+        challengeSolver: ChallengeSolver? = null,
+        allowTrackerThanks: Boolean,
+    ) : this(credentials, baseUrl, apiKey, cookies, userAgent, timeout, challengeSolver, allowTrackerThanks, null)
+
     public constructor() : this(ProviderCredentials())
 
     public constructor(

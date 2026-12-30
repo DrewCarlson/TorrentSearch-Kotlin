@@ -65,6 +65,7 @@ public final class torrentsearch/ProviderDefinition {
 	public final fun getPreferImdb ()Z
 	public final fun getProtocol ()Ltorrentsearch/models/Protocol;
 	public final fun getRequiredCredentials ()Ljava/util/Set;
+	public final fun getRequiresThanksComment ()Z
 	public final fun getRequiresTrackerThanks ()Z
 	public final fun getResultsPerPage ()I
 	public final fun getSearchParams ()Ljava/util/Map;
@@ -221,6 +222,8 @@ public final class torrentsearch/models/ProviderConfig {
 	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAllowTrackerThanks ()Z
 	public final fun getApiKey ()Ljava/lang/String;
@@ -229,6 +232,7 @@ public final class torrentsearch/models/ProviderConfig {
 	public final fun getCookies ()Ljava/util/List;
 	public final fun getCredentials ()Ltorrentsearch/models/ProviderCredentials;
 	public final fun getTimeout-UwyO8pc ()J
+	public final fun getTrackerThanksComment ()Ljava/lang/String;
 	public final fun getUserAgent ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }

@@ -2,6 +2,8 @@ package torrentsearch.providers
 
 import io.ktor.http.*
 import kotlinx.serialization.json.*
+import torrentsearch.DownloadType
+import torrentsearch.ProviderAccess
 import torrentsearch.internal.*
 import torrentsearch.models.*
 import torrentsearch.models.CredentialField.*
@@ -9,6 +11,8 @@ import torrentsearch.models.CredentialField.*
 internal class MemberAuth(
     val required: Set<CredentialField> = cookieFields,
     val header: String? = null,
+    val userHeader: String? = null,
+    val basic: Boolean = false,
     val bearer: Boolean = false,
     val downloadHeader: Boolean = false,
     val downloadReferer: String? = null,
@@ -42,15 +46,22 @@ internal fun memberSearch(
     referer: String? = null,
     post: Boolean = false,
     imdb: Boolean = false,
+    imdbFields: Map<String, String> = emptyMap(),
+    imdbKey: String? = null,
     page: String? = null,
     zeroBased: Boolean = false,
     cookie: String? = null,
 ) = Endpoint(
     path, query, category, page, charset = charset, referer = referer, post = post, imdb = imdb, cookie = cookie,
 ) { request ->
-    append(query, request.text)
+    if (request.imdb && imdbKey != null) {
+        append(imdbKey, if (imdbKey == "imdb") request.text.removePrefix("tt") else request.text)
+    } else append(query, request.text)
     if (category != null) categories(category, request.category)
     fields.forEach { (key, value) -> append(key, value) }
+    if (request.imdb) imdbFields.forEach { (key, value) ->
+        if (value.isEmpty()) remove(key) else set(key, value)
+    }
     if (page != null) append(page, (if (zeroBased) request.page - 1 else request.page).toString())
 }
 
@@ -107,10 +118,10 @@ internal fun member(
     addresses: List<String>,
     endpoint: Endpoint,
     results: Results,
-    downloads: Set<torrentsearch.DownloadType> = setOf(torrentsearch.DownloadType.TORRENT_FILE),
+    downloads: Set<DownloadType> = setOf(DownloadType.TORRENT_FILE),
     categories: Map<Category, String> = emptyMap(),
     language: String = "en-US",
-    access: torrentsearch.ProviderAccess = torrentsearch.ProviderAccess.PRIVATE,
+    access: ProviderAccess = ProviderAccess.PRIVATE,
     aliases: Set<String> = emptySet(),
     legacyHosts: Set<String> = emptySet(),
     detail: Detail? = null,

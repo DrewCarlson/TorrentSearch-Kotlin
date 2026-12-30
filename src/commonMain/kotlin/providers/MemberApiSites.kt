@@ -79,7 +79,7 @@ internal val memberApiSites = listOf(
     ),
     member(
         "amigosshare", "Amigos Share Club", listOf("https://amigos-share.club"),
-        Endpoint("/api/v1/torrents", "q", category = "categories[]", imdb = true) {
+        Endpoint("/api/v1/torrents", "q", category = "categories[]", imdb = true, tmdb = "tmdb") {
             categories("categories[]", it.category)
             append("q", if (it.imdb) "" else it.text)
             if (it.imdb) append("imdb", it.text)
@@ -181,7 +181,7 @@ internal val memberApiSites = listOf(
     ),
     member(
         "flood", "Flood", listOf("https://flood.st"),
-        Endpoint("/api/torrents", "name", imdb = true) {
+        Endpoint("/api/torrents", "name", imdb = true, tmdb = "tmdb_id") {
             append("name", if (it.imdb) "" else it.text)
             it.query.season?.let { value -> append("show_season_number", value.toString()) }
             it.query.episode?.let { value -> append("show_episode_number", value.toString()) }
@@ -251,7 +251,14 @@ internal val memberApiSites = listOf(
             "items",
             size = "size_bytes",
             date = "added_at",
-            discount = { when (it.int("sp_state")) { 2, 4 -> 0.0; 5, 6 -> 0.5; 7 -> 0.3; else -> 1.0 } },
+            discount = {
+                when (it.int("sp_state")) {
+                    2, 4 -> 0.0
+                    5, 6 -> 0.5
+                    7 -> 0.3
+                    else -> 1.0
+                }
+            },
         ) { _, id ->
             "/torrents/$id" to "/download.php?id=$id"
         },
@@ -441,7 +448,7 @@ internal val memberApiSites = listOf(
     ),
     member(
         "ultrabits-api", "Ultrabits (API)", listOf("https://ultrabits.org"),
-        Endpoint("/v1/jackett/search", "q", category = "cat", imdb = true) {
+        Endpoint("/v1/jackett/search", "q", category = "cat", imdb = true, tmdb = "tmdbid") {
             append("q", if (it.imdb) "" else it.text)
             append("apikey", it.key)
             categories("cat", it.category)
@@ -481,7 +488,7 @@ internal val memberApiSites = listOf(
     ),
     member(
         "v3x", "V3X", listOf("https://api.v3x.club"),
-        Endpoint("/indexer/search", "q", category = "cat") {
+        Endpoint("/indexer/search", "q", category = "cat", tmdb = "tmdbid") {
             append("apikey", it.key)
             append("q", it.text)
             categories("cat", it.category)

@@ -21,6 +21,8 @@ public class ProviderDefinition internal constructor(
     /** Accepted alternatives to the primary credentials, for example a signed-in session. */
     public val alternativeCredentials: List<Set<CredentialField>> = emptyList(),
     public val requiresTrackerThanks: Boolean = false,
+    /** Resolving a file requires an explicit [ProviderConfig.trackerThanksComment]. */
+    public val requiresThanksComment: Boolean = false,
     public val resultsPerPage: Int = 100,
     public val protocol: Protocol = Protocol.TORRENT,
     public val access: ProviderAccess = ProviderAccess.UNKNOWN,

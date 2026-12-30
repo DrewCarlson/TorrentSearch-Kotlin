@@ -337,6 +337,9 @@ public abstract class BaseTorrentProvider(
     /** Hides the key of the account in messages. */
     protected fun hideSecrets(text: String): String {
         var message = session.redact(text, apiKey, passkey, session.tokens.value)
+        config.trackerThanksComment?.takeIf { it.isNotBlank() }?.let {
+            message = message.replace(it, "***").replace(it.encodeURLQueryComponent(), "***")
+        }
         config.credentials.csrfToken?.takeIf { it.isNotBlank() }?.let { message = message.replace(it, "***") }
         config.credentials.pin?.takeIf { it.isNotBlank() }?.let { message = message.replace(it, "***") }
         pageCharset?.let { charset ->

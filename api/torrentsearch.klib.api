@@ -238,6 +238,7 @@ final class torrentsearch.models/ProviderConfig { // torrentsearch.models/Provid
     constructor <init>() // torrentsearch.models/ProviderConfig.<init>|<init>(){}[0]
     constructor <init>(kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String? = ..., kotlin.time/Duration = ..., torrentsearch/ChallengeSolver? = ...) // torrentsearch.models/ProviderConfig.<init>|<init>(kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.time.Duration;torrentsearch.ChallengeSolver?){}[0]
     constructor <init>(torrentsearch.models/ProviderCredentials = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String? = ..., kotlin.time/Duration = ..., torrentsearch/ChallengeSolver? = ..., kotlin/Boolean) // torrentsearch.models/ProviderConfig.<init>|<init>(torrentsearch.models.ProviderCredentials;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.time.Duration;torrentsearch.ChallengeSolver?;kotlin.Boolean){}[0]
+    constructor <init>(torrentsearch.models/ProviderCredentials = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String? = ..., kotlin.time/Duration = ..., torrentsearch/ChallengeSolver? = ..., kotlin/Boolean, kotlin/String?) // torrentsearch.models/ProviderConfig.<init>|<init>(torrentsearch.models.ProviderCredentials;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.time.Duration;torrentsearch.ChallengeSolver?;kotlin.Boolean;kotlin.String?){}[0]
     constructor <init>(torrentsearch.models/ProviderCredentials, kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String? = ..., kotlin.time/Duration = ..., torrentsearch/ChallengeSolver? = ...) // torrentsearch.models/ProviderConfig.<init>|<init>(torrentsearch.models.ProviderCredentials;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.time.Duration;torrentsearch.ChallengeSolver?){}[0]
 
     final val allowTrackerThanks // torrentsearch.models/ProviderConfig.allowTrackerThanks|{}allowTrackerThanks[0]
@@ -254,6 +255,8 @@ final class torrentsearch.models/ProviderConfig { // torrentsearch.models/Provid
         final fun <get-credentials>(): torrentsearch.models/ProviderCredentials // torrentsearch.models/ProviderConfig.credentials.<get-credentials>|<get-credentials>(){}[0]
     final val timeout // torrentsearch.models/ProviderConfig.timeout|{}timeout[0]
         final fun <get-timeout>(): kotlin.time/Duration // torrentsearch.models/ProviderConfig.timeout.<get-timeout>|<get-timeout>(){}[0]
+    final val trackerThanksComment // torrentsearch.models/ProviderConfig.trackerThanksComment|{}trackerThanksComment[0]
+        final fun <get-trackerThanksComment>(): kotlin/String? // torrentsearch.models/ProviderConfig.trackerThanksComment.<get-trackerThanksComment>|<get-trackerThanksComment>(){}[0]
     final val userAgent // torrentsearch.models/ProviderConfig.userAgent|{}userAgent[0]
         final fun <get-userAgent>(): kotlin/String? // torrentsearch.models/ProviderConfig.userAgent.<get-userAgent>|<get-userAgent>(){}[0]
 
@@ -606,6 +609,8 @@ final class torrentsearch/ProviderDefinition { // torrentsearch/ProviderDefiniti
         final fun <get-protocol>(): torrentsearch.models/Protocol // torrentsearch/ProviderDefinition.protocol.<get-protocol>|<get-protocol>(){}[0]
     final val requiredCredentials // torrentsearch/ProviderDefinition.requiredCredentials|{}requiredCredentials[0]
         final fun <get-requiredCredentials>(): kotlin.collections/Set<torrentsearch.models/CredentialField> // torrentsearch/ProviderDefinition.requiredCredentials.<get-requiredCredentials>|<get-requiredCredentials>(){}[0]
+    final val requiresThanksComment // torrentsearch/ProviderDefinition.requiresThanksComment|{}requiresThanksComment[0]
+        final fun <get-requiresThanksComment>(): kotlin/Boolean // torrentsearch/ProviderDefinition.requiresThanksComment.<get-requiresThanksComment>|<get-requiresThanksComment>(){}[0]
     final val requiresTrackerThanks // torrentsearch/ProviderDefinition.requiresTrackerThanks|{}requiresTrackerThanks[0]
         final fun <get-requiresTrackerThanks>(): kotlin/Boolean // torrentsearch/ProviderDefinition.requiresTrackerThanks.<get-requiresTrackerThanks>|<get-requiresTrackerThanks>(){}[0]
     final val resultsPerPage // torrentsearch/ProviderDefinition.resultsPerPage|{}resultsPerPage[0]

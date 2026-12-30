@@ -171,6 +171,7 @@ private fun ProviderConfig?.withUserAgent(default: String): ProviderConfig {
     return ProviderConfig(
         credentials = config.credentials,
         allowTrackerThanks = config.allowTrackerThanks,
+        trackerThanksComment = config.trackerThanksComment,
         baseUrl = config.baseUrl,
         apiKey = config.apiKey,
         cookies = config.cookies,

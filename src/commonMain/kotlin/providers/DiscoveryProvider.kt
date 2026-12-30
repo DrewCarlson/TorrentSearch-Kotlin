@@ -2,6 +2,7 @@ package torrentsearch.providers
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.basicAuth
 import io.ktor.http.*
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -22,7 +23,6 @@ internal class Lookup(
     val key: String,
     val passkey: String,
     val user: String,
-    val secret: String,
     val query: TorrentQuery,
 ) {
     val offset: Long get() = (page - 1L) * limit
@@ -37,10 +37,13 @@ internal class Endpoint(
     val category: String? = null,
     val page: String? = null,
     val post: Boolean = false,
+    val ajax: Boolean = false,
+    val follow: ((String) -> List<String>)? = null,
     val cookie: String? = null,
     val minimumLength: Int = 1,
     val key: String? = null,
     val imdb: Boolean = false,
+    val tmdb: String? = null,
     val charset: LegacyCharset? = null,
     val referer: String? = null,
     val route: Lookup.() -> String = { path },
@@ -56,7 +59,9 @@ internal class Detail(
     val intermediate: String? = null,
     val titlePrefix: String? = null,
     val target: ((String) -> String)? = null,
+    val tokenPath: String? = null,
     val thanksPath: String? = null,
+    val comment: Boolean = false,
     val extract: ((String) -> String?)? = null,
 )
 
@@ -109,6 +114,7 @@ internal fun discovery(
         endpoint.page?.let { put(PAGE, it) }
         endpoint.key?.let { put(TOKEN, it) }
         if (endpoint.imdb) put(IMDB_ID, endpoint.query)
+        endpoint.tmdb?.let { put(TMDB_ID, it) }
     }
     val credentials = when {
         login?.pinField != null -> accountFields + CredentialField.PIN
@@ -134,6 +140,7 @@ internal fun discovery(
         requiredCredentials = credentials,
         alternativeCredentials = if (login == null) emptyList() else listOf(cookieFields),
         requiresTrackerThanks = detail?.thanksPath != null,
+        requiresThanksComment = detail?.comment == true,
         preferImdb = endpoint.imdb,
         factory = { client, enabled, config ->
             DiscoveryProvider(this, enabled, config, client, endpoint, results, detail, auth,
@@ -182,12 +189,15 @@ internal class DiscoveryProvider(
         ) return login()
         val request = Lookup(
             text, query.page, pageSize(query.limit), categories[query.category].orEmpty(), area != 0,
-            apiKey.orEmpty(), passkey.orEmpty(), username.orEmpty(), password.orEmpty(), query,
+            apiKey.orEmpty(), passkey.orEmpty(), username.orEmpty(), query,
         )
         val target = baseUrl + endpoint.route(request)
         val json = endpoint.json?.invoke(request)
-        fun HttpRequestBuilder.prepare() {
-            url.takeFrom(target)
+        fun HttpRequestBuilder.prepare(address: String = target) {
+            url.takeFrom(address)
+            if (auth?.basic == true) basicAuth(request.user, request.passkey)
+            if (auth?.userHeader != null) headers[auth.userHeader] = request.user
+            if (endpoint.ajax) headers["X-Requested-With"] = "XMLHttpRequest"
             endpoint.referer?.let { headers[HttpHeaders.Referrer] = baseUrl + it }
             endpoint.cookie?.let { extra ->
                 val cookies = headers[HttpHeaders.Cookie]
@@ -195,7 +205,7 @@ internal class DiscoveryProvider(
             }
             if (auth?.header != null) headers[auth.header] = auth.value(request.key)
         }
-        val fields = parameters { endpoint.fields(this, request) }
+        val fields = if (json == null) parameters { endpoint.fields(this, request) } else Parameters.Empty
         val (body, error) = when {
             json != null -> httpPostJson(client, json.toString()) { prepare() }
             endpoint.post -> httpPostForm(client, fields) { prepare() }
@@ -210,7 +220,18 @@ internal class DiscoveryProvider(
             }
         }
         if (body == null) return error!!
-        val items = with(results) { parse(body, request) } ?: return when {
+        val pages = endpoint.follow?.invoke(body).orEmpty()
+        val items = if (pages.isEmpty()) with(results) { parse(body, request) } else {
+            val releases = mutableListOf<TorrentDescription>()
+            for (path in pages.distinct().take(5)) {
+                val (page, failure) = httpGet(client) { prepare(baseUrl + path) }
+                if (page == null) return failure!!
+                releases.addAll(with(results) { parse(page, request) } ?: return unexpected())
+                if (releases.size >= request.limit) break
+            }
+            releases
+        }
+        if (items == null) return when {
             options.login != null && body.contains("type=\"password\"", true) -> login()
             else -> unexpected()
         }
@@ -249,7 +270,8 @@ internal class DiscoveryProvider(
             else -> buildPublicMagnet(digest, title)
         }
         val download = if (file == supplied) null else link(file)
-        val details = if (detail == null) link(info) else origin.localLink(info)?.toString() ?: return null
+        val details = if (detail == null || detail.tokenPath != null) link(info)
+            else origin.localLink(info)?.toString() ?: return null
         if (detail == null && uri == null && download == null) return null
         return TorrentDescription(name, title) {
             this.protocol = this@DiscoveryProvider.protocol
@@ -269,6 +291,7 @@ internal class DiscoveryProvider(
         if (torrent.provider != name) return null
         val url = torrent.torrentUrl ?: torrent.nzbUrl ?: return null
         if (access == ProviderAccess.PUBLIC) return DownloadRequest(url)
+        if (auth?.website != null && url.startsWith(auth.website + "/")) return DownloadRequest(url)
         val target = origin.localLink(url) ?: return null
         if (target.segments.any { it == ".." || '/' in it || '\\' in it }) return null
         if (auth == null && !target.encodedPath.contains("/download/")) return null
@@ -278,6 +301,7 @@ internal class DiscoveryProvider(
             }
             if (auth?.downloadHeader == true && auth.header != null) {
                 put(auth.header, auth.value(apiKey ?: return null))
+                if (auth.userHeader != null) put(auth.userHeader, username ?: return null)
             }
             auth?.downloadReferer?.let { put(HttpHeaders.Referrer, baseUrl + it) }
         }
@@ -285,6 +309,20 @@ internal class DiscoveryProvider(
     }
 
     override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult = resolveDownloads(torrents) { item ->
+        if (detail?.tokenPath != null) {
+            val id = item.id?.toLongOrNull() ?: return@resolveDownloads null to unexpected()
+            val header = auth?.header ?: return@resolveDownloads null to unexpected()
+            val key = apiKey ?: return@resolveDownloads null to login()
+            val (response, error) = httpPostForm(client, Parameters.Empty) {
+                url.takeFrom(baseUrl + detail.tokenPath)
+                url.parameters.append("id", id.toString())
+                headers[header] = key
+            }
+            if (response == null) return@resolveDownloads null to error
+            val file = (parseJson(response) as? JsonObject)?.text("data") ?: return@resolveDownloads null to unexpected()
+            val target = link(file) ?: return@resolveDownloads null to unexpected()
+            return@resolveDownloads item.toBuilder().apply { torrentUrl = target }.build() to null
+        }
         val details = origin.localLink(item.infoUrl)
         if (detail == null || details == null) return@resolveDownloads null to unexpected()
         if (options.login != null) ensureLogin(client, options.login)?.let { return@resolveDownloads null to it }
@@ -293,7 +331,16 @@ internal class DiscoveryProvider(
                 return@resolveDownloads null to ProviderResult.Error.InvalidQueryError(name, "Tracker thanks require opt-in")
             }
             val id = details.parameters["id"]?.toLongOrNull() ?: return@resolveDownloads null to unexpected()
-            val (_, failure) = httpGet(client) {
+            val (_, failure) = if (detail.comment) {
+                val text = config.trackerThanksComment?.takeIf { it.isNotBlank() }
+                    ?: return@resolveDownloads null to ProviderResult.Error.InvalidQueryError(name, "Missing thanks comment")
+                httpPostForm(client, parameters {
+                    append("action", "add")
+                    append("tid", id.toString())
+                    append("text", text)
+                    append("submit", "Opslaan")
+                }) { url.takeFrom(baseUrl + detail.thanksPath) }
+            } else httpGet(client) {
                 url.takeFrom(baseUrl + detail.thanksPath)
                 url.parameters.append("id", id.toString())
             }
@@ -333,7 +380,7 @@ internal class DiscoveryProvider(
             when {
                 detail.hashText || detail.hashApi != null -> {
                     hash = normalizeInfoHash(value)
-                    magnetUrl = buildPublicMagnet(value, title)
+                    magnetUrl = if (auth?.hashOnly == true) "magnet:?xt=urn:btih:$hash" else buildPublicMagnet(value, title)
                 }
                 value.startsWith("magnet:?") -> {
                     hash = findInfoHash(value) ?: return@resolveDownloads null to unexpected()
