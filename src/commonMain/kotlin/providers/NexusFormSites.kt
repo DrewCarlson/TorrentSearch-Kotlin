@@ -1,5 +1,6 @@
 package torrentsearch.providers
 
+import torrentsearch.ProviderAccess
 import torrentsearch.models.Category.*
 
 private val loginFields = mapOf("logout" to "", "securelogin" to "", "ssl" to "true", "trackerssl" to "true")
@@ -296,6 +297,7 @@ internal val nexusFormSites = listOf(
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "nethd", "NetHD",
+        access = ProviderAccess.SEMI_PRIVATE,
         addresses = listOf("https://nethd.org"),
         categories = mapOf(
             MOVIES to listOf(401),

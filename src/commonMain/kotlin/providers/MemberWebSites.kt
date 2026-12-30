@@ -454,6 +454,7 @@ internal val memberWebSites = listOf(
             "eztv.abcproxy.org",
             "eztv.unblockit.download",
         ),
+        serviceId = "eztv",
     ),
     member(
         "fanoin", "FANO.IN", listOf("https://www.fano.in"),
@@ -964,6 +965,7 @@ internal val memberWebSites = listOf(
         ),
         categories = mapOf(OTHER to ""),
         legacyHosts = setOf("forums.mvgroup.org"),
+        serviceId = "mvgroup",
     ),
     member(
         "mvgroupmain", "MVGroup Main", listOf("https://forums.mvgroup.org"),
@@ -993,6 +995,7 @@ internal val memberWebSites = listOf(
         ),
         categories = mapOf(OTHER to ""),
         legacyHosts = setOf("forums.mvgroup.org"),
+        serviceId = "mvgroup",
     ),
     member(
         "ncore", "nCore", listOf("https://ncore.pro"),

@@ -131,6 +131,46 @@ Hosts shared by multiple protocols require `findByHost(host, protocol)`. For exa
 Each definition includes a stable lowercase ID, categories, authentication requirements,
 supported searches, paging and download methods. An empty language set means unknown.
 
+Persist `ProviderDefinition.id` to reopen the same route. Use `serviceId` and
+`BuiltInProviders.routesFor(serviceId)` to group related routes, including the torrent
+and Usenet versions of AnimeTosho. A shared hostname alone does not group services.
+
+`findByHost` returns null for ambiguous hosts. For imports, `candidatesByHost` lists
+all exact matches, current addresses first. `resolveByHost` prefers current addresses
+within the requested protocol. An explicit provider ID or alias must match the host.
+Other supplied hints must agree. Ties return null. Pass a hostname without a URL scheme,
+port or path.
+
+```kotlin
+val routes = BuiltInProviders.candidatesByHost("kinozal.me", Protocol.TORRENT)
+val selected = BuiltInProviders.resolveByHost(
+    "kinozal.me", protocol = Protocol.TORRENT, download = DownloadType.MAGNET,
+)
+val forum = BuiltInProviders.resolveByHost("forums.mvgroup.org", searchPath = "/forumtracker.php")
+```
+
+Use `authenticationOptions` to present complete sign-in choices. Each option exposes
+`credentials` for full use, `searchCredentials` for searches alone, the account's
+`access` level and the corresponding `searchPath`. `optionalCredentials` lists
+extra fields such as the optional NZBIndex key. `authenticationFor(config)` checks
+which fields are present without attempting a login. It prefers an API key, then
+session cookies, then a password login. On a shared host, supplying account credentials
+to `resolveByHost` prevents an incomplete login from silently selecting a public route.
+
+```kotlin
+val site = requireNotNull(BuiltInProviders.find("13city"))
+val config = ProviderConfig(apiKey = token)
+val query = TorrentQuery { content = "Example" }
+val searchable = site.authenticationFor(config, searchOnly = true) != null && site.canSearch(query)
+val readyToDownload = site.authenticationFor(config) != null
+```
+
+`canSearch(query)` checks the query separately from the account. Use
+`supportedIds(SearchMode.EPISODE)` to discover which IDs work without a title.
+The other modes are `MOVIE`, `SHOW` and `DAILY`. `categoryFiltering(category, latest)`
+distinguishes server filtering, local filtering, an accepted category with no filter,
+and an unsupported category. For example, The Pirate Bay filters latest results locally.
+
 Enable additional sites by name. Use a separate API key for each account.
 
 ```kotlin

@@ -116,6 +116,13 @@ internal fun classic(
             if (public && login != null) add(accountFields)
             if (xmlApi) add(setOf(API_KEY))
         },
+        downloadOnly = if (feed == Feed.RAR_PASSKEY) setOf(PASSKEY) else emptySet(),
+        apiSearchPath = if (xmlApi) "/api.php" else null,
+        localCategories = when (route.filter) {
+            CategoryFilter.SINGLE, CategoryFilter.CAT -> categories.filterValues { ',' in it }.keys
+            CategoryFilter.NONE -> if (categories.size > 1) categories.keys else emptySet()
+            else -> emptySet()
+        },
         requiresTrackerThanks = layout?.thanks != null,
         capabilities = ProviderCapabilities(
             searchParams = params.keys + setOf(SEASON, EPISODE, YEAR, AIR_DATE),

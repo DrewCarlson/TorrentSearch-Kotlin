@@ -4,7 +4,7 @@ import torrentsearch.ProviderDefinition
 import torrentsearch.models.*
 
 internal abstract class SiteProvider(
-    definition: ProviderDefinition,
+    protected val definition: ProviderDefinition,
     enabled: Boolean,
     config: ProviderConfig,
 ) : BaseTorrentProvider(enabled, config) {

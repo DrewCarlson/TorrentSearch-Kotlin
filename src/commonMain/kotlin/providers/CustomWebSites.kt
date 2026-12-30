@@ -145,7 +145,7 @@ internal val customWebSites = listOf(
     ),
     member(
         "norbits", "NorBits", listOf("https://norbits.net"),
-        Endpoint("/browse.php", "search", imdb = true) {
+        Endpoint("/browse.php", "search", imdbKey = "imdbsearch") {
             append(if (it.imdb) "imdbsearch" else "search", it.text)
             append("incldead", "1")
             append("fullsearch", "0")
@@ -161,7 +161,7 @@ internal val customWebSites = listOf(
     ),
     member(
         "pixelhd", "PiXELHD", listOf("https://pixelhd.me"),
-        Endpoint("/torrents.php", "groupname", imdb = true) {
+        Endpoint("/torrents.php", "groupname", imdbKey = "imdbid") {
             append(if (it.imdb) "imdbid" else "groupname", it.text)
             append("order_by", "time")
             append("order_way", "desc")

@@ -13,12 +13,12 @@ import kotlinx.serialization.json.JsonObject
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
+import torrentsearch.SearchMode
 import torrentsearch.internal.*
 import torrentsearch.models.*
 
 private const val MOVIES = "2000,2010,2020,2030,2040,2045,2050,2060"
 private const val TV = "5000,5020,5030,5040,5045,5050,5060,5070,5080"
-private val SHOW_CATEGORIES = setOf(Category.TV, Category.ANIME, Category.DOCUMENTARIES)
 private val MOVIE_CATEGORIES = setOf(Category.ALL, Category.MOVIES, Category.VIDEO)
 
 internal val standardCategories = mapOf(
@@ -98,6 +98,7 @@ internal fun znabDefinition(
     languages: Set<String> = emptySet(),
     aliases: Set<String> = emptySet(),
     options: ZnabOptions = ZnabOptions(),
+    serviceId: String = name.lowercase(),
 ): ProviderDefinition {
     require(path.startsWith('/') && '?' !in path && '#' !in path)
     val params = buildMap {
@@ -116,6 +117,15 @@ internal fun znabDefinition(
             put(SearchParam.EPISODE, "ep")
         }
         if (options.year) put(SearchParam.YEAR, "year")
+    }
+    val movieIds = buildSet {
+        if (options.movieImdb) add(SearchParam.IMDB_ID)
+        if (supportsTmdb) add(SearchParam.TMDB_ID)
+    }
+    val showIds = buildSet {
+        if (supportsShowImdb) add(SearchParam.IMDB_ID)
+        if (options.tvdb) add(SearchParam.TVDB_ID)
+        if (supportsTmdb && options.showTmdb) add(SearchParam.TMDB_ID)
     }
     val mapping = categories.toMap()
     return ProviderDefinition(
@@ -148,10 +158,20 @@ internal fun znabDefinition(
             hasLatestPages = options.feeds.isEmpty(),
             requiresApiKey = requiresApiKey,
         ),
+        serviceId = serviceId,
+        optionalCredentials = if (!requiresApiKey && options.key != KeyLocation.NONE) {
+            setOf(CredentialField.API_KEY)
+        } else emptySet(),
+        movieCategories = MOVIE_CATEGORIES,
+        movieSearch = movieIds,
+        showSearch = showIds,
+        episodeSearch = if (options.episodes) showIds else emptySet(),
+        localCategories = if (options.localFilter) mapping.keys else emptySet(),
+        serverCategories = if (options.filterCategories || options.feeds.isNotEmpty()) mapping.keys else emptySet(),
         preferImdb = options.movieImdb || supportsShowImdb,
         showsRequireTvdb = options.tvdb && !supportsShowImdb,
         legacyHosts = legacyHosts.toSet(),
-        factory = { client, enabled, config -> ZnabProvider(this, client, enabled, config, options, supportsShowImdb) },
+        factory = { client, enabled, config -> ZnabProvider(this, client, enabled, config, options) },
     )
 }
 
@@ -161,7 +181,6 @@ internal class ZnabProvider(
     enabled: Boolean,
     config: ProviderConfig,
     private val options: ZnabOptions,
-    private val showImdb: Boolean,
 ) : SiteProvider(definition, enabled, config) {
     override val baseUrl = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath)
 
@@ -194,10 +213,11 @@ internal class ZnabProvider(
         val season = query.season
         val airDate = query.airDate
         val tvdbId = query.tvdbId?.takeIf { it > 0 }
-        val isShow = season != null || airDate != null || tvdbId != null || query.category in SHOW_CATEGORIES
+        val media = definition.idSearchMode(query)
+        val isShow = media != null && media != SearchMode.MOVIE
+        val ids = media?.let(definition::supportedIds).orEmpty()
         val imdbId = normalizeImdbId(query.imdbId)?.let { if (options.fullImdb) it else it.removePrefix("tt") }
         val tmdbId = query.tmdbId?.takeIf { it > 0 && SearchParam.TMDB_ID in searchParams }
-        val movie = query.category == null || query.category in MOVIE_CATEGORIES
         val mode = when {
             options.searchOnly -> "search"
             isShow -> "tvsearch"
@@ -209,9 +229,9 @@ internal class ZnabProvider(
             isShow -> buildMap {
                 put("t", mode)
                 when {
-                    tvdbId != null && options.tvdb -> put("tvdbid", tvdbId.toString())
-                    imdbId != null && showImdb -> put("imdbid", imdbId)
-                    tmdbId != null && options.showTmdb -> put("tmdbid", tmdbId.toString())
+                    tvdbId != null && SearchParam.TVDB_ID in ids -> put("tvdbid", tvdbId.toString())
+                    imdbId != null && SearchParam.IMDB_ID in ids -> put("imdbid", imdbId)
+                    tmdbId != null && SearchParam.TMDB_ID in ids -> put("tmdbid", tmdbId.toString())
                     text != null -> {
                         if (options.textSearch && season == null && airDate == null) put("t", "search")
                         put("q", text)
@@ -228,8 +248,8 @@ internal class ZnabProvider(
                     query.episode?.let { put("ep", it.toString()) }
                 }
             }
-            imdbId != null && options.movieImdb && movie -> mapOf("t" to mode, searchParams.getValue(SearchParam.IMDB_ID) to imdbId)
-            tmdbId != null && movie -> mapOf("t" to mode, searchParams.getValue(SearchParam.TMDB_ID) to tmdbId.toString())
+            imdbId != null && SearchParam.IMDB_ID in ids -> mapOf("t" to mode, searchParams.getValue(SearchParam.IMDB_ID) to imdbId)
+            tmdbId != null && SearchParam.TMDB_ID in ids -> mapOf("t" to mode, searchParams.getValue(SearchParam.TMDB_ID) to tmdbId.toString())
             text != null -> buildMap {
                 put("t", if (query.category == Category.MOVIES && !options.textSearch) mode else "search")
                 if (options.year && query.year != null) {

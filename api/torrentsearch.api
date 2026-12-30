@@ -1,5 +1,7 @@
 public final class torrentsearch/BuiltInProviders {
 	public static final field INSTANCE Ltorrentsearch/BuiltInProviders;
+	public final fun candidatesByHost (Ljava/lang/String;Ltorrentsearch/models/Protocol;)Ljava/util/List;
+	public static synthetic fun candidatesByHost$default (Ltorrentsearch/BuiltInProviders;Ljava/lang/String;Ltorrentsearch/models/Protocol;ILjava/lang/Object;)Ljava/util/List;
 	public final fun create (Ljava/lang/String;Lio/ktor/client/HttpClient;Ltorrentsearch/models/ProviderConfig;Z)Ltorrentsearch/TorrentProvider;
 	public static synthetic fun create$default (Ltorrentsearch/BuiltInProviders;Ljava/lang/String;Lio/ktor/client/HttpClient;Ltorrentsearch/models/ProviderConfig;ZILjava/lang/Object;)Ltorrentsearch/TorrentProvider;
 	public final fun find (Ljava/lang/String;)Ltorrentsearch/ProviderDefinition;
@@ -7,6 +9,19 @@ public final class torrentsearch/BuiltInProviders {
 	public final fun findByHost (Ljava/lang/String;Ltorrentsearch/models/Protocol;)Ltorrentsearch/ProviderDefinition;
 	public final fun getDefinitions ()Ljava/util/List;
 	public final fun getNames ()Ljava/util/List;
+	public final fun resolveByHost (Ljava/lang/String;Ltorrentsearch/models/Protocol;Ljava/lang/String;Ltorrentsearch/DownloadType;Ltorrentsearch/models/ProviderConfig;Ljava/lang/String;)Ltorrentsearch/ProviderDefinition;
+	public static synthetic fun resolveByHost$default (Ltorrentsearch/BuiltInProviders;Ljava/lang/String;Ltorrentsearch/models/Protocol;Ljava/lang/String;Ltorrentsearch/DownloadType;Ltorrentsearch/models/ProviderConfig;Ljava/lang/String;ILjava/lang/Object;)Ltorrentsearch/ProviderDefinition;
+	public final fun routesFor (Ljava/lang/String;)Ljava/util/List;
+}
+
+public final class torrentsearch/CategoryFiltering : java/lang/Enum {
+	public static final field LOCAL Ltorrentsearch/CategoryFiltering;
+	public static final field NONE Ltorrentsearch/CategoryFiltering;
+	public static final field SERVER Ltorrentsearch/CategoryFiltering;
+	public static final field UNSUPPORTED Ltorrentsearch/CategoryFiltering;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ltorrentsearch/CategoryFiltering;
+	public static fun values ()[Ltorrentsearch/CategoryFiltering;
 }
 
 public final class torrentsearch/ChallengeRequest {
@@ -46,13 +61,29 @@ public final class torrentsearch/ProviderAccess : java/lang/Enum {
 	public static fun values ()[Ltorrentsearch/ProviderAccess;
 }
 
+public final class torrentsearch/ProviderAuthentication {
+	public final fun accepts (Ltorrentsearch/models/ProviderConfig;Z)Z
+	public static synthetic fun accepts$default (Ltorrentsearch/ProviderAuthentication;Ltorrentsearch/models/ProviderConfig;ZILjava/lang/Object;)Z
+	public final fun getAccess ()Ltorrentsearch/ProviderAccess;
+	public final fun getCredentials ()Ljava/util/Set;
+	public final fun getSearchCredentials ()Ljava/util/Set;
+	public final fun getSearchPath ()Ljava/lang/String;
+}
+
 public final class torrentsearch/ProviderDefinition {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ltorrentsearch/models/ProviderCapabilities;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;Ljava/util/List;ZZILtorrentsearch/models/Protocol;Ltorrentsearch/ProviderAccess;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ZZZZZLjava/lang/String;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;ILjava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function4;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun authenticationFor (Ltorrentsearch/models/ProviderConfig;Z)Ltorrentsearch/ProviderAuthentication;
+	public static synthetic fun authenticationFor$default (Ltorrentsearch/ProviderDefinition;Ltorrentsearch/models/ProviderConfig;ZILjava/lang/Object;)Ltorrentsearch/ProviderAuthentication;
+	public final fun canSearch (Ltorrentsearch/models/TorrentQuery;)Z
+	public final fun categoryFiltering (Ltorrentsearch/models/Category;Z)Ltorrentsearch/CategoryFiltering;
+	public static synthetic fun categoryFiltering$default (Ltorrentsearch/ProviderDefinition;Ltorrentsearch/models/Category;ZILjava/lang/Object;)Ltorrentsearch/CategoryFiltering;
 	public final fun create (Lio/ktor/client/HttpClient;Ltorrentsearch/models/ProviderConfig;Z)Ltorrentsearch/TorrentProvider;
 	public static synthetic fun create$default (Ltorrentsearch/ProviderDefinition;Lio/ktor/client/HttpClient;Ltorrentsearch/models/ProviderConfig;ZILjava/lang/Object;)Ltorrentsearch/TorrentProvider;
 	public final fun getAccess ()Ltorrentsearch/ProviderAccess;
 	public final fun getAddresses ()Ljava/util/List;
 	public final fun getAliases ()Ljava/util/Set;
 	public final fun getAlternativeCredentials ()Ljava/util/List;
+	public final fun getAuthenticationOptions ()Ljava/util/List;
 	public final fun getCapabilities ()Ltorrentsearch/models/ProviderCapabilities;
 	public final fun getCategories ()Ljava/util/Map;
 	public final fun getDisplayName ()Ljava/lang/String;
@@ -61,7 +92,9 @@ public final class torrentsearch/ProviderDefinition {
 	public final fun getId ()Ljava/lang/String;
 	public final fun getLanguages ()Ljava/util/Set;
 	public final fun getLegacyHosts ()Ljava/util/Set;
+	public final fun getMinimumQueryLength ()I
 	public final fun getName ()Ljava/lang/String;
+	public final fun getOptionalCredentials ()Ljava/util/Set;
 	public final fun getPreferImdb ()Z
 	public final fun getProtocol ()Ltorrentsearch/models/Protocol;
 	public final fun getRequiredCredentials ()Ljava/util/Set;
@@ -70,9 +103,21 @@ public final class torrentsearch/ProviderDefinition {
 	public final fun getResultsPerPage ()I
 	public final fun getSearchParams ()Ljava/util/Map;
 	public final fun getSearchPath ()Ljava/lang/String;
+	public final fun getServiceId ()Ljava/lang/String;
 	public final fun getSharedLatest ()Z
 	public final fun getShowsRequireTvdb ()Z
 	public final fun isSample ()Z
+	public final fun supportedIds (Ltorrentsearch/SearchMode;)Ljava/util/Set;
+}
+
+public final class torrentsearch/SearchMode : java/lang/Enum {
+	public static final field DAILY Ltorrentsearch/SearchMode;
+	public static final field EPISODE Ltorrentsearch/SearchMode;
+	public static final field MOVIE Ltorrentsearch/SearchMode;
+	public static final field SHOW Ltorrentsearch/SearchMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ltorrentsearch/SearchMode;
+	public static fun values ()[Ltorrentsearch/SearchMode;
 }
 
 public abstract interface class torrentsearch/TorrentProvider {

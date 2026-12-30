@@ -53,7 +53,7 @@ internal fun memberSearch(
     cookie: String? = null,
 ) = Endpoint(
     path, query, category, page, fixedPageSize = page != null, charset = charset, referer = referer,
-    post = post, imdb = imdb, cookie = cookie,
+    post = post, imdbKey = if (imdb) imdbKey ?: query else null, cookie = cookie,
 ) { request ->
     if (request.imdb && imdbKey != null) {
         append(imdbKey, if (imdbKey == "imdb") request.text.removePrefix("tt") else request.text)
@@ -134,7 +134,9 @@ internal fun member(
     auth: MemberAuth = cookieAccount,
     ratio: Double? = null,
     seedMinutes: Int? = null,
+    serviceId: String = name.lowercase(),
 ) = discovery(
     name, display, addresses, endpoint, results, downloads, categories, language, access, aliases,
     legacyHosts, detail, login, pageSize, auth = auth, ratio = ratio, seedMinutes = seedMinutes,
+    serviceId = serviceId,
 )

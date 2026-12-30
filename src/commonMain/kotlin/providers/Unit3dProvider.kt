@@ -96,6 +96,10 @@ internal fun unit3dDefinition(
             latestCategories = mapping.keys,
             requiresApiKey = true,
         ),
+        episodeSearch = if (options.episodes) params.keys.intersect(
+            setOf(SearchParam.IMDB_ID, SearchParam.TVDB_ID, SearchParam.TMDB_ID),
+        ) else emptySet(),
+        dailySearch = emptySet(),
         preferImdb = options.ids,
         factory = { client, enabled, config -> Unit3dProvider(this, client, enabled, config, useBearerToken, options) },
     )

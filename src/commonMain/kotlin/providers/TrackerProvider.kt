@@ -64,6 +64,7 @@ internal fun tracker(
     language: String = "zh-CN",
     legacyHosts: Set<String> = emptySet(),
     aliases: Set<String> = emptySet(),
+    access: ProviderAccess = ProviderAccess.PRIVATE,
 ): ProviderDefinition {
     val json = format == TrackerFormat.NEXUS_JSON
     val params = buildMap {
@@ -86,7 +87,8 @@ internal fun tracker(
         legacyHosts = legacyHosts,
         aliases = if (json) setOf("$name-api", "$displayName (API)") else aliases,
         languages = setOf(language),
-        access = ProviderAccess.PRIVATE,
+        access = access,
+        downloadOnly = if (json) setOf(CredentialField.PASSKEY) else emptySet(),
         downloads = setOf(DownloadType.TORRENT_FILE),
         searchPath = options.path ?: format.path,
         searchParams = params,

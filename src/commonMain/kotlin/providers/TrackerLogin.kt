@@ -5,6 +5,7 @@ import io.ktor.client.plugins.cookies.cookies
 import io.ktor.http.*
 import kotlinx.coroutines.sync.withLock
 import torrentsearch.internal.parseHtml
+import torrentsearch.isSessionCookie
 import torrentsearch.models.ProviderResult
 
 internal class LoginForm(
@@ -36,7 +37,7 @@ private val scriptKey = Regex("""stKey\s*:\s*["']([^"']+)["']""")
 
 internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: LoginForm?): ProviderResult.Error? {
     val account = currentSession
-    if (account.cookies.any { it.substringAfter('=', "").isNotBlank() }) return null
+    if (account.cookies.any { it.isSessionCookie() }) return null
     val username = account.username
     val password = account.password
     fun refused() = ProviderResult.Error.LoginRefused(name, "Sign in to $name or supply session cookies")
@@ -48,7 +49,7 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
         var userField = form.user
         var passwordField = form.password
         if (form.pinField != null) {
-            fields[form.pinField] = loginPin?.takeIf { it.isNotEmpty() } ?: return@withLock refused()
+            fields[form.pinField] = loginPin?.takeIf { it.isNotBlank() } ?: return@withLock refused()
         }
         if (form.page != null) {
             val (html, error) = loginPage(client, form.page)

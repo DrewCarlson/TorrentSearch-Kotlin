@@ -99,7 +99,7 @@ internal val customApiSites = listOf(
     ),
     member(
         "beyondhd", "BeyondHD", listOf("https://beyond-hd.me"),
-        Endpoint("/api/torrents/", "search", category = "categories", page = "page", fixedPageSize = true, imdb = true, route = {
+        Endpoint("/api/torrents/", "search", category = "categories", page = "page", fixedPageSize = true, imdbKey = "imdb_id", route = {
             "/api/torrents/" + key.encodeURLPathPart()
         }, json = {
             buildJsonObject {
@@ -218,7 +218,7 @@ internal val customApiSites = listOf(
     ),
     member(
         "m-team---tp", "M-Team - TP", listOf("https://api.m-team.cc"),
-        Endpoint("/api/torrent/search", "keyword", category = "categories", page = "pageNumber", imdb = true, json = {
+        Endpoint("/api/torrent/search", "keyword", category = "categories", page = "pageNumber", imdbKey = "imdb", json = {
             buildJsonObject {
                 put("mode", if (query.category == XXX) "adult" else "normal")
                 putJsonArray("categories") {
@@ -289,7 +289,7 @@ internal val customApiSites = listOf(
     ),
     member(
         "nebulance", "Nebulance", listOf("https://nebulance.io"),
-        Endpoint("/api.php", "release", page = "page", key = "api_key", imdb = true) {
+        Endpoint("/api.php", "release", page = "page", key = "api_key", imdbKey = "imdb") {
             append("action", "search")
             append("age", ">0")
             if (!it.latest) append(if (it.imdb) "imdb" else "release", it.text)
@@ -372,7 +372,7 @@ internal val customApiSites = listOf(
     ),
     member(
         "torrentsyndikat", "TorrentSyndikat", listOf("https://torrent-syndikat.org"),
-        Endpoint("/api_9djWe8Tb2NE3p6opyqnh/v1/browse.php", "searchstring", key = "apikey", imdb = true) {
+        Endpoint("/api_9djWe8Tb2NE3p6opyqnh/v1/browse.php", "searchstring", key = "apikey", imdbKey = "imdbId") {
             append("limit", "50")
             append("ponly", "false")
             if (!it.latest) append(if (it.imdb) "imdbId" else "searchstring", it.text)

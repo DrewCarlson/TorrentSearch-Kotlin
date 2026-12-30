@@ -79,7 +79,7 @@ internal val memberApiSites = listOf(
     ),
     member(
         "amigosshare", "Amigos Share Club", listOf("https://amigos-share.club"),
-        Endpoint("/api/v1/torrents", "q", category = "categories[]", imdb = true, tmdb = "tmdb") {
+        Endpoint("/api/v1/torrents", "q", category = "categories[]", imdbKey = "imdb", tmdb = "tmdb") {
             categories("categories[]", it.category)
             append("q", if (it.imdb) "" else it.text)
             if (it.imdb) append("imdb", it.text)
@@ -181,7 +181,7 @@ internal val memberApiSites = listOf(
     ),
     member(
         "flood", "Flood", listOf("https://flood.st"),
-        Endpoint("/api/torrents", "name", imdb = true, tmdb = "tmdb_id") {
+        Endpoint("/api/torrents", "name", imdbKey = "imdb_id", tmdb = "tmdb_id") {
             append("name", if (it.imdb) "" else it.text)
             it.query.season?.let { value -> append("show_season_number", value.toString()) }
             it.query.episode?.let { value -> append("show_episode_number", value.toString()) }
@@ -235,6 +235,7 @@ internal val memberApiSites = listOf(
         legacyHosts = setOf("hellashut.de"),
         ratio = 1.0,
         seedMinutes = 14400,
+        serviceId = "hellashut",
     ),
     member(
         "hqmusic", "HQMusic", listOf("https://tracker.hqmusic.info"),
@@ -301,7 +302,7 @@ internal val memberApiSites = listOf(
     ),
     member(
         "polishtracker-api", "PolishTracker (API)", listOf("https://api.pte.nu"),
-        Endpoint("/api/v3/torrents", "search", category = "cat[]", imdb = true) {
+        Endpoint("/api/v3/torrents", "search", category = "cat[]", imdbKey = "imdb_id") {
             append("search", if (it.imdb) "" else it.text)
             append("page_size", "100")
             if (it.imdb) append("imdb_id", it.text.removePrefix("tt"))
@@ -357,7 +358,7 @@ internal val memberApiSites = listOf(
     ),
     member(
         "swarmazon-api", "Swarmazon (API)", listOf("https://swarmazon.club"),
-        Endpoint("/api/search.php", "filter", imdb = true) {
+        Endpoint("/api/search.php", "filter", imdbKey = "media_ref") {
             append("api_key", it.key)
             append("filter", if (it.imdb) "" else it.text)
             if (it.imdb) append("media_ref", it.text)
@@ -448,7 +449,7 @@ internal val memberApiSites = listOf(
     ),
     member(
         "ultrabits-api", "Ultrabits (API)", listOf("https://ultrabits.org"),
-        Endpoint("/v1/jackett/search", "q", category = "cat", imdb = true, tmdb = "tmdbid") {
+        Endpoint("/v1/jackett/search", "q", category = "cat", imdbKey = "imdbid", tmdb = "tmdbid") {
             append("q", if (it.imdb) "" else it.text)
             append("apikey", it.key)
             categories("cat", it.category)
@@ -547,5 +548,6 @@ internal val memberApiSites = listOf(
         setOf(MAGNET, TORRENT_FILE),
         access = ProviderAccess.SEMI_PRIVATE,
         auth = MemberAuth(setOf(API_KEY), "X-Postman-Token", downloadHeader = true),
+        serviceId = "postman",
     ),
 )

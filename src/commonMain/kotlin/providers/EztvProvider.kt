@@ -49,6 +49,7 @@ internal object EztvSite {
         categories = categories,
         enabledByDefault = true,
         preferImdb = true,
+        movieSearch = emptySet(),
         factory = { client, enabled, config -> EztvProvider(client, enabled, config) },
     )
 }

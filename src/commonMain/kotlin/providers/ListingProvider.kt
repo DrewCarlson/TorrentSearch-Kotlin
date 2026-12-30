@@ -3,6 +3,7 @@ package torrentsearch.providers
 import io.ktor.client.HttpClient
 import io.ktor.http.*
 import ktsoup.KtSoupElement
+import torrentsearch.CategoryFiltering
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
@@ -107,8 +108,10 @@ internal class ListingProvider(
     override suspend fun fetch(query: TorrentQuery, text: String, area: Int, ids: List<Int>): ProviderResult {
         authenticate()?.let { return it }
         val fields = route.parameters(text, ids, query.page, area != 0)
-        val headers = if (route.csrf) mapOf("X-CSRF-Token" to (config.credentials.csrfToken ?: return login()))
-            else emptyMap()
+        val headers = if (route.csrf) {
+            val token = config.credentials.csrfToken?.takeIf { it.isNotBlank() } ?: return login()
+            mapOf("X-CSRF-Token" to token)
+        } else emptyMap()
         val (html, error) = browse(fields, headers)
         if (html == null) return error!!
         return parseHtml(html).use { doc ->
@@ -119,11 +122,7 @@ internal class ListingProvider(
                     return@use unexpected()
                 }
             }
-            val localFilter = when (route.filter) {
-                CategoryFilter.SINGLE, CategoryFilter.CAT -> ids.size > 1
-                CategoryFilter.NONE -> ids.isNotEmpty() && categories.size > 2
-                else -> false
-            }
+            val localFilter = definition.categoryFiltering(query.category ?: Category.ALL) == CategoryFiltering.LOCAL
             val items = matches.asSequence()
                 .filter { !localFilter || it.providerCategory?.toIntOrNull() in ids }
                 .distinctBy { it.id }
@@ -173,7 +172,8 @@ internal class ListingProvider(
         return TorrentDescription(
             provider = name, title = title, id = direct?.parameters?.get("id") ?: id,
             infoUrl = info.toString(), torrentUrl = direct?.takeUnless { listing.deferred }?.toString(),
-            magnetUrl = magnet?.takeUnless { listing.deferred }, isPrivate = !public,
+            magnetUrl = magnet?.takeUnless { listing.deferred },
+            isPrivate = !public || hasCookies || currentSession.formCookies.isNotEmpty(),
             hash = normalizeInfoHash(id) ?: magnet?.let(::findInfoHash),
             category = categoryFor(category, requested), providerCategory = category?.toString(),
             size = size?.toLongOrNull() ?: size?.let(::parseSize) ?: parseSize(row.textContent()),

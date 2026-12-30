@@ -69,6 +69,17 @@ class ClassicSitesTest {
         assertNull(ready.magnetUrl)
     }
 
+    @Test
+    fun optionalAccountsMarkSignedInReleasesPrivate() = runTest {
+        for (name in listOf("newstudio", "noname-club")) {
+            val server = serverWith(forum(name))
+            val site = BuiltInProviders.create(name, server.client, cookie)
+            val item = site.search(TorrentQuery("Example")).success().torrents.single()
+            assertEquals(true, item.isPrivate)
+            assertEquals("sid=member", site.downloadRequest(item)?.headers?.get(HttpHeaders.Cookie))
+        }
+    }
+
     private fun forum(name: String): String {
         val topic = when (name) {
             "toloka", "uatorrent", "uztracker" -> "t7"

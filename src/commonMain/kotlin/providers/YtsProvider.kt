@@ -53,6 +53,7 @@ internal object YtsSite {
         resultsPerPage = 50,
         enabledByDefault = true,
         preferImdb = true,
+        showSearch = emptySet(),
         factory = { client, enabled, config -> YtsProvider(client, enabled, config) },
     )
 }

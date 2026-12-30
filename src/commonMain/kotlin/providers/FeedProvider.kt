@@ -17,9 +17,9 @@ internal class FeedProvider(
     client: HttpClient,
     route: SearchRoute,
     private val feed: Feed,
-    xmlApi: Boolean,
+    private val xmlApi: Boolean,
 ) : ClassicProvider(definition, enabled, config, options, categories, client, route) {
-    private val xml = xmlApi && apiKey != null
+    private val xml get() = xmlApi && apiKey != null
     private val thx = feed == Feed.THX || feed == Feed.THX_ITEMS
     private val download = "$baseUrl/api/v1/torrents/download/"
 

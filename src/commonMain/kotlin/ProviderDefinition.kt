@@ -1,11 +1,47 @@
 package torrentsearch
 
 import io.ktor.client.HttpClient
+import torrentsearch.internal.normalizeImdbId
 import torrentsearch.models.*
+import torrentsearch.models.CredentialField.*
+import torrentsearch.models.SearchParam.*
 
 public enum class ProviderAccess { PUBLIC, SEMI_PRIVATE, PRIVATE, UNKNOWN }
 
 public enum class DownloadType { MAGNET, TORRENT_FILE, NZB }
+
+public enum class CategoryFiltering { UNSUPPORTED, NONE, SERVER, LOCAL }
+
+public enum class SearchMode { MOVIE, SHOW, EPISODE, DAILY }
+
+/** One complete sign-in option. No credential values are stored here. */
+public class ProviderAuthentication internal constructor(
+    public val credentials: Set<CredentialField>,
+    public val searchCredentials: Set<CredentialField>,
+    public val access: ProviderAccess,
+    public val searchPath: String,
+) {
+    /** Checks for supplied values without contacting the site. */
+    public fun accepts(config: ProviderConfig, searchOnly: Boolean = false): Boolean =
+        (if (searchOnly) searchCredentials else credentials).all { field ->
+            val account = config.credentials
+            when (field) {
+                API_KEY -> !config.apiKey.isNullOrBlank()
+                PASSKEY -> !account.passkey.isNullOrBlank()
+                COOKIES -> config.cookies.any { it.isSessionCookie() }
+                USERNAME -> !account.username.isNullOrBlank()
+                PASSWORD -> !account.password.isNullOrEmpty()
+                PIN -> !account.pin.isNullOrBlank()
+                CSRF_TOKEN -> !account.csrfToken.isNullOrBlank()
+            }
+        }
+}
+
+internal fun String.isSessionCookie(): Boolean =
+    substringBefore('=').isNotBlank() && substringAfter('=', "").isNotBlank()
+
+private val movieIds = setOf(IMDB_ID, TMDB_ID)
+private val showIds = movieIds + TVDB_ID
 
 /** Describes a site without creating a client or opening a session. */
 public class ProviderDefinition internal constructor(
@@ -37,12 +73,94 @@ public class ProviderDefinition internal constructor(
     /** Prefer an IMDb search over text when both are available. */
     public val preferImdb: Boolean = false,
     public val showsRequireTvdb: Boolean = false,
+    /** Routes share a service ID only when explicitly grouped. */
+    public val serviceId: String = name.lowercase(),
+    public val optionalCredentials: Set<CredentialField> = emptySet(),
+    downloadOnly: Set<CredentialField> = emptySet(),
+    apiSearchPath: String? = null,
+    public val minimumQueryLength: Int = 1,
+    private val movieCategories: Set<Category>? = null,
+    private val movieSearch: Set<SearchParam> = capabilities.searchParams.intersect(movieIds),
+    private val showSearch: Set<SearchParam> = capabilities.searchParams.intersect(showIds),
+    private val episodeSearch: Set<SearchParam> = showSearch,
+    private val dailySearch: Set<SearchParam> = episodeSearch,
+    private val localCategories: Set<Category> = emptySet(),
+    private val serverCategories: Set<Category> = if (CATEGORY in capabilities.searchParams) categories.keys else emptySet(),
+    private val localLatest: Set<Category> = localCategories,
     private val factory: ProviderDefinition.(HttpClient, Boolean, ProviderConfig) -> TorrentProvider,
 ) {
+    /** Stable ID of this specific route. */
     public val id: String = name.lowercase()
 
+    public val authenticationOptions: List<ProviderAuthentication> =
+        (listOf(requiredCredentials) + alternativeCredentials).map { fields ->
+            ProviderAuthentication(
+                fields, if (downloadOnly.isEmpty()) fields else fields - downloadOnly,
+                if (access == ProviderAccess.PUBLIC && fields.isNotEmpty()) ProviderAccess.SEMI_PRIVATE else access,
+                if (API_KEY in fields && apiSearchPath != null) apiSearchPath else searchPath,
+            )
+        }
+
+    /** Prefer an existing token or session over a password login. */
+    public fun authenticationFor(config: ProviderConfig, searchOnly: Boolean = false): ProviderAuthentication? =
+        authenticationOptions.asSequence().filter { it.accepts(config, searchOnly) }.maxByOrNull {
+            when {
+                API_KEY in it.credentials -> 3
+                COOKIES in it.credentials -> 2
+                it.credentials.isNotEmpty() -> 1
+                else -> 0
+            }
+        }
+
+    public fun categoryFiltering(category: Category, latest: Boolean = false): CategoryFiltering = when {
+        category !in (if (latest) capabilities.latestCategories else capabilities.categories) -> CategoryFiltering.UNSUPPORTED
+        category == Category.ALL -> CategoryFiltering.NONE
+        category in (if (latest) localLatest else localCategories) -> CategoryFiltering.LOCAL
+        category in serverCategories -> CategoryFiltering.SERVER
+        else -> CategoryFiltering.NONE
+    }
+
+    /** IDs accepted without a title for this kind of search. */
+    public fun supportedIds(mode: SearchMode): Set<SearchParam> = when (mode) {
+        SearchMode.MOVIE -> movieSearch
+        SearchMode.SHOW -> showSearch
+        SearchMode.EPISODE -> episodeSearch
+        SearchMode.DAILY -> dailySearch
+    }
+
+    /** Checks query eligibility independently of account configuration. */
+    public fun canSearch(query: TorrentQuery): Boolean {
+        if (query.page < 1 || (query.page > 1 && !capabilities.hasSearchPages)) return false
+        val category = query.category
+        if (category != null && category !in capabilities.categories) return false
+        val params = capabilities.searchParams
+        if (query.season != null && SEASON !in params) return false
+        if (query.airDate != null && AIR_DATE !in params) return false
+        if (QUERY in params && !query.content.isNullOrBlank()) {
+            if (minimumQueryLength == 1 || (query.searchText()?.length ?: 0) >= minimumQueryLength) return true
+        }
+        val mode = idSearchMode(query) ?: return false
+        val ids = supportedIds(mode)
+        return IMDB_ID in ids && normalizeImdbId(query.imdbId) != null ||
+            TMDB_ID in ids && (query.tmdbId ?: 0) > 0 || TVDB_ID in ids && (query.tvdbId ?: 0) > 0
+    }
+
+    internal fun idSearchMode(query: TorrentQuery): SearchMode? {
+        val category = query.category
+        return when {
+            query.airDate != null -> SearchMode.DAILY
+            query.season != null -> SearchMode.EPISODE
+            category == Category.TV || category == Category.ANIME || category == Category.DOCUMENTARIES ||
+                (query.tvdbId ?: 0) > 0 -> SearchMode.SHOW
+            QUERY !in capabilities.searchParams && Category.TV in categories -> SearchMode.SHOW
+            movieCategories != null && category != null && category !in movieCategories -> null
+            else -> SearchMode.MOVIE
+        }
+    }
+
     init {
-        require(name.isNotBlank() && displayName.isNotBlank())
+        require(name.isNotBlank() && displayName.isNotBlank() && serviceId.isNotBlank())
+        require(minimumQueryLength > 0)
         require(resultsPerPage > 0)
         require(isSample || addresses.isNotEmpty())
     }

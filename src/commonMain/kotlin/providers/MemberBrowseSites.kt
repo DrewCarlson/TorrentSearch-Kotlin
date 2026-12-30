@@ -731,6 +731,7 @@ internal val memberBrowseSites = listOf(
         login = passwordLogin,
         legacyHosts = setOf("kinozal-tv.appspot.com", "kinozal.tv", "kinozal-guru.appspot.com"),
         ratio = 1.0,
+        serviceId = "kinozal",
     ),
     member(
         "linkomanija", "LinkoManija", listOf("https://www.linkomanija.net"),

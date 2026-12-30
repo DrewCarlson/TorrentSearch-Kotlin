@@ -48,7 +48,8 @@ internal class Endpoint(
     val cookie: String? = null,
     val minimumLength: Int = 1,
     val key: String? = null,
-    val imdb: Boolean = false,
+    imdb: Boolean = false,
+    val imdbKey: String? = if (imdb) query else null,
     val tmdb: String? = null,
     val charset: LegacyCharset? = null,
     val referer: String? = null,
@@ -115,13 +116,14 @@ internal fun discovery(
     auth: MemberAuth? = null,
     ratio: Double? = null,
     seedMinutes: Int? = null,
+    serviceId: String = name.lowercase(),
 ): ProviderDefinition {
     val params = buildMap {
         put(QUERY, endpoint.query)
         endpoint.category?.let { put(CATEGORY, it) }
         endpoint.page?.let { put(PAGE, it) }
         endpoint.key?.let { put(TOKEN, it) }
-        if (endpoint.imdb) put(IMDB_ID, endpoint.query)
+        endpoint.imdbKey?.let { put(IMDB_ID, it) }
         endpoint.tmdb?.let { put(TMDB_ID, it) }
     }
     val credentials = when {
@@ -145,11 +147,16 @@ internal fun discovery(
         access = access, downloads = downloads, languages = setOf(language),
         protocol = if (DownloadType.NZB in downloads) Protocol.USENET else Protocol.TORRENT,
         aliases = aliases, legacyHosts = legacyHosts, resultsPerPage = pageSize,
+        serviceId = serviceId,
+        minimumQueryLength = endpoint.minimumLength,
+        optionalCredentials = if (endpoint.key != null && CredentialField.API_KEY !in credentials) {
+            setOf(CredentialField.API_KEY)
+        } else emptySet(),
         requiredCredentials = credentials,
         alternativeCredentials = if (login == null) emptyList() else listOf(cookieFields),
         requiresTrackerThanks = detail?.thanksPath != null,
         requiresThanksComment = detail?.comment == true,
-        preferImdb = endpoint.imdb,
+        preferImdb = endpoint.imdbKey != null,
         factory = { client, enabled, config ->
             DiscoveryProvider(this, enabled, config, client, endpoint, results, detail, auth,
                 TrackerOptions(login = login, minimumRatio = ratio, seedMinutes = seedMinutes),

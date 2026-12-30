@@ -89,6 +89,12 @@ internal fun apiTracker(
         categories = mapping,
         resultsPerPage = if (speed) 100 else 50,
         requiredCredentials = credentials,
+        localCategories = if (gazelle && !options.filter) categories.keys else emptySet(),
+        serverCategories = when {
+            !options.filter -> emptySet()
+            api.format == ApiFormat.AVISTAZ && !api.anime -> categories.filterValues { it.size == 1 }.keys
+            else -> categories.keys
+        },
         alternativeCredentials = when {
             api.auth == ApiAuth.BEARER -> listOf(setOf(API_KEY))
             options.login != null -> listOf(cookieFields)

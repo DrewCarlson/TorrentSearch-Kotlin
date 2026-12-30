@@ -28,6 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
 import torrentsearch.ChallengeRequest
 import torrentsearch.ProviderAccess
+import torrentsearch.isSessionCookie
 import torrentsearch.TorrentProvider
 import torrentsearch.USER_AGENT
 import torrentsearch.internal.findInfoHash
@@ -92,7 +93,7 @@ public abstract class BaseTorrentProvider(
     internal val currentSession: ProviderSession get() = session
     internal val userAgent: String get() = session.userAgent
     internal val cookieHeader: String get() = session.cookies.ifEmpty { session.formCookies }.joinToString("; ")
-    protected val hasCookies: Boolean get() = session.cookies.any { it.substringAfter('=', "").isNotBlank() }
+    protected val hasCookies: Boolean get() = session.cookies.any { it.isSessionCookie() }
 
     /** The key of the user's account. */
     @Volatile

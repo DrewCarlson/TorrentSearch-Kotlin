@@ -60,6 +60,7 @@ internal object PirateBaySite {
             hasSearchPages = false,
             hasLatestPages = false,
         ),
+        localLatest = categories.keys,
         searchPath = "/q.php",
         searchParams = searchParams,
         categories = categories,

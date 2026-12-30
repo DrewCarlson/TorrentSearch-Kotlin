@@ -1,5 +1,6 @@
 package torrentsearch.providers
 
+import torrentsearch.ProviderAccess
 import torrentsearch.models.Category.*
 
 internal val tsueSites = listOf(
@@ -106,6 +107,7 @@ internal val tsueSites = listOf(
     ),
     tracker(
         TrackerFormat.TSUE, "musebootlegs", "MuseBootlegs",
+        access = ProviderAccess.SEMI_PRIVATE,
         addresses = listOf("https://musebootlegs.com"),
         legacyHosts = setOf("www.musebootlegs.com"),
         categories = mapOf(

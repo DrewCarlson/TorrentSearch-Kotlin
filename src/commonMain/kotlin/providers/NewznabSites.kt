@@ -37,7 +37,7 @@ internal val newznabSites = listOf(
     newznab("althub", "altHUB", "https://api.althub.co.za", setOf(2, 3, 4, 5, 7)),
     znabDefinition(
         "animetosho-usenet", "AnimeTosho (Usenet)", listOf("https://feed.animetosho.net"), Protocol.USENET,
-        path = "/api/newznab",
+        path = "/api/newznab", serviceId = "animetosho",
         categories = mapOf(Category.ALL to "", Category.MOVIES to "2020", Category.ANIME to "5070"),
         access = ProviderAccess.PUBLIC,
         requiresApiKey = false,
