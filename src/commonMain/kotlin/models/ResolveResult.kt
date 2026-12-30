@@ -33,6 +33,14 @@ public sealed class ResolveResult {
     public sealed class Error : ResolveResult() {
         public abstract val message: String?
 
+        /** A saved release or selected file no longer has a unique match. */
+        public class Unavailable(
+            override val providerName: String,
+            override val message: String,
+        ) : Error() {
+            override val torrents: List<TorrentDescription> = emptyList()
+        }
+
         /**
          * The provider didn't answer as expected, [error] has the reason.
          * The remaining results weren't requested anymore when it would

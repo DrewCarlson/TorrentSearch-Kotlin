@@ -241,34 +241,47 @@ public class SearchResult internal constructor(
     }
 
     private suspend fun search(provider: TorrentProvider): ProviderResult {
+        val cache = providerCache?.takeIf { !query.skipCache && provider.canCacheResults }
+        if (cache != null) {
+            val page = try {
+                cache.load(provider, query.copy())
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
+                null
+            }
+            if (page != null && page.matches(provider) && provider.canCacheResults) {
+                return ProviderResult.Success(
+                    providerName = page.providerName,
+                    torrents = page.torrents,
+                    fromCache = true,
+                    page = page.page,
+                    pageSize = page.pageSize,
+                    totalTorrents = page.totalTorrents,
+                    requiresResolution = page.requiresResolution,
+                    hasMoreResults = page.hasMoreResults,
+                )
+            }
+        }
+
         val result = try {
-            loadFromCache(provider) ?: provider.search(query.copy())
+            provider.search(query.copy())
         } catch (e: Throwable) {
             currentCoroutineContext().ensureActive()
             ProviderResult.Error.UnknownError(provider.name, e.message, e)
         }
-
-        if (!query.skipCache && result is ProviderResult.Success && !result.fromCache && result.torrents.isNotEmpty()) {
-            // The results are fine, even if the cache can't store them.
+        if (cache != null && result is ProviderResult.Success && !result.fromCache &&
+            result.matches(provider) && provider.canCacheResults
+        ) {
             try {
-                providerCache?.saveResults(provider, query, result.torrents)
+                cache.save(provider, query.copy(), result)
             } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
             }
         }
         return result
     }
 
-    private fun loadFromCache(provider: TorrentProvider): ProviderResult.Success? {
-        if (query.skipCache) return null
-        val torrents = providerCache?.loadResults(provider, query) ?: return null
-        return ProviderResult.Success(
-            providerName = provider.name,
-            torrents = torrents,
-            fromCache = true,
-            page = query.page,
-            requiresResolution = torrents.any { !it.isResolved },
-            // The cache doesn't know, so the next page has to be tried.
-            hasMoreResults = torrents.isNotEmpty() && provider.capabilities.hasSearchPages,
-        )
-    }
+    private fun ProviderResult.Success.matches(provider: TorrentProvider): Boolean =
+        providerName == provider.name && page == query.page && torrents.isNotEmpty() &&
+            torrents.all { it.provider == provider.name && it.protocol == provider.protocol && it.isPrivate != true }
 }

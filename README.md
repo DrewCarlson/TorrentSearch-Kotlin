@@ -55,6 +55,23 @@ and has no latest feed. showRSS searches its own feed locally. Use `showrss` or
 
 `TorrentProvider.capabilities` has the details. Sites move, change and block clients at any time, so expect errors.
 
+## Upgrading to 1.0.0-alpha01
+
+Recompile consumers against this release. `TorrentSearch` and `TorrentProvider` implement
+`AutoCloseable`. The existing `TorrentSearch.dispose()` delegates to `close()`. A search
+owns its built-in providers and its default HTTP client. Supplying a client or custom provider
+leaves ownership with the caller.
+
+Use one client for the lifetime of the search. Each provider attaches its own credentials
+and keeps an independent cookie jar and login state. Configure a supplied client with
+`followRedirects = false`, without `HttpCookies`, global credentials or plugins that
+rewrite the destination. Requests using private sessions or POST reject automatic redirects
+before sending. Shared cookie storage is rejected on every route.
+
+Custom caches now implement suspending `load` and `save` with complete pages. Update exhaustive
+matches on `ResolveResult.Error` to handle `Unavailable` when a saved release has disappeared
+or no longer has a unique match.
+
 ## Usage
 
 ```kotlin
@@ -77,7 +94,7 @@ val result = torrentSearch.search {
 }
 
 println(result.torrents().toList())
-// [TorrentDescription(provider=Libre, title=Big Buck Bunny, magnetUrl=magnet:?xt=urn:btih:...]
+// Close torrentSearch when the application stops.
 ```
 
 Some providers may require additional requests to resolve download information for a `TorrentDescription`.
@@ -100,9 +117,12 @@ Everything a provider doesn't tell is `null`.
 
 ## A single provider
 
-Each provider can be used without `TorrentSearch`. The `HttpClient` doesn't need any plugins.
+Each provider can be used without `TorrentSearch`. Reuse one provider per account.
+Close it when removing the account or replacing its configuration. Let active operations
+finish before replacing credentials. Multiple accounts may share the same HTTP client.
 
 ```kotlin
+val httpClient = HttpClient { followRedirects = false }
 val provider = BuiltInProviders.create(
     name = "nyaa",
     httpClient = httpClient,
@@ -122,6 +142,47 @@ provider.latest(Category.ANIME, page = 1)
 ```
 
 With `TorrentSearch`, pass the same settings as `providerConfigs = mapOf("nyaa" to ProviderConfig(...))`.
+Use `torrentSearch.provider("nyaa")` to get that shared instance without enabling it for
+aggregate searches. Each search instance holds one account per route. Use standalone providers
+for multiple accounts on the same route. Calling `providers()` initializes the full catalog.
+For a settings screen, read `BuiltInProviders.definitions` instead.
+
+## Saving and downloading releases
+
+Keep the original query, including its page, when saving a search result. For a latest listing
+use `item.latestReference(category, page)`. Store the configured account ID alongside the reference.
+The reference includes the query and release identity. It omits download links, detail URLs,
+cookies and request headers. Treat queries and titles as private data.
+
+```kotlin
+val query = TorrentQuery { content = "Sintel" }
+val page = provider.search(query) as? ProviderResult.Success ?: return
+val item = page.torrents.singleOrNull() ?: return
+val saved = Json.encodeToString(item.reference(query))
+
+// Later, with the same route and current account credentials
+val reference = Json.decodeFromString<ReleaseReference>(saved)
+val result = provider.resolve(reference)
+if (result is ResolveResult.Error) return
+val file = result.torrents.singleOrNull() ?: return
+when (val download = provider.download(file)) {
+    is MagnetDownload -> enqueueMagnet(download.url)
+    is DownloadRequest -> fetchFile(download.method, download.url, download.headers)
+    null -> return
+}
+```
+
+The example uses kotlinx.serialization JSON and application-supplied download handlers.
+`torrentSearch.resolve(reference)` also selects the route for you. NexusPHP JSON can rebuild
+the file request from the numeric ID. Other routes repeat the original page request and resolve
+the unique match using current credentials. A moved or ambiguous listing returns
+`ResolveResult.Error.Unavailable`. Refresh the search and ask for a new selection in that case.
+
+If resolution yields several files, let the user choose. Save `reference.selectVariant(file)`
+to pin the selected file ID across refreshes. Use `provider.download(file)` immediately when
+the result is already resolved. Refresh from the original reference if the file link expires.
+Respect account limits and tracker rules when retrying. Resolution can post thanks on sites
+where the caller explicitly enabled that behavior.
 
 ## Provider definitions
 
@@ -309,10 +370,10 @@ Requests that fail return one of these errors.
 | `NetworkError` | The site can't be reached or is too slow |
 | `Blocked` | The site refuses to answer, `reason` tells if it wants to check the browser |
 | `RateLimited` | Too many requests, or the limit of the account is reached |
-| `LoginRefused` | The API key is missing or wrong |
+| `LoginRefused` | Credentials are missing, invalid or expired |
 | `UnexpectedPage` | The site has changed, or the address belongs to another one |
 | `RequestError` | Any other HTTP status |
-| `InvalidQueryError` | The provider can't search for this |
+| `InvalidQueryError` | Unsupported query, wrong route or incompatible HTTP client configuration |
 | `UnknownError` | A provider threw an exception |
 
 `retryAfter` is the time to wait, if the site said so. Between two requests to the same site, wait for at least
@@ -324,8 +385,10 @@ and set it in the `ProviderConfig`. The library doesn't have one.
 ## Caching
 
 An optional [`TorrentProviderCache`](src/commonMain/kotlin/TorrentProviderCache.kt)
-can be provided to `TorrentSearch` to cache search results. Nothing is cached without it, and `skipCache = true`
-ignores it for a single search.
+stores complete `ProviderResult.Success` pages, including pagination and resolution flags.
+Key entries by route, base URL and complete query. Cache failures fall back to normal searches.
+Only anonymous public searches are eligible, and pages containing private releases are excluded.
+Use `skipCache = true` to bypass caching for a search.
 
 ## Offline catalog reconciliation
 
@@ -384,6 +447,8 @@ repositories {
     // Or snapshots
     maven(url = "https://central.sonatype.com/repository/maven-snapshots/")
 }
+
+val torrentsearch_version = "1.0.0-alpha01"
 
 dependencies {
     implementation("org.drewcarlson:torrentsearch:$torrentsearch_version")

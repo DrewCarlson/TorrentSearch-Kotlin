@@ -24,7 +24,7 @@ class TestServer(
     val client = HttpClient(MockEngine { request ->
         lock.withLock { requests += request }
         answer(request)
-    })
+    }) { followRedirects = false }
 }
 
 /** Gives the same [body] for each request. */

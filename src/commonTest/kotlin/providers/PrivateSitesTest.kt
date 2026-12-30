@@ -159,6 +159,12 @@ class PrivateSitesTest {
         } else item
         val file = assertNotNull(site.downloadRequest(selected))
         if (name == "hdsky") {
+            val ref = item.reference(TorrentQuery(content = "Test & title", page = 2, category = category))
+            val fresh = BuiltInProviders.create(name, server.client, ProviderConfig(cookies = listOf("sid=new")))
+            val refreshed = assertIs<DownloadRequest>(fresh.download(fresh.resolve(ref).torrents.single()))
+            assertEquals(HttpMethod.Post, refreshed.method)
+            assertEquals("sid=new", refreshed.headers[HttpHeaders.Cookie])
+            assertEquals(file.headers[HttpHeaders.Referrer], refreshed.headers[HttpHeaders.Referrer])
             assertEquals(HttpMethod.Post, file.method)
             assertEquals("https://$host/torrents.php", file.headers[HttpHeaders.Referrer])
         } else assertEquals(HttpMethod.Get, file.method)

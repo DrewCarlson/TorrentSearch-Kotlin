@@ -1,8 +1,5 @@
 package torrentsearch.models
 
-import torrentsearch.internal.findInfoHash
-import torrentsearch.internal.normalizeInfoHash
-
 /** Collect pages in arrival order. Keep independent sources even when their hashes match. */
 public class TorrentGroups {
     private data class Source(val provider: String, val protocol: Protocol, val id: String?, val hash: String?)
@@ -12,9 +9,7 @@ public class TorrentGroups {
     private val groups = mutableListOf<MutableList<TorrentDescription>>()
 
     public fun add(torrent: TorrentDescription) {
-        val hash = if (torrent.protocol == Protocol.TORRENT) {
-            torrent.hash?.let(::normalizeInfoHash) ?: torrent.magnetUrl?.let(::findInfoHash)
-        } else null
+        val hash = torrent.infoHash()
         val id = torrent.id?.takeIf { it.isNotBlank() }
         if (id != null || hash != null) {
             if (!seen.add(Source(torrent.provider, torrent.protocol, id, hash))) return

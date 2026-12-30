@@ -3,6 +3,7 @@ package torrentsearch.providers
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Parameters
+import io.ktor.http.Url
 import io.ktor.http.takeFrom
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
@@ -159,7 +160,7 @@ internal abstract class TrackerProvider(
         }
 
     protected fun cookieDownload(url: String): DownloadRequest? {
-        val cookies = cookieHeader.takeIf { it.isNotBlank() } ?: return null
+        val cookies = currentSession.downloadCookies(Url(url)).takeIf { it.isNotBlank() } ?: return null
         return DownloadRequest(url, mapOf(HttpHeaders.Cookie to cookies, HttpHeaders.UserAgent to userAgent))
     }
 

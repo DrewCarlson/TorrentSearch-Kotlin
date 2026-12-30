@@ -3,6 +3,7 @@ package torrentsearch.providers
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import torrentsearch.*
 import torrentsearch.models.*
 import torrentsearch.models.Category.*
@@ -215,6 +216,10 @@ class ProviderCorrectnessTest {
             "https://tr.anidub.com/engine/download.php?id=${item.id}", site.downloadRequest(item)?.url,
         )
         assertEquals(2, server.requests.size)
+        val pinned = items.single().reference(TorrentQuery("Film")).selectVariant(variants[1])
+        val restored = Json.decodeFromString<ReleaseReference>(Json.encodeToString(pinned))
+        val fresh = BuiltInProviders.create("anidub", server.client, config)
+        assertEquals("8", fresh.resolve(restored).torrents.single().id)
     }
 
     @Test

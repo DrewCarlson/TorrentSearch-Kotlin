@@ -1,7 +1,10 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpRedirect
+import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.expectSuccess
+import io.ktor.client.plugins.pluginOrNull
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.FormDataContent
@@ -24,6 +27,8 @@ import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -79,57 +84,71 @@ public abstract class BaseTorrentProvider(
     private val pacer = RequestPacer()
     private val origin by lazy { Url(baseUrl) }
 
-    @Volatile
-    private var session = ProviderSession(
-        config.credentials.username, config.credentials.password, config.cookies.toList(), config.userAgent ?: USER_AGENT,
+    private val account = MutableStateFlow<ProviderSession?>(
+        ProviderSession(
+            config.credentials.username, config.credentials.password, config.cookies.toList(), config.userAgent ?: USER_AGENT,
+            config.apiKey?.trim()?.ifEmpty { null },
+        ),
     )
-        set(value) {
-            val previous = field
-            field = value
-            previous.close()
-        }
+    private val session get() = checkNotNull(account.value) { "Provider is closed" }
+
+    private fun replaceSession(previous: ProviderSession, next: ProviderSession): Boolean {
+        if (!account.compareAndSet(previous, next)) return false
+        previous.close()
+        return true
+    }
+
+    final override fun close() {
+        account.getAndUpdate { null }?.close()
+    }
+
+    final override val canCacheResults: Boolean
+        get() = access == ProviderAccess.PUBLIC && passkey == null && config.challengeSolver == null &&
+            config.credentials.csrfToken == null && config.credentials.pin == null &&
+            account.value?.run {
+                apiKey == null && username == null && password == null && cookies.isEmpty() &&
+                    formCookies.isEmpty() && tokens.value == null
+            } == true
 
     protected val username: String? get() = session.username
     protected val password: String? get() = session.password
     protected val passkey: String? = config.credentials.passkey?.trim()?.ifEmpty { null }
     internal val currentSession: ProviderSession get() = session
     internal val userAgent: String get() = session.userAgent
-    internal val cookieHeader: String get() = session.cookies.ifEmpty { session.formCookies }.joinToString("; ")
     protected val hasCookies: Boolean get() = session.cookies.any { it.isSessionCookie() }
 
     /** The key of the user's account. */
-    @Volatile
-    protected var apiKey: String? = config.apiKey?.trim()?.ifEmpty { null }
-        private set
+    protected val apiKey: String? get() = account.value?.apiKey
 
     @Volatile
-    final override var isEnabled: Boolean = enabledByDefault
-        private set
+    private var enabled = enabledByDefault
+    final override val isEnabled: Boolean get() = enabled && account.value != null
 
     override fun enable(
         username: String?,
         password: String?,
         cookies: List<String>,
     ) {
+        val previous = session
         if (username != null || password != null || cookies.isNotEmpty()) {
-            session = ProviderSession(username, password, cookies.toList(), session.userAgent)
+            val next = ProviderSession(username, password, cookies.toList(), previous.userAgent, previous.apiKey)
+            check(replaceSession(previous, next))
         }
-        isEnabled = true
+        enabled = true
     }
 
     override fun enable(apiKey: String?) {
-        if (!apiKey.isNullOrBlank()) {
-            val key = apiKey.trim()
-            if (key != this.apiKey) {
-                this.apiKey = key
-                session = ProviderSession(username, password, config.cookies.toList(), session.userAgent)
-            }
+        val previous = session
+        val key = apiKey?.trim()
+        if (!key.isNullOrEmpty() && key != previous.apiKey) {
+            val next = ProviderSession(previous.username, previous.password, emptyList(), previous.userAgent, key)
+            check(replaceSession(previous, next))
         }
-        isEnabled = true
+        enabled = true
     }
 
     override fun disable() {
-        isEnabled = false
+        enabled = false
     }
 
     protected fun buildPublicMagnet(infoHash: String, name: String, isPrivate: Boolean? = null): String? {
@@ -204,8 +223,11 @@ public abstract class BaseTorrentProvider(
                 null
             } ?: return@withLock false
             if (account !== session || requireCookies && solution.cookies.none { it.isSessionCookie() }) return@withLock false
-            session = ProviderSession(username, password, account.cookies + solution.cookies, solution.userAgent ?: account.userAgent)
-            true
+            val next = ProviderSession(
+                account.username, account.password, account.cookies + solution.cookies,
+                solution.userAgent ?: account.userAgent, account.apiKey,
+            )
+            replaceSession(account, next)
         }
     }
 
@@ -279,16 +301,20 @@ public abstract class BaseTorrentProvider(
         block: HttpRequestBuilder.() -> Unit,
         loginOrigin: Url? = null,
     ): Triple<String?, ProviderResult.Error?, String?> {
-        pacer.await(capabilities.minimumDelay)
         val session = session
+        pacer.await(capabilities.minimumDelay)
+        check(session === this.session) { "Session changed while waiting" }
         val scoped = loginOrigin != null || verb == HttpMethod.Post || access != ProviderAccess.PUBLIC ||
             apiKey != null || passkey != null || hasCookies || session.username != null || session.tokens.value != null
+        if (httpClient.pluginOrNull(HttpCookies) != null || scoped && httpClient.pluginOrNull(HttpRedirect) != null) {
+            val error = ProviderResult.Error.InvalidQueryError(name, "Use a client without HttpCookies and set followRedirects = false")
+            return Triple(null, error, null)
+        }
         return try {
-            val client = if (scoped) session.scopedClient(httpClient) else httpClient
             // Always the real time, also when the caller runs with a virtual one.
             withContext(Dispatchers.Default) {
                 withTimeoutOrNull(config.timeout) {
-                    client.prepareRequest {
+                    val request = HttpRequestBuilder().apply {
                         expectSuccess = false
                         headers[HttpHeaders.UserAgent] = session.userAgent
                         if (loginOrigin == null && session.cookies.isNotEmpty()) {
@@ -297,7 +323,11 @@ public abstract class BaseTorrentProvider(
                         block()
                         method = verb
                         if (scoped) require(url.build().sameOrigin(loginOrigin ?: origin)) { "Request outside provider origin" }
-                    }.execute { response ->
+                    }
+                    if (scoped) session.prepare(request)
+                    check(session === account.value) { "Session changed before sending" }
+                    httpClient.prepareRequest(request).execute { response ->
+                        if (scoped) session.receive(response)
                         val body = readBody(response)
                         val error = if (body == null) {
                             ProviderResult.Error.UnexpectedPage(name, "The answer of $name is too large")
@@ -311,6 +341,9 @@ public abstract class BaseTorrentProvider(
         } catch (e: Throwable) {
             // Clients also use CancellationException for closed connections and timeouts.
             currentCoroutineContext().ensureActive()
+            if (session !== account.value) {
+                return Triple(null, ProviderResult.Error.LoginRefused(name, "Session changed"), null)
+            }
             // The message of the exception often has the whole address with the key.
             val message = "Couldn't connect to $name: ${hideSecrets(e.message ?: e.toString())}"
             Triple(null, ProviderResult.Error.NetworkError(name, message, e.takeUnless { scoped }), null)

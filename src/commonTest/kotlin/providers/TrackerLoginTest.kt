@@ -49,6 +49,23 @@ class TrackerLoginTest {
     }
 
     @Test
+    fun refreshedSessionCookiesRespectDownloadPaths() = runTest {
+        val server = TestServer { request ->
+            when (request.url.encodedPath) {
+                "/login.php" -> respond("""<form action="takelogin.php"></form>""")
+                "/takelogin.php" -> respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=old; Path=/"))
+                else -> respond("No torrents found", headers = headersOf(
+                    HttpHeaders.SetCookie, listOf("sid=new; Path=/", "listing=only; Path=/torrents.php"),
+                ))
+            }
+        }
+        val provider = site.create(server.client, credentials)
+        provider.latest().success()
+        val item = TorrentDescription("test", "Example") { torrentUrl = "https://test.example/download.php?id=3" }
+        assertEquals("sid=new", provider.downloadRequest(item)?.headers?.get(HttpHeaders.Cookie))
+    }
+
+    @Test
     fun interactiveLoginNeverPostsAPartialForm() = runTest {
         val server = serverWith("""<form action="takelogin.php"><input name="imagestring"></form>""")
         assertIs<ProviderResult.Error.LoginRefused>(site.create(server.client, credentials).latest())

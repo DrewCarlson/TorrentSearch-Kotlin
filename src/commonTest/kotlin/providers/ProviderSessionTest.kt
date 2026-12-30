@@ -1,8 +1,10 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.http.*
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -10,6 +12,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import torrentsearch.TestServer
+import torrentsearch.TorrentSearch
 import torrentsearch.internal.localLink
 import torrentsearch.models.*
 import torrentsearch.serverWith
@@ -75,6 +78,60 @@ class ProviderSessionTest {
         site.enable("other", "p", emptyList())
         site.get()
         assertNull(server.requests.last().headers[HttpHeaders.Cookie])
+    }
+
+    @Test
+    fun authenticatedProvidersUseTheSuppliedClientWithoutCloningIt() = runTest {
+        var installations = 0
+        val client = HttpClient(MockEngine { respond("ok") }) {
+            followRedirects = false
+            install("count installations") { installations++ }
+        }
+        TorrentSearch(client, enableDefaultProviders = false).use { search ->
+            for (name in listOf("13city-api", "1ptbar-api")) {
+                val site = assertNotNull(search.provider(name))
+                site.enable(apiKey = "test")
+                assertIs<ProviderResult.Error.UnexpectedPage>(site.latest())
+            }
+        }
+        assertEquals("ok", Site(client).get().first)
+        assertEquals(1, installations)
+        client.close()
+    }
+
+    @Test
+    fun sharedClientSeparatesConcurrentAccountsAndDiscardsRotatedSessions() = runTest {
+        val server = TestServer { request ->
+            if (request.url.encodedPath == "/login") {
+                val user = parseQueryString(request.body.toByteArray().decodeToString())["username"]
+                respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=$user; Path=/; HttpOnly"))
+            } else respond(request.headers[HttpHeaders.Cookie] ?: "anonymous")
+        }
+        List(12) { i ->
+            async {
+                Site(server.client).use { site ->
+                    site.enable("account$i", "password", emptyList())
+                    site.login()
+                    assertEquals("sid=account$i", site.get().first)
+                    site.enable(apiKey = "rotated")
+                    assertEquals("anonymous", site.get().first)
+                }
+            }
+        }.awaitAll()
+        assertEquals("anonymous", Site(server.client).get().first)
+    }
+
+    @Test
+    fun sharedCookiePluginsAndAutomaticRedirectsFailBeforeSendingCredentials() = runTest {
+        for (cookies in listOf(false, true)) {
+            val client = HttpClient(MockEngine { fail("No request expected") }) {
+                followRedirects = !cookies
+                if (cookies) install(HttpCookies)
+            }
+            val site = Site(client, ProviderConfig(apiKey = "secret"))
+            assertIs<ProviderResult.Error.InvalidQueryError>(site.get().second)
+            client.close()
+        }
     }
 
     @Test

@@ -17,7 +17,15 @@ internal class NexusJsonProvider(
     options: TrackerOptions,
     categories: Map<Category, List<Int>>,
     private val client: HttpClient,
-) : TrackerProvider(definition, enabled, config, options, categories) {
+) : TrackerProvider(definition, enabled, config, options, categories), ReleaseRestorer {
+    override fun restore(reference: ReleaseReference): TorrentDescription? {
+        val id = reference.id?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+        return TorrentDescription(name, reference.title) {
+            this.id = id.toString()
+            isPrivate = true
+        }
+    }
+
     override suspend fun fetch(query: TorrentQuery, text: String, area: Int, ids: List<Int>): ProviderResult {
         val key = apiKey ?: return login()
         val limit = pageSize(query.limit)

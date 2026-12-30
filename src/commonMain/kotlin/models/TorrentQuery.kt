@@ -1,12 +1,14 @@
 package torrentsearch.models
 
 import dev.drewhamilton.poko.Poko
+import kotlinx.serialization.Serializable
 
 /**
  * [TorrentQuery] contains all the required details to search for
  * a specific torrent across all enabled providers.
  */
 @Poko
+@Serializable
 public class TorrentQuery internal constructor(
     /** The text query to run on each [torrentsearch.TorrentProvider]. */
     public var content: String? = null,
@@ -87,7 +89,7 @@ public class TorrentQuery internal constructor(
         doubanId = doubanId,
     )
 
-    private companion object {
+    public companion object {
         private val AIR_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
     }
 }

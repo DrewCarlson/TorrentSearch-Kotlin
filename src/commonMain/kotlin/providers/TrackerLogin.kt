@@ -1,7 +1,6 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.cookies.cookies
 import io.ktor.http.*
 import kotlinx.coroutines.sync.withLock
 import torrentsearch.internal.parseHtml
@@ -105,9 +104,9 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
         val redirected = error is ProviderResult.Error.RequestError && error.httpStatusCode?.value in listOf(302, 303)
         if (error != null && !redirected) return@withLock error
         if (body != null && ("-ERROR-" in body || body.contains("bad credentials", true))) return@withLock refused()
-        val cookies = account.scopedClient(client).cookies(Url(baseUrl + searchPath))
+        val cookies = account.cookiesFor(Url(baseUrl + searchPath))
         if (cookies.isEmpty()) return@withLock refused()
-        account.formCookies = cookies.map { it.name + "=" + it.value }
+        account.formCookies = cookies
         null
     }
 }

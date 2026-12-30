@@ -1,12 +1,13 @@
 package torrentsearch.providers
 
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.cookies.HttpCookies
-import io.ktor.http.Url
-import io.ktor.http.encodeURLParameter
+import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
+import io.ktor.client.plugins.cookies.matches
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.request
+import io.ktor.http.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
@@ -19,31 +20,42 @@ internal class ProviderSession(
     val password: String?,
     val cookies: List<String>,
     val userAgent: String,
+    val apiKey: String?,
 ) {
     val loginLock = Mutex()
     val challengeLock = Mutex()
-    @Volatile var formCookies: List<String> = emptyList()
+    @Volatile var formCookies: List<Cookie> = emptyList()
+    @Volatile private var received: List<Cookie> = emptyList()
     val tokens = TokenSession()
-    private val client = MutableStateFlow<HttpClient?>(null)
+    private val jar = AcceptAllCookiesStorage()
 
-    fun scopedClient(parent: HttpClient): HttpClient {
-        client.value?.let { return it }
-        val scoped = parent.config {
-            followRedirects = false
-            installOrReplace(HttpCookies) { }
-        }
-        if (client.compareAndSet(null, scoped)) {
-            val handle = parent.coroutineContext.job.invokeOnCompletion { scoped.close() }
-            scoped.coroutineContext.job.invokeOnCompletion { handle.dispose() }
-            return scoped
-        }
-        scoped.close()
-        return checkNotNull(client.value)
+    suspend fun cookiesFor(url: Url): List<Cookie> = jar.get(url)
+
+    fun downloadCookies(url: Url): String {
+        if (cookies.isNotEmpty()) return cookies.joinToString("; ")
+        return formCookies.filter { it.matches(url) }.joinToString("; ", transform = ::renderCookieHeader)
     }
 
-    fun close() {
-        client.value?.close()
+    suspend fun prepare(request: HttpRequestBuilder) {
+        val url = request.url.build()
+        for (header in request.headers.getAll(HttpHeaders.Cookie).orEmpty()) {
+            for ((name, value) in parseClientCookiesHeader(header)) {
+                jar.addCookie(url, Cookie(name, value, CookieEncoding.RAW, path = "/"))
+            }
+        }
+        val header = cookiesFor(url).joinToString("; ", transform = ::renderCookieHeader)
+        if (header.isNotEmpty()) request.headers[HttpHeaders.Cookie] = header
     }
+
+    suspend fun receive(response: HttpResponse) {
+        if (response.headers[HttpHeaders.SetCookie] == null) return
+        val url = response.request.url
+        for (cookie in response.setCookie()) jar.addCookie(url, cookie)
+        received = jar.get(url)
+        if (formCookies.isNotEmpty()) formCookies = received
+    }
+
+    fun close() = jar.close()
 
     fun redact(text: String, apiKey: String?, passkey: String?, token: String?): String {
         var result = text
@@ -57,7 +69,9 @@ internal class ProviderSession(
         hide(password)
         hide(username)
         hide(token)
-        for (cookie in cookies + formCookies) hide(cookie.substringAfter('='))
+        for (cookie in cookies) hide(cookie.substringAfter('='))
+        for (cookie in formCookies) hide(cookie.value)
+        for (cookie in received) hide(cookie.value)
         return result
     }
 }

@@ -5,7 +5,13 @@ import torrentsearch.models.*
 /**
  * [TorrentProvider]s define how to communicate with a single torrent provider.
  */
-public interface TorrentProvider {
+public interface TorrentProvider : AutoCloseable {
+
+    /** Release this session after its last operation. The caller owns the HTTP client. */
+    override fun close() {}
+
+    /** Only anonymous public searches are eligible for a shared results cache. */
+    public val canCacheResults: Boolean get() = access == ProviderAccess.PUBLIC
 
     /** The Provider's name. */
     public val name: String
@@ -81,10 +87,22 @@ public interface TorrentProvider {
         return ResolveResult.Success(name, torrents)
     }
 
+    /** Refresh a saved release using this account, returning all variants unless one was selected. */
+    public suspend fun resolve(reference: ReleaseReference): ResolveResult = reference.resolveWith(this)
+
+    /** Select a magnet or prepare the authenticated file request for a resolved release. */
+    public fun download(torrent: TorrentDescription): Download? {
+        if (!torrent.provider.equals(name, true) || protocol != torrent.protocol) return null
+        val link = torrent.preferredDownloadUrl(access) ?: return null
+        return if (protocol == Protocol.TORRENT && link == torrent.magnetUrl) MagnetDownload(link)
+        else downloadRequest(torrent)
+    }
+
     /** Call after resolving a selected file. Magnets do not need HTTP. */
     public fun downloadRequest(torrent: TorrentDescription): DownloadRequest? {
         if (!torrent.provider.equals(name, true)) return null
-        return (torrent.torrentUrl ?: torrent.nzbUrl)?.let { DownloadRequest(it) }
+        val url = if (torrent.protocol == Protocol.USENET) torrent.nzbUrl else torrent.torrentUrl
+        return url?.takeIf(String::isNotBlank)?.let { DownloadRequest(it) }
     }
 
     /**

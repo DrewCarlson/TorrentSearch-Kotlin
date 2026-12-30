@@ -18,6 +18,7 @@ class TorrentSearchTests {
         private val pageCount: Int = 1,
         private val answer: suspend (TorrentQuery) -> Unit = {},
     ) : BaseTorrentProvider() {
+        override val access = ProviderAccess.PUBLIC
         override val baseUrl = "https://fake.example"
         override val searchPath = ""
         override val searchParams = mapOf(SearchParam.QUERY to "q")
@@ -31,12 +32,12 @@ class TorrentSearchTests {
     }
 
     private class FakeCache : TorrentProviderCache {
-        val saved = mutableMapOf<String, List<TorrentDescription>>()
-        override fun saveResults(provider: TorrentProvider, query: TorrentQuery, results: List<TorrentDescription>) {
-            saved[provider.name] = results
+        val saved = mutableMapOf<String, ProviderResult.Success>()
+        override suspend fun save(provider: TorrentProvider, query: TorrentQuery, result: ProviderResult.Success) {
+            saved[provider.name] = result
         }
 
-        override fun loadResults(provider: TorrentProvider, query: TorrentQuery) = saved[provider.name]
+        override suspend fun load(provider: TorrentProvider, query: TorrentQuery) = saved[provider.name]
     }
 
     private val server = serverWith(OTHER_PAGE)
@@ -124,6 +125,41 @@ class TorrentSearchTests {
     }
 
     @Test
+    fun closeCancelsSearchAndOnlyClosesOwnedProviders() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val custom = FakeProvider("custom") { started.complete(Unit); awaitCancellation() }
+        val search = searchWith(custom)
+        val builtin = assertNotNull(search.provider("nyaa"))
+        assertSame(builtin, search.provider("nyaasi"))
+        val result = search.search { content = "a" }
+        started.await()
+        search.close()
+        search.close()
+        assertTrue(result.providerResults().toList().isEmpty())
+        assertTrue(result.isCancelled())
+        assertTrue(custom.isEnabled)
+        assertFalse(builtin.isEnabled)
+        assertFailsWith<IllegalStateException> { search.provider("nyaa") }
+        BuiltInProviders.create("nyaa", server.client).search(TorrentQuery("Film"))
+        assertEquals(1, server.requests.size)
+    }
+
+    @Test
+    fun cacheDoesNotCrossAccounts() = runTest {
+        val cache = FakeCache()
+        val site = FakeProvider("fake")
+        val search = searchWith(site, cache = cache)
+        search.search { content = "a" }.torrents().toList()
+        site.enable(apiKey = "new-key")
+        val result = search.search { content = "a" }.providerResults().toList().single()
+        assertFalse(result.success().fromCache)
+        cache.saved.clear()
+        search.search { content = "b" }.torrents().toList()
+        assertTrue(cache.saved.isEmpty())
+        search.close()
+    }
+
+    @Test
     fun cancelStopsRequestsAndFlows() = runTest {
         val isStarted = CompletableDeferred<Unit>()
         val isStopped = CompletableDeferred<Unit>()
@@ -155,6 +191,25 @@ class TorrentSearchTests {
     }
 
     @Test
+    fun brokenCacheCannotChangeOrSuppressTheQuery() = runTest {
+        val cache = object : TorrentProviderCache {
+            override suspend fun load(provider: TorrentProvider, query: TorrentQuery): ProviderResult.Success? {
+                query.content = "modified"
+                error("Offline")
+            }
+
+            override suspend fun save(provider: TorrentProvider, query: TorrentQuery, result: ProviderResult.Success) {
+                error("Offline")
+            }
+        }
+        val site = FakeProvider("fake") { assertEquals("original", it.content) }
+        searchWith(site, cache = cache).use { search ->
+            val result = search.search { content = "original" }.providerResults().toList().single()
+            assertFalse(result.success().fromCache)
+        }
+    }
+
+    @Test
     fun cacheCanBeSkipped() = runTest {
         val cache = FakeCache()
         val torrentSearch = searchWith(FakeProvider("fake"), cache = cache)
@@ -162,7 +217,10 @@ class TorrentSearchTests {
         assertTrue(cache.saved.isEmpty())
         torrentSearch.search { content = "a" }.torrents().toList()
         assertEquals(1, cache.saved.size)
-        val cached = torrentSearch.search { content = "a" }.providerResults().toList().single()
+        val page = torrentSearch.search { content = "a" }
+        val cached = page.providerResults().toList().single()
+        assertFalse(page.hasNextResult())
+        assertNull(page.nextResult())
         assertTrue(cached.success().fromCache)
         assertFalse(cached.success().requiresResolution)
     }
