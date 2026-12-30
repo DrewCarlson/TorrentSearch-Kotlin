@@ -26,6 +26,21 @@ public object BuiltInProviders {
         addAll(gazelleSites)
         addAll(avistaZSites)
         addAll(speedAppSites)
+        addAll(thxSites)
+        addAll(rarTrackerSites)
+        addAll(torrentPierSites)
+        addAll(forumSites)
+        addAll(phpBBSites)
+        addAll(tsSpecialSites)
+        addAll(xbtitSites)
+        addAll(tbDevSites)
+        addAll(u232Sites)
+        addAll(netVisionSites)
+        addAll(xwtSites)
+        addAll(threeXtSites)
+        addAll(torrentTraderSites)
+        addAll(gazelleHtmlSites)
+        addAll(unit3dHtmlSites)
     }
 
     public val names: List<String> = definitions.map { it.name }

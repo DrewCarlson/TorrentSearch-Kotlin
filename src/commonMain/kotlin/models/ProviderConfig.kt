@@ -25,7 +25,7 @@ public class ProviderCredentials(
  * The settings of a single [torrentsearch.TorrentProvider].
  */
 public class ProviderConfig(
-    public val credentials: ProviderCredentials,
+    public val credentials: ProviderCredentials = ProviderCredentials(),
     /**
      * Replaces the provider's own address, like `https://provider.link`.
      * Known ones are in [torrentsearch.TorrentProvider.knownBaseUrls].

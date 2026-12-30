@@ -53,9 +53,15 @@ internal fun listingTime(value: String?, offset: String): Instant? {
     return trackerTime("$year-$month-$day $time", offset)
 }
 
+private fun KtSoupElement.field(selector: String): KtSoupElement? {
+    if (selector == ":row") return this
+    if (!selector.startsWith("title:")) return querySelector(selector)
+    val label = selector.removePrefix("title:")
+    return querySelectorAll("[title]").firstOrNull { it.attr("title") == label }
+}
+
 private fun KtSoupElement.value(selector: String?): String? {
-    if (selector == null) return null
-    val element = if (selector == ":row") this else querySelector(selector) ?: return null
+    val element = field(selector ?: return null) ?: return null
     return element.attr("data-ts_text") ?: element.attr("data-sort-value") ?: element.attr("data-tor-date")
         ?: element.attr("datetime") ?: element.attr("data-time") ?: element.textContent().trim()
 }
@@ -154,7 +160,7 @@ internal class ListingProvider(
         val category = categoryId(row)
         val stats = listing.stats
         val size = row.value(stats.size)?.replace('\u00a0', ' ')
-        val date = stats.date?.let { if (it == ":row") row else row.querySelector(it) }
+        val date = stats.date?.let { row.field(it) }
         val free = listing.free?.let { row.querySelector(it) != null }
         val magnet = row.href("a[href^='magnet:?']")
         return TorrentDescription(
@@ -188,6 +194,7 @@ internal class ListingProvider(
                 return@resolveDownloads null to ProviderResult.Error.InvalidQueryError(name, "$name requires opt-in tracker thanks")
             }
             authenticate()?.let { return@resolveDownloads null to it }
+            if (route.csrf && config.credentials.csrfToken.isNullOrBlank()) return@resolveDownloads null to login()
             if (listing.thanks != null) {
                 acknowledge(details, id, listing.thanks)?.let { return@resolveDownloads null to it }
             }
@@ -229,7 +236,7 @@ internal class ListingProvider(
         }
         return httpPostForm(client, fields) {
             url.takeFrom(baseUrl + path)
-            if (route.csrf) headers["X-CSRF-Token"] = checkNotNull(config.credentials.csrfToken)
+            if (route.csrf) headers["X-CSRF-Token"] = config.credentials.csrfToken.orEmpty()
         }.second
     }
 }

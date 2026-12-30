@@ -32,6 +32,19 @@ TorrentSearch-Kotlin enables you to query multiple torrent & NZB providers in on
 | [SpeedApp](src/commonMain/kotlin/providers/SpeedAppSites.kt) | Torrent | 2 sites with text and IMDb search | yes | no |
 | [XBTT TCG](src/commonMain/kotlin/providers/XbttSites.kt) | Torrent | 7 sites, text and categories | yes | no |
 
+The following families add another 103 sites. All are disabled by default.
+
+| Family | Sites | Family | Sites |
+|---|---:|---|---:|
+| [THX](src/commonMain/kotlin/providers/ThxSites.kt) | 3 | [RarTracker](src/commonMain/kotlin/providers/RarTrackerSites.kt) | 3 |
+| [TorrentPier](src/commonMain/kotlin/providers/TorrentPierSites.kt) | 10 | [Tracker forums](src/commonMain/kotlin/providers/ForumSites.kt) | 9 |
+| [phpBB](src/commonMain/kotlin/providers/PhpBBSites.kt) | 6 | [TS Special Edition](src/commonMain/kotlin/providers/TsSpecialSites.kt) | 12 |
+| [xbtit](src/commonMain/kotlin/providers/XbtitSites.kt) | 15 | [TBDev](src/commonMain/kotlin/providers/TbDevSites.kt) | 10 |
+| [U-232](src/commonMain/kotlin/providers/U232Sites.kt) | 5 | [NetVision](src/commonMain/kotlin/providers/NetVisionSites.kt) | 6 |
+| [XWT](src/commonMain/kotlin/providers/XwtSites.kt) | 3 | [3xT](src/commonMain/kotlin/providers/ThreeXtSites.kt) | 4 |
+| [TorrentTrader](src/commonMain/kotlin/providers/TorrentTraderSites.kt) | 5 | [Gazelle HTML](src/commonMain/kotlin/providers/GazelleHtmlSites.kt) | 10 |
+| [UNIT3D HTML](src/commonMain/kotlin/providers/Unit3dHtmlSites.kt) | 2 | | |
+
 `TorrentProvider.capabilities` has the details. Sites move, change and block clients at any time, so expect errors.
 
 ## Usage
@@ -129,6 +142,16 @@ CAPTCHA or two-factor code. XBTT TCG requires cookies.
 For AvistaZ, pass the tracker PID as `ProviderCredentials.passkey` alongside the username and password.
 For SpeedApp, use the account email as `username`. Both families also accept an existing bearer
 token in `ProviderConfig.apiKey`.
+
+For sites requiring a PIN or CSRF token, use `ProviderCredentials.pin` or `csrfToken`.
+Use HTTPS for account credentials. The catalog lists only HTTP addresses for 3D Torrents,
+Drugari, Fényárnyék, KinoRun and Korsar. The library tries HTTPS by default for these five
+sites and never automatically downgrades to HTTP.
+
+When `ProviderDefinition.requiresTrackerThanks` is true, the site records thanks on the
+account before it releases a file. Search never sends thanks. Only enable
+`ProviderConfig(allowTrackerThanks = true, cookies = accountCookies)` for an account
+that has agreed to this action. Pass only the selected releases to `resolve`.
 
 ```kotlin
 val api = BuiltInProviders.create(
