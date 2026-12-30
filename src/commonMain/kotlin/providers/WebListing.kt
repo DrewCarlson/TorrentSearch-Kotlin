@@ -55,52 +55,64 @@ internal class WebListing(
     private val stats: ListingStats = ListingStats(null, null, null),
     private val latestStats: ListingStats = stats,
     private val attributeTitle: Boolean = false,
+    private val matchWords: Boolean = false,
     private val paired: Boolean = false,
     private val detailTitle: Boolean = false,
 ) : Results {
     override fun DiscoveryProvider.parse(body: String, request: Lookup): List<TorrentDescription>? =
         parseHtml(body).use { doc ->
             val rows = doc.querySelectorAll(row)
+            val fields = if (request.latest) latestStats else stats
             val matches = buildList {
                 for (i in rows.indices step if (paired) 2 else 1) {
                     val item = rows[i]
                     val second = if (paired) rows.getOrNull(i + 1) else null
-                    val label = item.querySelector(title) ?: continue
-                    val name = if (attributeTitle) {
-                        label.attr("title")?.takeIf { it.isNotBlank() }
-                            ?: label.querySelector(info)?.titleOrText() ?: label.textContent().trim()
-                    } else label.textContent().trim()
-                    val href = if (detailTitle) item.querySelectorAll("a").firstOrNull {
-                        it.querySelector(title) != null
-                    }?.attr("href") else item.href(info) ?: second?.href(info)
-                    val direct = file?.let { item.href(it) }
-                    val download = when (mode) {
-                        WebLink.DOWNLOAD_PATH -> href?.replace("details.php?", "download.php?")
-                        WebLink.REDIRECT -> direct?.let { parseQueryString(it.substringAfter('?'))["url"] }
-                        else -> direct
-                    }
-                    val magnet = if (mode == WebLink.CLIPBOARD) {
-                        item.querySelector("a[data-clipboard-text]")?.attr("data-clipboard-text")
-                    } else item.href("a[href^='magnet:?']") ?: second?.href("a[href^='magnet:?']")
-                    val hash = href.takeIf { mode == WebLink.HASH }
-                    val fields = if (request.latest) latestStats else stats
-                    val release = release(name, href, download, magnet, hash) {
-                        val data = second ?: item
-                        val raw = data.value(fields.size) ?: data.textContent()
-                        size = parseSize(localizedSize.replace(raw.replace('\u00a0', ' '), "$1B"))
-                            ?: if (fields.size != null) raw.toLongOrNull() else null
-                        seeds = data.count(fields.seeds)
-                        leechers = if (fields.seeds != null && fields.seeds == fields.leechers) {
-                            swarmCount.findAll(data.value(fields.seeds).orEmpty()).drop(1).firstOrNull()?.value?.let(::parseCount)
-                        } else data.count(fields.leechers)
-                        grabs = data.count(fields.grabs)
-                        val date = fields.date?.let { data.querySelector(it) }
-                        publishedAt = listingTime(date?.attr("title"), fields.offset)
-                            ?: listingTime(data.value(fields.date), fields.offset)
-                    } ?: continue
-                    add(release)
+                    parseRow(item, second, fields)?.let(::add)
                 }
             }
-            matches.takeIf { it.isNotEmpty() || noMatches.any { marker -> body.contains(marker, true) } }
+            if (matches.isEmpty() && noMatches.none { body.contains(it, true) }) return@use null
+            if (!matchWords || request.latest || request.imdb) return@use matches
+            val words = request.text.split(' ').filter(String::isNotEmpty)
+            matches.filter { release -> words.all { release.title.contains(it, ignoreCase = true) } }
         }
+
+    private fun DiscoveryProvider.parseRow(
+        item: KtSoupElement,
+        second: KtSoupElement?,
+        fields: ListingStats,
+    ): TorrentDescription? {
+        val label = item.querySelector(title) ?: return null
+        val name = if (attributeTitle) {
+            label.attr("title")?.takeIf { it.isNotBlank() }
+                ?: label.querySelector(info)?.titleOrText() ?: label.textContent().trim()
+        } else label.textContent().trim()
+        val href = if (detailTitle) item.querySelectorAll("a").firstOrNull {
+            it.querySelector(title) != null
+        }?.attr("href") else item.href(info) ?: second?.href(info)
+        val direct = file?.let { item.href(it) }
+        val download = when (mode) {
+            WebLink.DOWNLOAD_PATH -> href?.replace("details.php?", "download.php?")
+            WebLink.REDIRECT -> direct?.let { parseQueryString(it.substringAfter('?'))["url"] }
+            else -> direct
+        }
+        val magnet = if (mode == WebLink.CLIPBOARD) {
+            item.querySelector("a[data-clipboard-text]")?.attr("data-clipboard-text")
+        } else item.href("a[href^='magnet:?']") ?: second?.href("a[href^='magnet:?']")
+        val hash = href.takeIf { mode == WebLink.HASH }
+        return release(name, href, download, magnet, hash) { readStats(second ?: item, fields) }
+    }
+}
+
+private fun TorrentDescription.Builder.readStats(data: KtSoupElement, fields: ListingStats) {
+    val raw = data.value(fields.size) ?: data.textContent()
+    size = parseSize(localizedSize.replace(raw.replace('\u00a0', ' '), "$1B"))
+        ?: if (fields.size != null) raw.toLongOrNull() else null
+    seeds = data.count(fields.seeds)
+    leechers = if (fields.seeds != null && fields.seeds == fields.leechers) {
+        swarmCount.findAll(data.value(fields.seeds).orEmpty()).drop(1).firstOrNull()?.value?.let(::parseCount)
+    } else data.count(fields.leechers)
+    grabs = data.count(fields.grabs)
+    val date = fields.date?.let { data.querySelector(it) }
+    publishedAt = listingTime(date?.attr("title"), fields.offset)
+        ?: listingTime(data.value(fields.date), fields.offset)
 }

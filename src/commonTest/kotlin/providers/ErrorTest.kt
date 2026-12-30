@@ -24,7 +24,8 @@ class ErrorTest {
 
     private val query = TorrentQuery(content = "Sintel", imdbId = "tt1727587", category = Category.ALL)
     private fun settings(url: String? = null) = ProviderConfig(
-        ProviderCredentials(passkey = "test-passkey", csrfToken = "csrf"), url, "test-key", cookies = listOf("sid=test-cookie"),
+        ProviderCredentials(passkey = "test-passkey", username = "user", password = "secret", csrfToken = "csrf"),
+        url, "test-key", cookies = listOf("sid=test-cookie"),
     )
     private val config = settings()
     private val names = BuiltInProviders.names - "libre"
@@ -33,7 +34,7 @@ class ErrorTest {
         names.forEach { name ->
             val provider = BuiltInProviders.create(name, server.client, config)
             check("$name search", provider.search(query))
-            check("$name latest", provider.latest(provider.capabilities.latestCategories.first()))
+            provider.capabilities.latestCategories.firstOrNull()?.let { check("$name latest", provider.latest(it)) }
         }
     }
 

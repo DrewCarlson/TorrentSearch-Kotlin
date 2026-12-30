@@ -30,6 +30,8 @@ internal class Endpoint(
     val query: String,
     val category: String? = null,
     val page: String? = null,
+    val minimumLength: Int = 1,
+    val key: String? = null,
     val imdb: Boolean = false,
     val charset: LegacyCharset? = null,
     val referer: String? = null,
@@ -91,6 +93,7 @@ internal fun discovery(
         put(QUERY, endpoint.query)
         endpoint.category?.let { put(CATEGORY, it) }
         endpoint.page?.let { put(PAGE, it) }
+        endpoint.key?.let { put(TOKEN, it) }
         if (endpoint.imdb) put(IMDB_ID, endpoint.query)
     }
     val mapping = mapOf(Category.ALL to "") + categories
@@ -138,6 +141,9 @@ internal class DiscoveryProvider(
         if (text.isEmpty() && !capabilities.hasLatest) {
             return ProviderResult.Error.InvalidQueryError(name, "$name requires a search term")
         }
+        if (text.isNotEmpty() && text.length < endpoint.minimumLength) {
+            return ProviderResult.Error.InvalidQueryError(name, "Search term too short for $name")
+        }
         if (query.page > 1 && endpoint.page == null) {
             return ProviderResult.Success(name, emptyList(), page = query.page, hasMoreResults = false)
         }
@@ -154,21 +160,22 @@ internal class DiscoveryProvider(
             else fields.forEach { key, values ->
                 for (value in values) url.encodedParameters.append(key.encodeURLParameter(), charset.encode(value))
             }
-            if (protocol == Protocol.USENET) apiKey?.let { url.parameters.append("key", it) }
+            if (endpoint.key != null) apiKey?.let { url.parameters.append(endpoint.key, it) }
         } else httpPostJson(client, json.toString()) { url.takeFrom(target) }
         if (body == null) return error!!
         val items = with(results) { parse(body, request) } ?: return when {
             options.login != null && body.contains("type=\"password\"", true) -> login()
             else -> unexpected()
         }
-        val distinct = items.distinctBy { it.hash ?: it.id ?: it.preferredDownloadUrl() ?: it.infoUrl }
+        val distinct = items.asSequence().distinctBy { it.hash ?: it.id ?: it.preferredDownloadUrl() ?: it.infoUrl }
+            .take(request.limit).toList()
         return ProviderResult.Success(
-            name, distinct.take(request.limit), page = request.page, pageSize = request.limit,
+            name, distinct, page = request.page, pageSize = request.limit,
             requiresResolution = detail != null, hasMoreResults = endpoint.page != null && items.size >= request.limit,
         )
     }
 
-    fun link(value: String?): String? {
+    private fun link(value: String?): String? {
         if (value.isNullOrBlank() || value.startsWith('#')) return null
         if (access == ProviderAccess.PUBLIC) value.takeIfWebAddress()?.let { return it }
         return origin.localLink(value)?.toString()
@@ -221,7 +228,7 @@ internal class DiscoveryProvider(
             } else if (detail.hashApi == null) url.takeFrom(details)
             else {
                 url.takeFrom(baseUrl + detail.hashApi)
-                url.parameters.append("hashes", details.segments.last())
+                url.parameters.append("hashes", details.segments.lastOrNull().orEmpty())
             }
         }
         if (body == null) return@resolveDownloads null to error

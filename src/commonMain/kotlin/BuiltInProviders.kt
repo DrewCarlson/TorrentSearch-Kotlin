@@ -41,6 +41,9 @@ public object BuiltInProviders {
         addAll(torrentTraderSites)
         addAll(gazelleHtmlSites)
         addAll(unit3dHtmlSites)
+        addAll(blogSites)
+        addAll(webSites)
+        addAll(discoverySites)
     }
 
     public val names: List<String> = definitions.map { it.name }

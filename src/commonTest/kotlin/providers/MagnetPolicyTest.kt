@@ -21,6 +21,17 @@ class MagnetPolicyTest {
         val public = BuiltInProviders.definitions.filter { it.access == ProviderAccess.PUBLIC }
         assertEquals(setOf(
             "piratebay", "yts", "eztv", "1337x", "nyaa", "libre",
+            "crackingpatching", "ebookbay", "mactorrentsdownload", "plugintorrent", "pornrips", "vstorrent",
+            "vsttorrents", "catorrent", "pctorrent", "sosulki", "bigfangroup", "megapeer", "0magnet", "52bt",
+            "acgrip", "anisource", "blueroms", "btetree", "btdirectory", "damagnet", "dmhy", "ehentai",
+            "extratorrent-st", "filemood", "freejavtorrent", "kickasstorrents-to", "kickasstorrents-ws",
+            "limetorrents", "linuxtracker", "magnetcat", "magnetdownload", "mikan", "mixtapetorrent",
+            "mypornclub", "nipponsei", "onejav", "pornxlab", "postman", "rintornet", "rutor", "sexypics",
+            "shanaproject", "skidrowrepack", "sukebeinyaasi", "tokyotosho", "torrentby", "torrent9",
+            "torrentbyte", "torrentdownload", "torrentdownloads", "torrentkitty", "torrentproject2",
+            "torrentsome", "torrenttip", "u3c3", "uindex", "vsthouse", "world-torrent", "xxxclub", "xxxtor",
+            "anidex", "bangumi-moe", "byrutor", "internetarchive", "knaben", "subsplease", "torrentscsv",
+            "zamundalife", "nzbindex", "showrss",
             "newstudio", "noname-club", "opensharing", "torrent-pirat",
             "anibt", "animetosho", "animetosho-usenet", "nekobt", "pandacd", "pornotorrent",
         ), public.map { it.id }.toSet())

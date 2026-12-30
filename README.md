@@ -45,6 +45,13 @@ The following families add another 103 sites. All are disabled by default.
 | [TorrentTrader](src/commonMain/kotlin/providers/TorrentTraderSites.kt) | 5 | [Gazelle HTML](src/commonMain/kotlin/providers/GazelleHtmlSites.kt) | 10 |
 | [UNIT3D HTML](src/commonMain/kotlin/providers/Unit3dHtmlSites.kt) | 2 | | |
 
+Another 74 opt-in providers cover [WordPress and DataLife sites](src/commonMain/kotlin/providers/BlogSites.kt),
+[other web listings](src/commonMain/kotlin/providers/WebSites.kt) and [JSON and feed providers](src/commonMain/kotlin/providers/DiscoverySites.kt).
+These include 72 torrent sources and two Usenet sources. NZBIndex accepts an optional API key.
+Headphones VIP uses a username and password and sends the configured API key when supplied.
+Postman needs an HTTP client with I2P access. TorrentsCSV requires at least three characters
+and has no latest feed. showRSS searches the current feed locally.
+
 `TorrentProvider.capabilities` has the details. Sites move, change and block clients at any time, so expect errors.
 
 ## Usage
@@ -163,7 +170,7 @@ val html = BuiltInProviders.create(
 ```
 
 For file downloads, call `provider.downloadRequest(torrent)` on the provider that returned the result.
-Use its `method` and send its headers only to the returned URL. HDSky requires POST. Disable automatic redirects for requests with cookies.
+Use its `method` and send its headers only to the returned URL. HDSky requires POST. Disable automatic redirects for requests with cookies or authorization headers.
 Keep resolved files' URLs and request headers out of logs and caches.
 
 Site profiles use the [v11 indexer catalog](https://github.com/Prowlarr/Indexers/tree/84efb4528e4121d43a692200a43c6be836dd8376/definitions/v11)
