@@ -29,11 +29,16 @@ internal class ProviderSession(
             installOrReplace(HttpCookies) { }
         }
         if (client.compareAndSet(null, scoped)) {
-            parent.coroutineContext.job.invokeOnCompletion { scoped.close() }
+            val handle = parent.coroutineContext.job.invokeOnCompletion { scoped.close() }
+            scoped.coroutineContext.job.invokeOnCompletion { handle.dispose() }
             return scoped
         }
         scoped.close()
         return checkNotNull(client.value)
+    }
+
+    fun close() {
+        client.value?.close()
     }
 
     fun redact(text: String, apiKey: String?, passkey: String?, token: String?): String {
@@ -90,7 +95,6 @@ internal class TokenSession {
             else refresh().also { current.value = it }
         }
 }
-
 
 internal fun decodePage(bytes: ByteArray, charset: String?): String = when (charset?.lowercase()) {
     "iso-8859-1", "latin1" -> buildString(bytes.size) {

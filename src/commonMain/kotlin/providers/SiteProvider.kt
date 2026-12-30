@@ -8,7 +8,6 @@ internal abstract class SiteProvider(
     enabled: Boolean,
     config: ProviderConfig,
 ) : BaseTorrentProvider(enabled, config) {
-    internal val requiredCredentials = definition.requiredCredentials
     final override val name = definition.name
     final override val access = definition.access
     final override val protocol = definition.protocol

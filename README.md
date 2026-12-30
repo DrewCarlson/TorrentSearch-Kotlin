@@ -22,6 +22,9 @@ TorrentSearch-Kotlin enables you to query multiple torrent & NZB providers in on
 | [Newznab](src/commonMain/kotlin/providers/NewznabSites.kt) | Usenet | 18 sites including NZBgeek | yes | no |
 | [Torznab and related feeds](src/commonMain/kotlin/providers/TorznabSites.kt) | Torrent | 27 sites plus AniBT's RSS feeds | yes | no |
 | [UNIT3D](src/commonMain/kotlin/providers/Unit3dSites.kt) | Torrent | 86 sites with tracker-specific categories | yes | no |
+| [NexusPHP JSON](src/commonMain/kotlin/providers/NexusJsonSites.kt) | Torrent | 32 sites, text and categories | yes | no |
+| [NexusPHP HTML](src/commonMain/kotlin/providers/NexusHtmlSites.kt) | Torrent | 41 sites, text and site-specific IMDb support | yes | no |
+| [XBTT TCG](src/commonMain/kotlin/providers/XbttSites.kt) | Torrent | 7 sites, text and categories | yes | no |
 
 `TorrentProvider.capabilities` has the details. Sites move, change and block clients at any time, so expect errors.
 
@@ -109,6 +112,24 @@ search.enableProvider("aither", apiKey = aitherKey)
 search.enableProvider("nzbfinder", apiKey = finderKey)
 search.enableProvider("animetosho")
 ```
+
+Use `ProviderDefinition.requiredCredentials` to determine which settings to request.
+NexusPHP JSON uses an API token for search and a separate passkey for download.
+Resolve selected results with `provider.resolve(selected)` before requesting files.
+NexusPHP HTML and XBTT TCG use session cookies supplied by the caller.
+
+```kotlin
+val api = BuiltInProviders.create(
+    "13city", httpClient, ProviderConfig(ProviderCredentials(passkey = passkey), apiKey = token),
+)
+val html = BuiltInProviders.create(
+    "thevault", httpClient, ProviderConfig(cookies = accountCookies, userAgent = browserAgent),
+)
+```
+
+For file downloads, call `provider.downloadRequest(torrent)` on the provider that returned the result.
+Send its headers only to the returned URL. Disable automatic redirects for requests with cookies.
+Keep resolved files' URLs and request headers out of logs and caches.
 
 Site profiles use the [v11 indexer catalog](https://github.com/Prowlarr/Indexers/tree/84efb4528e4121d43a692200a43c6be836dd8376/definitions/v11)
 and [named presets](https://github.com/Prowlarr/Prowlarr/tree/c7e320583bcf035dc2ab5ea4456dd14e7d6deea9/src/NzbDrone.Core/Indexers/Definitions)

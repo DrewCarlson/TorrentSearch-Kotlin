@@ -9,6 +9,8 @@ import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headersOf
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import torrentsearch.models.ProviderResult
 import kotlin.test.assertIs
 
@@ -16,10 +18,11 @@ import kotlin.test.assertIs
 class TestServer(
     private val answer: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
 ) {
+    private val lock = Mutex()
     val requests = mutableListOf<HttpRequestData>()
     val urls: List<Url> get() = requests.map { it.url }
     val client = HttpClient(MockEngine { request ->
-        requests += request
+        lock.withLock { requests += request }
         answer(request)
     })
 }

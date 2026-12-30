@@ -23,7 +23,10 @@ import kotlin.time.Duration.Companion.seconds
 class ErrorTest {
 
     private val query = TorrentQuery(content = "Sintel", imdbId = "tt1727587", category = Category.ALL)
-    private val config = ProviderConfig(apiKey = "test-key")
+    private fun settings(url: String? = null) = ProviderConfig(
+        ProviderCredentials(passkey = "test-passkey"), url, "test-key", cookies = listOf("sid=test-cookie"),
+    )
+    private val config = settings()
     private val names = BuiltInProviders.names - "libre"
 
     private suspend fun searchAll(server: TestServer, check: (String, ProviderResult) -> Unit) {
@@ -187,7 +190,7 @@ class ErrorTest {
     fun addressesCanBeChanged() = runTest {
         names.forEach { name ->
             val server = serverWith(OTHER_PAGE)
-            val provider = BuiltInProviders.create(name, server.client, ProviderConfig("http://localhost:81/$name/", "test-key"))
+            val provider = BuiltInProviders.create(name, server.client, settings("http://localhost:81/$name/"))
             provider.search(query)
             assertEquals("http://localhost:81/$name", provider.baseUrl)
             assertTrue(server.urls.single().toString().startsWith("http://localhost:81/$name/"), "${server.urls}")

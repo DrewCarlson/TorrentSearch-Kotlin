@@ -79,10 +79,16 @@ public abstract class BaseTorrentProvider(
     private var session = ProviderSession(
         config.credentials.username, config.credentials.password, config.cookies.toList(), config.userAgent ?: USER_AGENT,
     )
+        set(value) {
+            val previous = field
+            field = value
+            previous.close()
+        }
 
     protected val username: String? get() = session.username
     protected val password: String? get() = session.password
     protected val passkey: String? = config.credentials.passkey?.trim()?.ifEmpty { null }
+    internal val userAgent: String get() = session.userAgent
     internal val cookieHeader: String get() = session.cookies.joinToString("; ")
     protected val hasCookies: Boolean get() = session.cookies.any { it.substringAfter('=', "").isNotBlank() }
 
@@ -177,7 +183,9 @@ public abstract class BaseTorrentProvider(
         val solver = config.challengeSolver ?: return null to error
         val solution = try {
             // The key stays here, a solver opens the address somewhere else.
-            val address = if (apiKey == null && passkey == null && session.tokens.value == null && username == null && access == ProviderAccess.PUBLIC) url ?: baseUrl else baseUrl
+            val public = access == ProviderAccess.PUBLIC && apiKey == null && passkey == null &&
+                session.tokens.value == null && username == null
+            val address = if (public) url ?: baseUrl else baseUrl
             solver.solve(ChallengeRequest(name, address, session.userAgent))
         } catch (e: Throwable) {
             currentCoroutineContext().ensureActive()
@@ -291,6 +299,8 @@ public abstract class BaseTorrentProvider(
             status == HttpStatusCode.OK -> null
             status == HttpStatusCode.TooManyRequests ->
                 ProviderResult.Error.RateLimited(name, "$name got too many requests", retryAfter)
+            status.value in 300..399 && headers[HttpHeaders.Location]?.substringBefore('?')?.substringAfterLast('/') == "login.php" ->
+                ProviderResult.Error.LoginRefused(name, "$name requires a new login")
             status == HttpStatusCode.Unauthorized ->
                 ProviderResult.Error.LoginRefused(name, "$name refused the login")
             status == HttpStatusCode.Forbidden -> ProviderResult.Error.Blocked(
@@ -302,7 +312,7 @@ public abstract class BaseTorrentProvider(
             else -> ProviderResult.Error.RequestError(
                 providerName = name,
                 httpStatusCode = status,
-                body = hideSecrets(body.take(MAX_ERROR_BODY_LENGTH)),
+                body = hideSecrets(body).take(MAX_ERROR_BODY_LENGTH),
                 message = "$name answered with status ${status.value}",
                 retryAfter = retryAfter,
             )
