@@ -99,6 +99,7 @@ internal val customWebSites = listOf(
             stats = ListingStats(".size", ".peers a:first-of-type", ".peers a:last-of-type"),
         ),
         login = LoginForm("/login.php", "/login.php", fields = mapOf("returnto" to "/index.php"), selector = "form"),
+        contentCategories = setOf(ANIME),
     ),
     member(
         "bithdtv",
@@ -112,6 +113,7 @@ internal val customWebSites = listOf(
             stats = ListingStats(null, "td:nth-child(9)", "td:nth-child(10)"),
             attributeTitle = true,
         ),
+        contentCategories = setOf(MOVIES, TV, ANIME, DOCUMENTARIES, AUDIO, MUSIC, OTHER, XXX),
     ),
     member(
         "immortalseed",

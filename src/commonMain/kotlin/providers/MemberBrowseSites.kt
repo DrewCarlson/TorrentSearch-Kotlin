@@ -216,6 +216,7 @@ internal val memberBrowseSites = listOf(
         legacyHosts = setOf("animetorrents.ro"),
         ratio = 1.0,
         seedMinutes = 2880,
+        contentCategories = setOf(ANIME),
     ),
     member(
         "beload", "Beload", listOf("https://beload.pro"),
@@ -393,6 +394,7 @@ internal val memberBrowseSites = listOf(
         login = passwordLogin,
         ratio = 1.0,
         seedMinutes = 2880,
+        contentCategories = setOf(GAMES),
     ),
     member(
         "bithumen", "BitHUmen", listOf("https://bithumen.be"),
@@ -906,6 +908,7 @@ internal val memberBrowseSites = listOf(
             useAction = true,
         ),
         ratio = 0.25,
+        contentCategories = setOf(MOVIES, MUSIC, BOOKS),
     ),
     member(
         "kinozal", "Kinozal", listOf("https://kinozal.me", "https://kinozal.guru"),
@@ -1138,6 +1141,7 @@ internal val memberBrowseSites = listOf(
         legacyHosts = setOf("proaudiotorrents.org"),
         ratio = 1.0,
         seedMinutes = 1440,
+        contentCategories = setOf(AUDIO, APPS),
     ),
     member(
         "punkshorror", "Punk's Horror Tracker", listOf("https://punck-tracker.net"),

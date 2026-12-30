@@ -71,7 +71,7 @@ public final class torrentsearch/ProviderAuthentication {
 }
 
 public final class torrentsearch/ProviderDefinition {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ltorrentsearch/models/ProviderCapabilities;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;Ljava/util/List;ZZILtorrentsearch/models/Protocol;Ltorrentsearch/ProviderAccess;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ZZZZZLjava/lang/String;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/util/Set;ILjava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function4;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ltorrentsearch/models/ProviderCapabilities;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;Ljava/util/List;ZZILtorrentsearch/models/Protocol;Ltorrentsearch/ProviderAccess;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ZZZZZLjava/lang/String;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/util/Set;ILjava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function4;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun authenticationFor (Ltorrentsearch/models/ProviderConfig;Z)Ltorrentsearch/ProviderAuthentication;
 	public static synthetic fun authenticationFor$default (Ltorrentsearch/ProviderDefinition;Ltorrentsearch/models/ProviderConfig;ZILjava/lang/Object;)Ltorrentsearch/ProviderAuthentication;
 	public final fun canSearch (Ltorrentsearch/models/TorrentQuery;)Z
@@ -87,6 +87,7 @@ public final class torrentsearch/ProviderDefinition {
 	public final fun getAuthenticationOptions ()Ljava/util/List;
 	public final fun getCapabilities ()Ltorrentsearch/models/ProviderCapabilities;
 	public final fun getCategories ()Ljava/util/Map;
+	public final fun getContentCategories ()Ljava/util/Set;
 	public final fun getDisplayName ()Ljava/lang/String;
 	public final fun getDownloads ()Ljava/util/Set;
 	public final fun getEnabledByDefault ()Z

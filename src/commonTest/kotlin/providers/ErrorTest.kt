@@ -164,8 +164,10 @@ class ErrorTest {
 
     @Test
     fun clientsThatThrowForStatusesWork() = runTest {
-        val client =
-            HttpClient(MockEngine { respond(CHALLENGE_PAGE, HttpStatusCode.Forbidden) }) { expectSuccess = true }
+        val client = HttpClient(MockEngine { respond(CHALLENGE_PAGE, HttpStatusCode.Forbidden) }) {
+            expectSuccess = true
+            followRedirects = false
+        }
         assertIs<ProviderResult.Error.Blocked>(YtsProvider(client).search(query))
     }
 

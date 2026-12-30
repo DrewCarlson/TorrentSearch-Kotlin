@@ -113,10 +113,19 @@ public class ProviderDefinition internal constructor(
         emptySet()
     },
     private val localLatest: Set<Category> = localCategories,
+    contentCategories: Set<Category> = capabilities.categories,
     private val factory: ProviderDefinition.(HttpClient, Boolean, ProviderConfig) -> TorrentProvider,
 ) {
     /** Stable ID of this specific route. */
     public val id: String = name.lowercase()
+
+    /** Descriptive content only. ALL alone means general or unknown coverage. */
+    public val contentCategories: Set<Category> =
+        when {
+            contentCategories.isEmpty() -> setOf(Category.ALL)
+            contentCategories.size > 1 && Category.ALL in contentCategories -> contentCategories - Category.ALL
+            else -> contentCategories
+        }
 
     public val authenticationOptions: List<ProviderAuthentication> =
         (listOf(requiredCredentials) + alternativeCredentials).map { fields ->

@@ -702,6 +702,8 @@ final class torrentsearch/ProviderDefinition { // torrentsearch/ProviderDefiniti
         final fun <get-capabilities>(): torrentsearch.models/ProviderCapabilities // torrentsearch/ProviderDefinition.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
     final val categories // torrentsearch/ProviderDefinition.categories|{}categories[0]
         final fun <get-categories>(): kotlin.collections/Map<torrentsearch.models/Category, kotlin/String> // torrentsearch/ProviderDefinition.categories.<get-categories>|<get-categories>(){}[0]
+    final val contentCategories // torrentsearch/ProviderDefinition.contentCategories|{}contentCategories[0]
+        final fun <get-contentCategories>(): kotlin.collections/Set<torrentsearch.models/Category> // torrentsearch/ProviderDefinition.contentCategories.<get-contentCategories>|<get-contentCategories>(){}[0]
     final val displayName // torrentsearch/ProviderDefinition.displayName|{}displayName[0]
         final fun <get-displayName>(): kotlin/String // torrentsearch/ProviderDefinition.displayName.<get-displayName>|<get-displayName>(){}[0]
     final val downloads // torrentsearch/ProviderDefinition.downloads|{}downloads[0]

@@ -65,8 +65,11 @@ leaves ownership with the caller.
 Use one client for the lifetime of the search. Each provider attaches its own credentials
 and keeps an independent cookie jar and login state. Configure a supplied client with
 `followRedirects = false`, without `HttpCookies`, global credentials or plugins that
-rewrite the destination. Requests using private sessions or POST reject automatic redirects
-before sending. Shared cookie storage is rejected on every route.
+rewrite the destination. All routes reject automatic redirects and shared cookie storage.
+The library follows up to three same-origin GET redirects within the request timeout,
+pacing each hop and applying current session cookies. A change of scheme, host or port
+ends the request. POST requests are never replayed. Redirects to known sign-in pages
+return `LoginRefused`.
 
 Custom caches now implement suspending `load` and `save` with complete pages. Update exhaustive
 matches on `ResolveResult.Error` to handle `Unavailable` when a saved release has disappeared
@@ -203,7 +206,9 @@ Persist `ProviderDefinition.id` to reopen the same route. Use `serviceId` and
 and Usenet versions of AnimeTosho. A shared hostname alone does not group services.
 
 `findByHost` returns null for ambiguous hosts. For imports, `candidatesByHost` lists
-all exact matches, current addresses first. `resolveByHost` prefers current addresses
+current addresses before legacy names. If the exact hostname has no entry,
+the registry tries adding or removing one `www.` prefix. This lookup convenience never
+changes which origins can receive credentials. `resolveByHost` prefers current addresses
 within the requested protocol. An explicit provider ID or alias must match the host.
 Other supplied hints must agree. Ties return null. Pass a hostname without a URL scheme,
 port or path.
@@ -237,6 +242,11 @@ val readyToDownload = site.authenticationFor(config) != null
 The other modes are `MOVIE`, `SHOW` and `DAILY`. Pass a config to `canSearch(query, config)`
 to check credential-specific searches too. For example, Das Unerwartete accepts TMDB IDs
 through its XML API with an API key.
+
+Use `contentCategories` for display and deciding which sites are relevant. A lone
+`ALL` means general or unknown coverage. For example, `gay-torrents` lists `XXX` as
+its content but accepts only `ALL` in requests. Keep using `capabilities.categories`
+and `canSearch` for the actual query. These hints do not filter individual results.
 
 `categoryFiltering(category, latest)`
 distinguishes server filtering, local filtering, an accepted category with no filter,

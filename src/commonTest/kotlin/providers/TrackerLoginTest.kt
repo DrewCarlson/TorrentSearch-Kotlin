@@ -73,6 +73,26 @@ class TrackerLoginTest {
     }
 
     @Test
+    fun externalRedirectDoesNotConfirmLoginEvenWithACookie() = runTest {
+        val server = TestServer { request ->
+            if (request.method == HttpMethod.Get) {
+                respond("""<form action="takelogin.php"></form>""")
+            } else {
+                respond(
+                    "",
+                    HttpStatusCode.Found,
+                    headersOf(
+                        HttpHeaders.SetCookie to listOf("sid=guest; Path=/"),
+                        HttpHeaders.Location to listOf("https://other.example/"),
+                    ),
+                )
+            }
+        }
+        assertIs<ProviderResult.Error.RequestError>(site.create(server.client, credentials).latest())
+        assertEquals(2, server.requests.size)
+    }
+
+    @Test
     fun refreshedSessionCookiesRespectDownloadPaths() = runTest {
         val server = TestServer { request ->
             when (request.url.encodedPath) {

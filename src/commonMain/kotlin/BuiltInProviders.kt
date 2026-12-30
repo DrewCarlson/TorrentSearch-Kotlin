@@ -139,11 +139,18 @@ public object BuiltInProviders {
 
     private fun String.hostKey() = lowercase().trimEnd('.')
 
-    /** Exact matches only, with current addresses before legacy names. */
-    public fun candidatesByHost(host: String, protocol: Protocol? = null): List<ProviderDefinition> =
-        byHost[host.hostKey()]?.matches(protocol, includeLegacy = true).orEmpty()
+    private fun routesByHost(host: String): HostRoutes? {
+        val key = host.hostKey()
+        byHost[key]?.let { return it }
+        if (key.startsWith("www.www.")) return null
+        return byHost[if (key.startsWith("www.")) key.removePrefix("www.") else "www.$key"]
+    }
 
-    /** Matches an exact known host. Ambiguous hosts have no match. */
+    /** Exact spelling first, then a single www prefix added or removed. */
+    public fun candidatesByHost(host: String, protocol: Protocol? = null): List<ProviderDefinition> =
+        routesByHost(host)?.matches(protocol, includeLegacy = true).orEmpty()
+
+    /** Matches a known host. Ambiguous hosts have no match. */
     public fun findByHost(host: String): ProviderDefinition? = candidatesByHost(host).singleOrNull()
 
     public fun findByHost(host: String, protocol: Protocol): ProviderDefinition? =
@@ -158,7 +165,7 @@ public object BuiltInProviders {
         config: ProviderConfig? = null,
         searchPath: String? = null,
     ): ProviderDefinition? {
-        val routes = byHost[host.hostKey()] ?: return null
+        val routes = routesByHost(host) ?: return null
         val requested = providerId?.let { find(it) ?: return null }
         val matches = routes.matches(protocol, includeLegacy = requested != null)
         var result: ProviderDefinition? = null

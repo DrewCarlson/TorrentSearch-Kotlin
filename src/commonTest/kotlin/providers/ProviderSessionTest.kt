@@ -18,6 +18,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
+import torrentsearch.BuiltInProviders
 import torrentsearch.TestServer
 import torrentsearch.TorrentSearch
 import torrentsearch.internal.localLink
@@ -38,18 +39,22 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class ProviderSessionTest {
-    private class Site(private val client: HttpClient, config: ProviderConfig = ProviderConfig()) :
-        BaseTorrentProvider(config = config) {
+    private class Site(
+        private val client: HttpClient,
+        config: ProviderConfig = ProviderConfig(),
+        interval: Duration = Duration.ZERO,
+    ) : BaseTorrentProvider(config = config) {
         override val name = "test"
         override val baseUrl = "https://site.example"
         override val searchPath = "/search"
         override val categories = emptyMap<Category, String>()
         override val searchParams = emptyMap<SearchParam, String>()
-        override val capabilities = ProviderCapabilities(emptySet(), emptySet(), minimumDelay = Duration.ZERO)
+        override val capabilities = ProviderCapabilities(emptySet(), emptySet(), minimumDelay = interval)
         override suspend fun search(query: TorrentQuery) = ProviderResult.Success(name, emptyList())
 
         suspend fun get(address: String = baseUrl) = httpGet(client) { url.takeFrom(address) }
@@ -63,6 +68,106 @@ class ProviderSessionTest {
         suspend fun json() = httpPostJson(client, """{"q":"test"}""") { url.takeFrom("$baseUrl/query") }
         suspend fun authorized(refresh: suspend () -> AccessToken) =
             authenticatedGet(client, refresh) { url.takeFrom(baseUrl) }
+    }
+
+    @Test
+    fun loginLocationsAreRefusedWithoutFollowing() = runTest {
+        val config = ProviderConfig(baseUrl = "https://site.example", cookies = listOf("sid=expired"))
+        val paths = listOf("/login", "/users/login/", "/login/index", "/auth/login", "/LOGIN.php", "/account-login.php")
+        for (path in paths) {
+            val location = "https://site.example$path?returnto=%2Fselection.php"
+            val server = serverWith("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, location))
+            val provider = BuiltInProviders.create("ds-reloaded", server.client, config)
+            assertIs<ProviderResult.Error.LoginRefused>(provider.search(TorrentQuery { content = "Example" }), path)
+            assertEquals(1, server.requests.size)
+        }
+        val server = serverWith("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "/haustuer.php"))
+        val provider = BuiltInProviders.create("spiritofrevolution", server.client, config)
+        assertIs<ProviderResult.Error.LoginRefused>(provider.search(TorrentQuery { content = "Example" }))
+        assertEquals(1, server.requests.size)
+    }
+
+    @Test
+    fun movedPagesUseTheNewQueryAndCurrentCookies() = runTest {
+        val server = TestServer { request ->
+            if (request.url.encodedPath == "/browse.php") {
+                respond(
+                    "",
+                    HttpStatusCode.MovedPermanently,
+                    headersOf(
+                        HttpHeaders.Location to listOf("/browse?search=Example#top"),
+                        HttpHeaders.SetCookie to listOf("sid=updated; Path=/"),
+                    ),
+                )
+            } else {
+                respond("ok")
+            }
+        }
+        val config = ProviderConfig(cookies = listOf("sid=valid"))
+        val page = Site(server.client, config).get("https://site.example/browse.php?old=secret")
+        assertEquals("ok", page.body)
+        assertEquals("https://site.example/browse?search=Example", server.urls.last().toString())
+        assertEquals(listOf("sid=valid", "sid=updated"), server.requests.map { it.headers[HttpHeaders.Cookie] })
+    }
+
+    @Test
+    fun relativeRedirectsKeepAuthorizationAndReplaceTheQuery() = runTest {
+        val server = TestServer { request ->
+            val location = when (request.url.encodedPath) {
+                "/", "" -> "https://site.example/dir/page?foo=1"
+                "/dir/page" -> "../next?x=1"
+                else -> if (request.url.parameters["x"] == "1") "?x=2" else null
+            }
+            if (location == null) {
+                respond("ok")
+            } else {
+                respond("", HttpStatusCode.TemporaryRedirect, headersOf(HttpHeaders.Location, location))
+            }
+        }
+        val site = Site(server.client)
+        val page = site.authorized { AccessToken("token", 1.minutes) }
+        assertEquals("ok", page.body)
+        assertEquals("https://site.example/next?x=2", server.urls.last().toString())
+        assertEquals(4, server.requests.size)
+        assertTrue(server.requests.all { it.headers[HttpHeaders.Authorization] == "Bearer token" })
+    }
+
+    @Test
+    fun redirectsStopAtTheOriginAndNeverReplayPosts() = runTest {
+        val config = ProviderConfig(cookies = listOf("sid=private"))
+        for (location in listOf(
+            "https://other.example/login",
+            "//other.example/path",
+            "http://site.example/path",
+            "https://site.example:8443/path",
+            "https://someone@site.example/path",
+            "https://www.site.example/path",
+            "javascript:alert(1)",
+            "/bad\\path",
+        )) {
+            val server = serverWith("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, location))
+            assertIs<ProviderResult.Error.RequestError>(Site(server.client, config).get().error, location)
+            assertEquals(1, server.requests.size)
+        }
+        val server = serverWith("", HttpStatusCode.SeeOther, headersOf(HttpHeaders.Location, "/next"))
+        assertIs<ProviderResult.Error.RequestError>(Site(server.client, config).json().error)
+        assertEquals(1, server.requests.size)
+    }
+
+    @Test
+    fun redirectChainsAreBoundedAndPaced() = runTest {
+        var hops = 0
+        val server = TestServer {
+            respond("", HttpStatusCode.PermanentRedirect, headersOf(HttpHeaders.Location, "/next/${++hops}"))
+        }
+        val site = Site(server.client)
+        val error = assertIs<ProviderResult.Error.RequestError>(site.get().error)
+        assertEquals(308, error.httpStatusCode?.value)
+        assertEquals(4, server.requests.size)
+
+        val paced = Site(server.client, ProviderConfig(timeout = 200.milliseconds), interval = 1.seconds)
+        assertIs<ProviderResult.Error.NetworkError>(paced.get().error)
+        assertEquals(5, server.requests.size)
     }
 
     @Test

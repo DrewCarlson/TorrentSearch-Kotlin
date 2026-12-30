@@ -241,6 +241,7 @@ internal val memberApiSites = listOf(
         setOf(TORRENT_FILE),
         auth = bearerAccount,
         seedMinutes = 7200,
+        contentCategories = setOf(MOVIES, TV),
     ),
     member(
         "hellashut-api", "HellasHut (API)", listOf("https://hellashut.net"),

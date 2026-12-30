@@ -260,6 +260,7 @@ internal val webSites = listOf(
         ),
         setOf(MAGNET),
         language = "zh-TW",
+        contentCategories = setOf(ANIME),
     ),
     discovery(
         "ehentai",
@@ -751,6 +752,7 @@ internal val webSites = listOf(
             "tokyotosho.unblocked.rest", "tokyotosho.unblocked.monster", "tokyotosho.mrunblock.bond",
             "tokyotosho.nocensor.cloud",
         ),
+        contentCategories = setOf(ANIME),
     ),
     discovery(
         "torrentby", "torrent.by", listOf("https://torrent.by"),
@@ -978,6 +980,7 @@ internal val webSites = listOf(
         setOf(MAGNET, TORRENT_FILE),
         language = "zh-CN",
         legacyHosts = setOf("u3c3.in", "a.u3c3.life", "m0m0m0m.mnmnmnmnmn.com", "m0m0m1m.mnmnmnmnmn.com"),
+        contentCategories = setOf(XXX),
     ),
     discovery(
         "uindex",

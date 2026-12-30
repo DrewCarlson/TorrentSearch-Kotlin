@@ -8,16 +8,19 @@ import io.ktor.client.statement.request
 import io.ktor.http.Cookie
 import io.ktor.http.CookieEncoding
 import io.ktor.http.HttpHeaders
+import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.parseClientCookiesHeader
 import io.ktor.http.renderCookieHeader
 import io.ktor.http.setCookie
+import io.ktor.http.takeFrom
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import torrentsearch.internal.forEachEntry
+import torrentsearch.internal.takeIfWebAddress
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeMark
@@ -89,6 +92,62 @@ internal class ProviderSession(
 internal fun Url.sameOrigin(other: Url): Boolean =
     protocol == other.protocol && host.equals(other.host, true) && port == other.port && user == null &&
         password == null
+
+internal fun HttpResponse.redirectTarget(): Url? {
+    when (status.value) {
+        301, 302, 303, 307, 308 -> Unit
+        else -> return null
+    }
+    val location = headers[HttpHeaders.Location]?.substringBefore('#')?.trim() ?: return null
+    if (location.isEmpty() || '\\' in location || location.any { it < ' ' }) return null
+    val current = request.url
+    val target = runCatching {
+        when {
+            location.startsWith("//") -> Url(current.protocol.name + ":" + location)
+
+            location.takeIfWebAddress() != null -> Url(location)
+
+            ':' in location.substringBefore('?').substringBefore('/') -> return null
+
+            else -> URLBuilder(current).apply {
+                parameters.clear()
+                trailingQuery = false
+                fragment = ""
+                takeFrom(location)
+            }.build()
+        }
+    }.getOrNull() ?: return null
+    if (!target.sameOrigin(current)) return null
+    return target.normalizePath()
+}
+
+private fun Url.normalizePath(): Url {
+    if ("/." !in encodedPath) return this
+    val parts = encodedPath.split('/')
+    val path = mutableListOf("")
+    for (segment in parts.drop(1)) {
+        when (segment) {
+            "." -> Unit
+            ".." -> if (path.size > 1) path.removeAt(path.lastIndex)
+            else -> path.add(segment)
+        }
+    }
+    if (parts.last() == "." || parts.last() == "..") path.add("")
+    return URLBuilder(this).apply { encodedPathSegments = path }.build()
+}
+
+private val loginActions = listOf("page", "mode", "action", "act")
+
+internal fun Url.isLoginPage(configuredPath: String?): Boolean {
+    val path = encodedPath.trimEnd('/').lowercase()
+    when (path.substringAfterLast('/')) {
+        "login", "login.php", "login.html", "account-login.php", "signin", "signin.php" -> return true
+    }
+    if (path.endsWith("/login/index")) return true
+    if (loginActions.any { parameters[it].equals("login", ignoreCase = true) }) return true
+    val configured = configuredPath?.trimEnd('/') ?: return false
+    return configured.isNotEmpty() && configured != "/index.php" && path.equals(configured, true)
+}
 
 internal class RequestPacer(private val clock: TimeSource = TimeSource.Monotonic) {
     private val mutex = Mutex()

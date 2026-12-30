@@ -5,6 +5,7 @@ import torrentsearch.DownloadType.TORRENT_FILE
 import torrentsearch.ProviderAccess
 import torrentsearch.models.Category.APPS
 import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
 import torrentsearch.models.Category.BOOKS
 import torrentsearch.models.Category.COMICS
 import torrentsearch.models.Category.DOCUMENTARIES
@@ -24,6 +25,7 @@ internal val blogSites = listOf(
         WebListing("article.post-entry", "h2 > a", matchWords = true),
         setOf(MAGNET),
         detail = Detail(),
+        contentCategories = setOf(APPS),
     ),
     discovery(
         "crnaberza", "CrnaBerza", listOf("https://www.crnaberza.com"),
@@ -83,6 +85,7 @@ internal val blogSites = listOf(
         setOf(MAGNET),
         legacyHosts = setOf("ebb.la"),
         detail = Detail("td", hashText = true),
+        contentCategories = setOf(BOOKS, AUDIOBOOKS, COMICS),
     ),
     discovery(
         "mactorrentsdownload",
@@ -98,6 +101,7 @@ internal val blogSites = listOf(
         ),
         setOf(MAGNET, TORRENT_FILE),
         detail = Detail("a.download-btn"),
+        contentCategories = setOf(APPS),
     ),
     discovery(
         "plugintorrent",

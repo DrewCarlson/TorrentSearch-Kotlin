@@ -101,6 +101,7 @@ internal val memberWebSites = listOf(
             useAction = true,
         ),
         legacyHosts = setOf("www.animelayer.ru"),
+        contentCategories = setOf(ANIME),
     ),
     member(
         "asiandvdclub", "AsianDVDClub", listOf("https://asiandvdclub.org"),
@@ -362,6 +363,7 @@ internal val memberWebSites = listOf(
         access = ProviderAccess.SEMI_PRIVATE,
         language = "zh-CN",
         auth = visitorAccount,
+        contentCategories = setOf(ANIME, COMICS, MUSIC, XXX),
     ),
     member(
         "devil-torrents", "Devil-Torrents", listOf("https://devil-torrents.pl"),
@@ -716,6 +718,7 @@ internal val memberWebSites = listOf(
             "vb_login_password",
             fields = mapOf("cookieuser" to "1", "do" to "login"),
         ),
+        contentCategories = setOf(XXX),
     ),
     member(
         "gaytorrentru", "GAYtorrent.ru", listOf("https://www.gaytor.rent"),
@@ -1124,6 +1127,7 @@ internal val memberWebSites = listOf(
         access = ProviderAccess.SEMI_PRIVATE,
         login = LoginForm(null, "/user/login.html", fields = mapOf("go" to "Enter")),
         legacyHosts = setOf("en.metal-tracker.com"),
+        contentCategories = setOf(AUDIO, MUSIC),
     ),
     member(
         "miobt", "MioBT", listOf("https://miobt.com", "https://kisssub.org"),
@@ -1138,6 +1142,7 @@ internal val memberWebSites = listOf(
         access = ProviderAccess.SEMI_PRIVATE,
         language = "zh-CN",
         auth = visitorAccount,
+        contentCategories = setOf(ANIME, COMICS, MUSIC),
     ),
     member(
         "mojblink", "MOJBLiNK", listOf("https://www.mojblink.si"),
@@ -1452,6 +1457,7 @@ internal val memberWebSites = listOf(
             useAction = true,
         ),
         ratio = 0.6,
+        contentCategories = setOf(ANIME),
     ),
     member(
         "siambit", "SiamBIT", listOf("https://bearbit.org"),
@@ -1700,6 +1706,7 @@ internal val memberWebSites = listOf(
         setOf(TORRENT_FILE),
         legacyHosts = setOf("www.teamos-hkrg.com", "teamos-hkrg.com", "teamos.xyz"),
         seedMinutes = 4320,
+        contentCategories = setOf(APPS),
     ),
     member(
         "themixingbowl", "themixingbowl", listOf("https://tmb.dj", "https://themixingbowl.org"),

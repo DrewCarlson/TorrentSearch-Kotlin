@@ -3,11 +3,17 @@ package torrentsearch
 import kotlinx.coroutines.test.runTest
 import torrentsearch.internal.forEachEntry
 import torrentsearch.models.Category.ALL
+import torrentsearch.models.Category.ANIME
 import torrentsearch.models.Category.APPS
+import torrentsearch.models.Category.AUDIO
+import torrentsearch.models.Category.AUDIOBOOKS
+import torrentsearch.models.Category.BOOKS
 import torrentsearch.models.Category.COMICS
+import torrentsearch.models.Category.DOCUMENTARIES
 import torrentsearch.models.Category.GAMES
 import torrentsearch.models.Category.MOVIES
 import torrentsearch.models.Category.MUSIC
+import torrentsearch.models.Category.OTHER
 import torrentsearch.models.Category.TV
 import torrentsearch.models.Category.XXX
 import torrentsearch.models.CredentialField.API_KEY
@@ -37,6 +43,48 @@ class ProviderRegistryTest {
     private val token = ProviderConfig(apiKey = "token")
 
     private fun site(id: String) = assertNotNull(BuiltInProviders.find(id), id)
+
+    @Test
+    fun contentHintsDoNotAddRequestFilters() {
+        val specialists = mapOf(
+            setOf(ANIME) to "dmhy tokyotosho bangumi-moe animelayer bakabt animetorrentsro shakaw",
+            setOf(XXX) to "gay-torrents u3c3",
+            setOf(APPS) to "crackingpatching mactorrentsdownload teamos",
+            setOf(BOOKS, AUDIOBOOKS, COMICS) to "ebookbay",
+            setOf(AUDIO, MUSIC) to "metaltracker",
+            setOf(AUDIO, APPS) to "proaudiotorrents",
+            setOf(ANIME, COMICS, MUSIC, XXX) to "comicat",
+            setOf(ANIME, COMICS, MUSIC) to "miobt",
+            setOf(MOVIES, TV) to "flood",
+            setOf(MOVIES, TV, ANIME, DOCUMENTARIES, AUDIO, MUSIC, OTHER, XXX) to "bithdtv",
+            setOf(MOVIES, MUSIC, BOOKS) to "karagarga",
+            setOf(GAMES) to "bitgamer",
+        )
+        specialists.forEachEntry { expected, names ->
+            for (name in names.split(' ')) {
+                val definition = site(name)
+                assertEquals(expected, definition.contentCategories, name)
+                assertEquals(setOf(ALL), definition.capabilities.categories, name)
+                assertEquals(setOf(ALL), definition.categories.keys, name)
+                assertEquals(CategoryFiltering.UNSUPPORTED, definition.categoryFiltering(expected.first()), name)
+            }
+        }
+        for (name in listOf("limetorrents", "rutor")) assertEquals(setOf(ALL), site(name).contentCategories)
+        assertEquals(site("nyaa").capabilities.categories - ALL, site("nyaa").contentCategories)
+    }
+
+    @Test
+    fun hostMatchingFallsBackToOneAlternateSpelling() = with(BuiltInProviders) {
+        assertEquals(candidatesByHost("nyaa.si"), candidatesByHost("WWW.NYAA.SI."))
+        assertSame(site("nyaa"), findByHost("www.nyaa.si"))
+        assertSame(site("nyaa"), resolveByHost("www.nyaa.si", providerId = "NyaaSi"))
+        assertSame(site("gingadaddy"), resolveByHost("gingadaddy.com", Protocol.USENET))
+        assertNull(resolveByHost("gingadaddy.com", Protocol.TORRENT))
+        assertNull(resolveByHost("www.kinozal.me"))
+        assertSame(site("kinozal-magnet"), resolveByHost("www.kinozal.me", download = DownloadType.MAGNET))
+        assertNull(findByHost("www.www.nyaa.si"))
+        assertNull(findByHost("foo.nyaa.si"))
+    }
 
     @Test
     fun routesHaveStableIdentityAcrossNamesAndProtocols() {

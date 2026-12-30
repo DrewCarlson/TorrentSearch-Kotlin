@@ -145,8 +145,10 @@ internal fun member(
     ratio: Double? = null,
     seedMinutes: Int? = null,
     serviceId: String = name.lowercase(),
+    contentCategories: Set<Category> = categories.keys,
 ) = discovery(
     name, display, addresses, endpoint, results, downloads, categories, language, access, aliases,
     legacyHosts, detail, login, pageSize, auth = auth, ratio = ratio, seedMinutes = seedMinutes,
     serviceId = serviceId,
+    contentCategories = contentCategories,
 )

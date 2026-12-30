@@ -66,6 +66,7 @@ internal val discoverySites = listOf(
             }
         },
         setOf(MAGNET),
+        contentCategories = setOf(ANIME),
     ),
     discovery(
         "byrutor", "Byrutor", listOf("https://byrutgame.org"),

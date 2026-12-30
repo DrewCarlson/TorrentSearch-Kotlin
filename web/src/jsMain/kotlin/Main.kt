@@ -46,6 +46,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 fun main() {
     val httpClient = HttpClient {
+        followRedirects = false
         install("cors-proxy") {
             requestPipeline.intercept(HttpRequestPipeline.State) {
                 val originalUrl = context.url.buildString()

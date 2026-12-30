@@ -66,6 +66,7 @@ private val publicTrackerQuery = listOf(
 
 /** Larger than any page of the known sites. */
 private const val MAX_PAGE_SIZE = 10 * 1024 * 1024
+private const val MAX_REDIRECTS = 3
 private const val MAX_ERROR_BODY_LENGTH = 1000
 
 /**
@@ -80,6 +81,7 @@ public abstract class BaseTorrentProvider(
     protected val config: ProviderConfig = ProviderConfig(),
 ) : TorrentProvider {
 
+    internal open val loginPagePath: String? get() = null
     internal open val pageCharset: LegacyCharset? get() = null
     private val pacer = RequestPacer()
     private val origin by lazy { Url(baseUrl) }
@@ -297,7 +299,7 @@ public abstract class BaseTorrentProvider(
         val scoped = loginOrigin != null || verb == HttpMethod.Post || access != ProviderAccess.PUBLIC ||
             apiKey != null || passkey != null || session.cookies.isNotEmpty() || session.username != null ||
             session.tokens.value != null
-        if (httpClient.pluginOrNull(HttpCookies) != null || (scoped && httpClient.pluginOrNull(HttpRedirect) != null)) {
+        if (httpClient.pluginOrNull(HttpCookies) != null || httpClient.pluginOrNull(HttpRedirect) != null) {
             val error = ProviderResult.Error.InvalidQueryError(
                 name,
                 "Use a client without HttpCookies and set followRedirects = false",
@@ -322,22 +324,7 @@ public abstract class BaseTorrentProvider(
                             }
                         }
                     }
-                    if (scoped) session.prepare(request)
-                    check(session === account.value) { "Session changed before sending" }
-                    httpClient.prepareRequest(request).execute { response ->
-                        if (scoped) session.receive(response)
-                        val body = readBody(response)
-                        val error = if (body == null) {
-                            ProviderResult.Error.UnexpectedPage(name, "The answer of $name is too large")
-                        } else {
-                            findError(response.status, response.headers, body)
-                        }
-                        if (error == null) {
-                            ProviderPage(checkNotNull(body))
-                        } else {
-                            ProviderPage(error, response.request.url.toString())
-                        }
-                    }
+                    execute(httpClient, request, session, scoped)
                 }
             } ?: ProviderPage(ProviderResult.Error.NetworkError(name, "$name didn't answer within ${config.timeout}"))
         } catch (e: Throwable) {
@@ -350,6 +337,51 @@ public abstract class BaseTorrentProvider(
             val message = "Couldn't connect to $name: ${hideSecrets(e.message ?: e.toString())}"
             ProviderPage(ProviderResult.Error.NetworkError(name, message, e.takeUnless { scoped }))
         }
+    }
+
+    private suspend fun execute(
+        client: HttpClient,
+        request: HttpRequestBuilder,
+        session: ProviderSession,
+        scoped: Boolean,
+    ): ProviderPage {
+        var redirects = 0
+        while (true) {
+            if (redirects > 0) {
+                pacer.await(capabilities.minimumDelay)
+                if (scoped) request.headers.remove(HttpHeaders.Cookie)
+            }
+            if (scoped) session.prepare(request)
+            check(session === account.value) { "Session changed before sending" }
+            val page = client.prepareRequest(request).execute { response ->
+                if (scoped) session.receive(response)
+                val target = response.redirectTarget()
+                when {
+                    target == null -> readPage(response)
+
+                    target.isLoginPage(loginPagePath) ->
+                        ProviderPage(ProviderResult.Error.LoginRefused(name, "$name requires a new login"))
+
+                    request.method != HttpMethod.Get -> readPage(response, localRedirect = true)
+
+                    redirects == MAX_REDIRECTS || target == response.request.url -> readPage(response)
+
+                    else -> {
+                        request.url.takeFrom(target)
+                        null
+                    }
+                }
+            }
+            if (page != null) return page
+            redirects++
+        }
+    }
+
+    private suspend fun readPage(response: HttpResponse, localRedirect: Boolean = false): ProviderPage {
+        val body = readBody(response)
+            ?: return ProviderPage(ProviderResult.Error.UnexpectedPage(name, "The answer of $name is too large"))
+        val error = findError(response.status, response.headers, body) ?: return ProviderPage(body)
+        return ProviderPage(error, response.request.url.toString(), localRedirect)
     }
 
     private suspend fun readBody(response: HttpResponse): String? {
@@ -376,10 +408,6 @@ public abstract class BaseTorrentProvider(
 
             status == HttpStatusCode.TooManyRequests ->
                 ProviderResult.Error.RateLimited(name, "$name got too many requests", retryAfter)
-
-            status.value in 300..399 &&
-                headers[HttpHeaders.Location]?.substringBefore('?')?.substringAfterLast('/') == "login.php" ->
-                ProviderResult.Error.LoginRefused(name, "$name requires a new login")
 
             status == HttpStatusCode.Unauthorized ->
                 ProviderResult.Error.LoginRefused(name, "$name refused the login")

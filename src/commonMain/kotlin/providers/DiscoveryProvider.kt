@@ -181,6 +181,7 @@ internal fun discovery(
     ratio: Double? = null,
     seedMinutes: Int? = null,
     serviceId: String = name.lowercase(),
+    contentCategories: Set<Category> = categories.keys,
 ): ProviderDefinition {
     val params = buildMap {
         put(QUERY, endpoint.query)
@@ -213,6 +214,7 @@ internal fun discovery(
         protocol = if (DownloadType.NZB in downloads) Protocol.USENET else Protocol.TORRENT,
         aliases = aliases, legacyHosts = legacyHosts, resultsPerPage = pageSize,
         serviceId = serviceId,
+        contentCategories = contentCategories,
         minimumQueryLength = endpoint.minimumLength,
         showSearch = params.keys.intersect(if (endpoint.movieOnlyTmdb) setOf(IMDB_ID) else showIds),
         optionalCredentials = if (endpoint.key != null && CredentialField.API_KEY !in credentials) {

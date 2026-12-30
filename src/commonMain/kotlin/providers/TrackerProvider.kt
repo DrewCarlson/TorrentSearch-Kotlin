@@ -181,6 +181,8 @@ internal abstract class TrackerProvider(
 
     private val byId = ids.uniqueCategories()
 
+    final override val loginPagePath: String? get() = options.login?.page
+
     internal val loginPin: String? get() = config.credentials.pin
 
     internal suspend fun loginPage(client: HttpClient, path: String) = httpGet(client) {
