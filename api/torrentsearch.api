@@ -4,6 +4,7 @@ public final class torrentsearch/BuiltInProviders {
 	public static synthetic fun create$default (Ltorrentsearch/BuiltInProviders;Ljava/lang/String;Lio/ktor/client/HttpClient;Ltorrentsearch/models/ProviderConfig;ZILjava/lang/Object;)Ltorrentsearch/TorrentProvider;
 	public final fun find (Ljava/lang/String;)Ltorrentsearch/ProviderDefinition;
 	public final fun findByHost (Ljava/lang/String;)Ltorrentsearch/ProviderDefinition;
+	public final fun findByHost (Ljava/lang/String;Ltorrentsearch/models/Protocol;)Ltorrentsearch/ProviderDefinition;
 	public final fun getDefinitions ()Ljava/util/List;
 	public final fun getNames ()Ljava/util/List;
 }

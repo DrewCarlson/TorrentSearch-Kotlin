@@ -26,6 +26,32 @@ public fun unit3d(
     access: ProviderAccess = ProviderAccess.UNKNOWN,
     languages: Set<String> = emptySet(),
     aliases: Set<String> = emptySet(),
+): ProviderDefinition = unit3dDefinition(
+    name, displayName, addresses, categories, pageSize, path, useBearerToken, access, languages, aliases,
+)
+
+internal class Unit3dOptions(
+    val ids: Boolean = true,
+    val tvdb: Boolean = ids,
+    val episodes: Boolean = true,
+    val filterCategories: Boolean = true,
+    val categoryNames: Map<String, Category> = emptyMap(),
+    val minimumRatio: Double? = null,
+    val seedMinutes: Int? = null,
+)
+
+internal fun unit3dDefinition(
+    name: String,
+    displayName: String,
+    addresses: List<String>,
+    categories: Map<Category, List<Int>>,
+    pageSize: Int = 25,
+    path: String = "/api/torrents/filter",
+    useBearerToken: Boolean = true,
+    access: ProviderAccess = ProviderAccess.UNKNOWN,
+    languages: Set<String> = emptySet(),
+    aliases: Set<String> = emptySet(),
+    options: Unit3dOptions = Unit3dOptions(),
 ): ProviderDefinition {
     require(path.startsWith('/') && '?' !in path && '#' !in path)
     val mapping = buildMap {
@@ -35,17 +61,21 @@ public fun unit3d(
             put(category, ids.distinct().joinToString(","))
         }
     }
-    val params = mapOf(
-        SearchParam.QUERY to "name",
-        SearchParam.CATEGORY to "categories[]",
-        SearchParam.PAGE to "page",
-        SearchParam.LIMIT to "perPage",
-        SearchParam.IMDB_ID to "imdbId",
-        SearchParam.TMDB_ID to "tmdbId",
-        SearchParam.TVDB_ID to "tvdbId",
-        SearchParam.SEASON to "seasonNumber",
-        SearchParam.EPISODE to "episodeNumber",
-    )
+    val params = buildMap {
+        put(SearchParam.QUERY, "name")
+        if (options.filterCategories) put(SearchParam.CATEGORY, "categories[]")
+        put(SearchParam.PAGE, "page")
+        put(SearchParam.LIMIT, "perPage")
+        if (options.ids) {
+            put(SearchParam.IMDB_ID, "imdbId")
+            put(SearchParam.TMDB_ID, "tmdbId")
+        }
+        if (options.tvdb) put(SearchParam.TVDB_ID, "tvdbId")
+        if (options.episodes) {
+            put(SearchParam.SEASON, "seasonNumber")
+            put(SearchParam.EPISODE, "episodeNumber")
+        }
+    }
     return ProviderDefinition(
         name = name,
         displayName = displayName,
@@ -59,13 +89,15 @@ public fun unit3d(
         resultsPerPage = pageSize,
         downloads = setOf(DownloadType.MAGNET, DownloadType.TORRENT_FILE),
         capabilities = ProviderCapabilities(
-            searchParams = params.keys + SearchParam.YEAR,
+            searchParams = params.keys + setOf(
+                SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR,
+            ),
             categories = mapping.keys,
             latestCategories = mapping.keys,
             requiresApiKey = true,
         ),
-        preferImdb = true,
-        factory = { client, enabled, config -> Unit3dProvider(this, client, enabled, config, useBearerToken) },
+        preferImdb = options.ids,
+        factory = { client, enabled, config -> Unit3dProvider(this, client, enabled, config, useBearerToken, options) },
     )
 }
 
@@ -75,28 +107,34 @@ private class Unit3dProvider(
     enabled: Boolean,
     config: ProviderConfig,
     private val useBearerToken: Boolean,
+    private val options: Unit3dOptions,
 ) : SiteProvider(definition, enabled, config) {
     override val baseUrl = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath)
     private val ids = categories.mapValues { (_, ids) -> ids.split(',').filter(String::isNotEmpty) }
-    private val categoryById = buildMap {
-        for ((category, values) in ids) for (value in values) put(value, category)
+    private val categoryById = buildMap<String, Category?> {
+        for ((category, values) in ids) {
+            for (value in values) put(value, if (containsKey(value)) null else category)
+        }
     }
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         val params = buildMap {
             val imdb = normalizeImdbId(query.imdbId)
             val text = query.content?.trim()?.ifEmpty { null }
+            val needsText = query.airDate != null || (!options.episodes && query.season != null)
             when {
-                query.airDate != null && text != null -> put(SearchParam.QUERY, query.searchText()!!)
-                query.airDate != null -> return invalidQuery()
-                (query.tmdbId ?: 0) > 0 -> put(SearchParam.TMDB_ID, query.tmdbId.toString())
-                (query.tvdbId ?: 0) > 0 -> put(SearchParam.TVDB_ID, query.tvdbId.toString())
-                imdb != null -> put(SearchParam.IMDB_ID, imdb.removePrefix("tt"))
+                needsText && text != null -> put(SearchParam.QUERY, query.searchText()!!)
+                needsText -> return invalidQuery()
+                options.ids && (query.tmdbId ?: 0) > 0 -> put(SearchParam.TMDB_ID, query.tmdbId.toString())
+                options.tvdb && (query.tvdbId ?: 0) > 0 -> put(SearchParam.TVDB_ID, query.tvdbId.toString())
+                options.ids && imdb != null -> put(SearchParam.IMDB_ID, imdb.removePrefix("tt"))
                 text != null -> put(SearchParam.QUERY, text)
                 else -> return invalidQuery()
             }
-            query.season?.let { put(SearchParam.SEASON, it.toString()) }
-            query.episode?.let { put(SearchParam.EPISODE, it.toString()) }
+            if (options.episodes) {
+                query.season?.let { put(SearchParam.SEASON, it.toString()) }
+                query.episode?.let { put(SearchParam.EPISODE, it.toString()) }
+            }
         }
         return load(query, params)
     }
@@ -118,7 +156,7 @@ private class Unit3dProvider(
             headers[HttpHeaders.Accept] = "application/json"
             if (useBearerToken) bearerAuth(key) else parameter("api_token", key)
             params.forEach { (field, value) -> parameter(searchParams.getValue(field), value) }
-            ids[query.category].orEmpty().forEach { parameter("categories[]", it) }
+            if (options.filterCategories) ids[query.category].orEmpty().forEach { parameter("categories[]", it) }
             query.year?.let {
                 parameter("startYear", it)
                 parameter("endYear", it)
@@ -131,7 +169,7 @@ private class Unit3dProvider(
         if (body == null) return error!!
         val document = parseJson(body) as? JsonObject ?: return unexpected()
         val rows = document["data"] as? JsonArray ?: return unexpected()
-        val results = rows.mapNotNull { (it as? JsonObject)?.toDescription() }
+        val results = rows.mapNotNull { (it as? JsonObject)?.toDescription(query.category) }
         if (rows.isNotEmpty() && results.isEmpty()) return unexpected()
         val meta = document.obj("meta")
         val last = meta?.int("last_page")
@@ -153,7 +191,7 @@ private class Unit3dProvider(
 
     private fun unexpected() = ProviderResult.Error.UnexpectedPage(name, "$name didn't return a torrent list")
 
-    private fun JsonObject.toDescription(): TorrentDescription? {
+    private fun JsonObject.toDescription(requested: Category?): TorrentDescription? {
         val attributes = obj("attributes") ?: return null
         val title = attributes.text("name") ?: return null
         val link = attributes.text("download_link")?.takeIfWebAddress()
@@ -163,7 +201,13 @@ private class Unit3dProvider(
         val magnet = supplied ?: hash?.let { buildPublicMagnet(it, title, isPrivate) }
         if (link == null && magnet == null) return null
         val categoryId = attributes.text("category_id")
-        val discount = attributes.text("freeleech")?.removeSuffix("%")?.toIntOrNull()?.takeIf { it in 0..100 }
+        val categoryName = attributes.text("category")
+        val featured = attributes.text("featured").let { it == "true" || it == "1" }
+        val discount = when (val free = attributes.text("freeleech")) {
+            "true" -> 100
+            "false" -> 0
+            else -> free?.removeSuffix("%")?.toIntOrNull()?.takeIf { it in 0..100 }
+        }
         return TorrentDescription(
             provider = name,
             title = title,
@@ -180,15 +224,19 @@ private class Unit3dProvider(
             grabs = parseCount(attributes.text("times_completed")),
             uploader = attributes.text("uploader"),
             publishedAt = attributes.text("created_at")?.let(Instant::parseOrNull),
-            category = categoryById[categoryId],
-            providerCategory = categoryId,
+            category = categoryById[categoryId] ?: categoryName?.let { options.categoryNames[it.lowercase()] }
+                ?: requested?.takeIf { categoryId in ids[it].orEmpty() },
+            providerCategory = categoryId ?: categoryName,
+            year = attributes.int("release_year")?.takeIf { it > 0 },
+            minimumRatio = options.minimumRatio,
+            minimumSeedMinutes = options.seedMinutes,
             imdbId = normalizeImdbId(attributes.text("imdb_id")),
             themoviedbId = attributes.int("tmdb_id")?.takeIf { it > 0 },
             tvdbId = attributes.int("tvdb_id")?.takeIf { it > 0 },
             season = attributes.int("season_number"),
             episode = attributes.int("episode_number"),
-            downloadFactor = discount?.let { (100 - it) / 100.0 },
-            uploadFactor = when (attributes.text("double_upload")) {
+            downloadFactor = if (featured) 0.0 else discount?.let { (100 - it) / 100.0 },
+            uploadFactor = if (featured) 2.0 else when (attributes.text("double_upload")) {
                 "true", "1" -> 2.0
                 "false", "0" -> 1.0
                 else -> null

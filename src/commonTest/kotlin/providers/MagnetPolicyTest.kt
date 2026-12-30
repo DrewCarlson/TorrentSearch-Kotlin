@@ -19,7 +19,10 @@ class MagnetPolicyTest {
     @Test
     fun publicProvidersOptIn() {
         val public = BuiltInProviders.definitions.filter { it.access == ProviderAccess.PUBLIC }
-        assertEquals(setOf("piratebay", "yts", "eztv", "1337x", "nyaa", "libre"), public.map { it.id }.toSet())
+        assertEquals(setOf(
+            "piratebay", "yts", "eztv", "1337x", "nyaa", "libre",
+            "anibt", "animetosho", "animetosho-usenet", "nekobt", "pandacd", "pornotorrent",
+        ), public.map { it.id }.toSet())
         assertEquals(ProviderAccess.UNKNOWN, znab("feed", "Feed", addresses, Protocol.TORRENT).access)
         assertEquals(ProviderAccess.UNKNOWN, unit3d("tracker", "Tracker", addresses, emptyMap()).access)
     }

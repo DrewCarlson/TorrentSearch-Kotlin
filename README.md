@@ -19,7 +19,9 @@ TorrentSearch-Kotlin enables you to query multiple torrent & NZB providers in on
 | `1337x` | Torrent | text, results have to be resolved | yes, by category | yes |
 | `nyaa` | Torrent | text | yes | no |
 | `libre` | Torrent | text or id, a few free movies without any request | no | no |
-| `nzbgeek` | Usenet | text, IMDB id of movies or TVDB id of shows, requires an API key | yes | no |
+| [Newznab](src/commonMain/kotlin/providers/NewznabSites.kt) | Usenet | 18 sites including NZBgeek | yes | no |
+| [Torznab and related feeds](src/commonMain/kotlin/providers/TorznabSites.kt) | Torrent | 27 sites plus AniBT's RSS feeds | yes | no |
+| [UNIT3D](src/commonMain/kotlin/providers/Unit3dSites.kt) | Torrent | 86 sites with tracker-specific categories | yes | no |
 
 `TorrentProvider.capabilities` has the details. Sites move, change and block clients at any time, so expect errors.
 
@@ -94,8 +96,24 @@ With `TorrentSearch`, pass the same settings as `providerConfigs = mapOf("nyaa" 
 
 `BuiltInProviders.definitions` lists the sites without starting sessions. Use `find(name)` for a name,
 display name or alias and `findByHost(host)` for an exact current or legacy hostname.
+Hosts shared by multiple protocols require `findByHost(host, protocol)`. For example,
+`feed.animetosho.net` serves both `animetosho` and `animetosho-usenet`.
 Each definition includes a stable lowercase ID, categories, authentication requirements,
 supported searches, paging and download methods. An empty language set means unknown.
+
+Enable additional sites by name. Use a separate API key for each account.
+
+```kotlin
+val search = TorrentSearch(enableDefaultProviders = false)
+search.enableProvider("aither", apiKey = aitherKey)
+search.enableProvider("nzbfinder", apiKey = finderKey)
+search.enableProvider("animetosho")
+```
+
+Site profiles use the [v11 indexer catalog](https://github.com/Prowlarr/Indexers/tree/84efb4528e4121d43a692200a43c6be836dd8376/definitions/v11)
+and [named presets](https://github.com/Prowlarr/Prowlarr/tree/c7e320583bcf035dc2ab5ea4456dd14e7d6deea9/src/NzbDrone.Core/Indexers/Definitions)
+as references. Tests use simulated responses. Check the current site rules before relying on
+seed time or ratio defaults. No indexer service is required.
 
 For sites with their own API, use `torrentsearch.providers.znab` or `torrentsearch.providers.unit3d`.
 These clients query the site directly. Replace the example addresses and category IDs with the site's values.

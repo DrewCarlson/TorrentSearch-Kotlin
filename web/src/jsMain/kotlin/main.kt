@@ -38,7 +38,8 @@ fun main() {
         }
     }
     val torrentSearch = TorrentSearch(httpClient = httpClient).apply {
-        providers().forEach { enableProvider(it.name) }
+        enableProvider("nyaa")
+        enableProvider("libre")
     }
     val startParams = URLSearchParams(window.location.search)
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())

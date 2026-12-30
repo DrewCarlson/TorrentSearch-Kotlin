@@ -810,6 +810,7 @@ final object torrentsearch/BuiltInProviders { // torrentsearch/BuiltInProviders|
     final fun create(kotlin/String, io.ktor.client/HttpClient, torrentsearch.models/ProviderConfig = ..., kotlin/Boolean = ...): torrentsearch/TorrentProvider // torrentsearch/BuiltInProviders.create|create(kotlin.String;io.ktor.client.HttpClient;torrentsearch.models.ProviderConfig;kotlin.Boolean){}[0]
     final fun find(kotlin/String): torrentsearch/ProviderDefinition? // torrentsearch/BuiltInProviders.find|find(kotlin.String){}[0]
     final fun findByHost(kotlin/String): torrentsearch/ProviderDefinition? // torrentsearch/BuiltInProviders.findByHost|findByHost(kotlin.String){}[0]
+    final fun findByHost(kotlin/String, torrentsearch.models/Protocol): torrentsearch/ProviderDefinition? // torrentsearch/BuiltInProviders.findByHost|findByHost(kotlin.String;torrentsearch.models.Protocol){}[0]
 }
 
 final fun torrentsearch.models/TorrentDescription(kotlin/String, kotlin/String, kotlin/Function1<torrentsearch.models/TorrentDescription.Builder, kotlin/Unit>): torrentsearch.models/TorrentDescription // torrentsearch.models/TorrentDescription|TorrentDescription(kotlin.String;kotlin.String;kotlin.Function1<torrentsearch.models.TorrentDescription.Builder,kotlin.Unit>){}[0]

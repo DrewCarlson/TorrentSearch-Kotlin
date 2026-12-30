@@ -2,19 +2,22 @@ package torrentsearch
 
 import io.ktor.client.HttpClient
 import io.ktor.http.Url
+import torrentsearch.models.Protocol
 import torrentsearch.models.ProviderConfig
 import torrentsearch.providers.*
 
 public object BuiltInProviders {
-    public val definitions: List<ProviderDefinition> = listOf(
-        PirateBaySite.definition,
-        YtsSite.definition,
-        EztvSite.definition,
-        X1337Site.definition,
-        NyaaSite.definition,
-        LibreSite.definition,
-        nzbGeek,
-    )
+    public val definitions: List<ProviderDefinition> = buildList {
+        add(PirateBaySite.definition)
+        add(YtsSite.definition)
+        add(EztvSite.definition)
+        add(X1337Site.definition)
+        add(NyaaSite.definition)
+        add(LibreSite.definition)
+        addAll(newznabSites)
+        addAll(torznabSites)
+        addAll(unit3dSites)
+    }
 
     public val names: List<String> = definitions.map { it.name }
 
@@ -28,19 +31,23 @@ public object BuiltInProviders {
     }
 
     private val byHost by lazy {
-        buildMap<String, ProviderDefinition?> {
+        buildMap<String, MutableList<ProviderDefinition>> {
             for (site in definitions) {
                 for (host in site.addresses.map { Url(it).host } + site.legacyHosts) {
-                    val key = host.lowercase().trimEnd('.')
-                    val previous = if (containsKey(key)) get(key) else site
-                    put(key, if (previous === site) site else null)
+                    val sites = getOrPut(host.hostKey()) { mutableListOf() }
+                    if (site !in sites) sites.add(site)
                 }
             }
         }
     }
 
+    private fun String.hostKey() = lowercase().trimEnd('.')
+
     /** Matches an exact known host. Ambiguous hosts have no match. */
-    public fun findByHost(host: String): ProviderDefinition? = byHost[host.lowercase().trimEnd('.')]
+    public fun findByHost(host: String): ProviderDefinition? = byHost[host.hostKey()]?.singleOrNull()
+
+    public fun findByHost(host: String, protocol: Protocol): ProviderDefinition? =
+        byHost[host.hostKey()]?.singleOrNull { it.protocol == protocol }
 
     public fun find(name: String): ProviderDefinition? = byName[name.lowercase()]
 

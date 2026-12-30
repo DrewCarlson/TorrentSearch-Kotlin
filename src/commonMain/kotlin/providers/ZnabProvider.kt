@@ -1,9 +1,11 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.takeFrom
+import kotlinx.serialization.json.JsonObject
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
@@ -15,7 +17,7 @@ private const val TV = "5000,5020,5030,5040,5045,5050,5060,5070,5080"
 private val SHOW_CATEGORIES = setOf(Category.TV, Category.ANIME, Category.DOCUMENTARIES)
 private val MOVIE_CATEGORIES = setOf(Category.ALL, Category.MOVIES, Category.VIDEO)
 
-private val standardCategories = mapOf(
+internal val standardCategories = mapOf(
     Category.ALL to "",
     Category.VIDEO to "$MOVIES,$TV",
     Category.MOVIES to MOVIES,
@@ -31,15 +33,6 @@ private val standardCategories = mapOf(
     Category.BOOKS to "7000,7010,7020,7030",
     Category.COMICS to "7030",
     Category.OTHER to "8000,8010",
-)
-
-internal val nzbGeek = znab(
-    name = "nzbgeek",
-    displayName = "NZBgeek",
-    addresses = listOf("https://api.nzbgeek.info"),
-    protocol = Protocol.USENET,
-    access = ProviderAccess.PRIVATE,
-    legacyHosts = setOf("nzbgeek.info"),
 )
 
 /** A direct Newznab or Torznab site. Category values are comma-separated site IDs. */
@@ -58,21 +51,66 @@ public fun znab(
     access: ProviderAccess = ProviderAccess.UNKNOWN,
     languages: Set<String> = emptySet(),
     aliases: Set<String> = emptySet(),
+): ProviderDefinition = znabDefinition(
+    name, displayName, addresses, protocol, path, categories, requiresApiKey, pageSize, legacyHosts,
+    supportsShowImdb, supportsTmdb, access, languages, aliases,
+)
+
+internal enum class KeyLocation { QUERY, HEADER, BEARER, NONE }
+
+internal class ZnabOptions(
+    val key: KeyLocation = KeyLocation.QUERY,
+    val feeds: Map<Category, String> = emptyMap(),
+    val json: Boolean = false,
+    val fullImdb: Boolean = false,
+    val movieImdb: Boolean = true,
+    val tvdb: Boolean = true,
+    val showTmdb: Boolean = true,
+    val episodes: Boolean = true,
+    val searchOnly: Boolean = false,
+    val textSearch: Boolean = false,
+    val year: Boolean = false,
+    val filterCategories: Boolean = true,
+    val extra: Map<String, String> = emptyMap(),
+    val minimumRatio: Double? = null,
+    val seedMinutes: Int? = null,
+)
+
+internal fun znabDefinition(
+    name: String,
+    displayName: String,
+    addresses: List<String>,
+    protocol: Protocol,
+    path: String = "/api",
+    categories: Map<Category, String> = standardCategories,
+    requiresApiKey: Boolean = true,
+    pageSize: Int = 100,
+    legacyHosts: Set<String> = emptySet(),
+    supportsShowImdb: Boolean = protocol == Protocol.TORRENT,
+    supportsTmdb: Boolean = false,
+    access: ProviderAccess = ProviderAccess.UNKNOWN,
+    languages: Set<String> = emptySet(),
+    aliases: Set<String> = emptySet(),
+    options: ZnabOptions = ZnabOptions(),
 ): ProviderDefinition {
     require(path.startsWith('/') && '?' !in path && '#' !in path)
-    val params = mapOf(
-        SearchParam.QUERY to "q",
-        SearchParam.LIMIT to "limit",
-        SearchParam.PAGE to "offset",
-        SearchParam.TOKEN to "apikey",
-        SearchParam.CATEGORY to "cat",
-        SearchParam.IMDB_ID to "imdbid",
-        SearchParam.TVDB_ID to "tvdbid",
-        SearchParam.SEASON to "season",
-        SearchParam.EPISODE to "ep",
-    ).toMutableMap()
-    if (supportsTmdb) params[SearchParam.TMDB_ID] = "tmdbid"
-    if (!requiresApiKey) params.remove(SearchParam.TOKEN)
+    val params = buildMap {
+        put(SearchParam.QUERY, "q")
+        if (options.feeds.isEmpty()) {
+            put(SearchParam.LIMIT, "limit")
+            put(SearchParam.PAGE, "offset")
+        }
+        if (requiresApiKey && options.key == KeyLocation.QUERY) put(SearchParam.TOKEN, "apikey")
+        if (options.filterCategories) put(SearchParam.CATEGORY, "cat")
+        if (options.movieImdb || supportsShowImdb) put(SearchParam.IMDB_ID, if (options.json) "imdb" else "imdbid")
+        if (options.tvdb) put(SearchParam.TVDB_ID, "tvdbid")
+        if (supportsTmdb) put(SearchParam.TMDB_ID, if (options.json) "tmdb" else "tmdbid")
+        if (options.episodes) {
+            put(SearchParam.SEASON, "season")
+            put(SearchParam.EPISODE, "ep")
+        }
+        if (options.year) put(SearchParam.YEAR, "year")
+    }
     val mapping = categories.toMap()
     return ProviderDefinition(
         name = name,
@@ -91,23 +129,29 @@ public fun znab(
         categories = mapping,
         resultsPerPage = pageSize,
         capabilities = ProviderCapabilities(
-            searchParams = params.keys + setOf(SearchParam.AIR_DATE, SearchParam.YEAR),
+            searchParams = params.keys + setOf(
+                SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR,
+            ),
             categories = mapping.keys,
             latestCategories = mapping.keys,
+            hasSearchPages = options.feeds.isEmpty(),
+            hasLatestPages = options.feeds.isEmpty(),
             requiresApiKey = requiresApiKey,
         ),
-        preferImdb = true,
-        showsRequireTvdb = !supportsShowImdb,
+        preferImdb = options.movieImdb || supportsShowImdb,
+        showsRequireTvdb = options.tvdb && !supportsShowImdb,
         legacyHosts = legacyHosts.toSet(),
-        factory = { client, enabled, config -> ZnabProvider(this, client, enabled, config) },
+        factory = { client, enabled, config -> ZnabProvider(this, client, enabled, config, options, supportsShowImdb) },
     )
 }
 
 internal class ZnabProvider(
-    private val definition: ProviderDefinition,
+    definition: ProviderDefinition,
     private val httpClient: HttpClient,
     enabled: Boolean,
     config: ProviderConfig,
+    private val options: ZnabOptions,
+    private val showImdb: Boolean,
 ) : SiteProvider(definition, enabled, config) {
     override val baseUrl = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath)
 
@@ -131,16 +175,27 @@ internal class ZnabProvider(
         val airDate = query.airDate
         val tvdbId = query.tvdbId?.takeIf { it > 0 }
         val isShow = season != null || airDate != null || tvdbId != null || query.category in SHOW_CATEGORIES
-        val imdbId = normalizeImdbId(query.imdbId)?.removePrefix("tt")
+        val imdbId = normalizeImdbId(query.imdbId)?.let { if (options.fullImdb) it else it.removePrefix("tt") }
         val tmdbId = query.tmdbId?.takeIf { it > 0 && SearchParam.TMDB_ID in searchParams }
+        val movie = query.category == null || query.category in MOVIE_CATEGORIES
+        val mode = when {
+            options.searchOnly -> "search"
+            isShow -> "tvsearch"
+            else -> "movie"
+        }
         return when {
+            isShow && !options.episodes && (season != null || airDate != null) ->
+                mapOf("t" to "search", "q" to (query.searchText() ?: return null))
             isShow -> buildMap {
-                put("t", "tvsearch")
+                put("t", mode)
                 when {
-                    tvdbId != null -> put("tvdbid", tvdbId.toString())
-                    imdbId != null && !definition.showsRequireTvdb -> put("imdbid", imdbId)
-                    tmdbId != null -> put("tmdbid", tmdbId.toString())
-                    text != null -> put("q", text)
+                    tvdbId != null && options.tvdb -> put("tvdbid", tvdbId.toString())
+                    imdbId != null && showImdb -> put("imdbid", imdbId)
+                    tmdbId != null && options.showTmdb -> put("tmdbid", tmdbId.toString())
+                    text != null -> {
+                        if (options.textSearch && season == null && airDate == null) put("t", "search")
+                        put("q", text)
+                    }
                     else -> return null
                 }
                 if (airDate != null) {
@@ -153,14 +208,17 @@ internal class ZnabProvider(
                     query.episode?.let { put("ep", it.toString()) }
                 }
             }
-            imdbId != null && (query.category == null || query.category in MOVIE_CATEGORIES) ->
-                mapOf("t" to "movie", "imdbid" to imdbId)
-            tmdbId != null && (query.category == null || query.category in MOVIE_CATEGORIES) ->
-                mapOf("t" to "movie", "tmdbid" to tmdbId.toString())
-            text != null -> mapOf(
-                "t" to if (query.category == Category.MOVIES) "movie" else "search",
-                "q" to query.searchText()!!,
-            )
+            imdbId != null && options.movieImdb && movie -> mapOf("t" to mode, searchParams.getValue(SearchParam.IMDB_ID) to imdbId)
+            tmdbId != null && movie -> mapOf("t" to mode, searchParams.getValue(SearchParam.TMDB_ID) to tmdbId.toString())
+            text != null -> buildMap {
+                put("t", if (query.category == Category.MOVIES && !options.textSearch) mode else "search")
+                if (options.year && query.year != null) {
+                    put("q", text)
+                    put("year", query.year.toString())
+                } else {
+                    put("q", query.searchText()!!)
+                }
+            }
             else -> null
         }
     }
@@ -174,22 +232,40 @@ internal class ZnabProvider(
         if (page < 1) return ProviderResult.Error.InvalidQueryError(name, "Page must be positive")
         val key = apiKey
         if (key == null && capabilities.requiresApiKey) return ProviderResult.Error.LoginRefused(name, "$name requires an API key")
+        if (!capabilities.hasSearchPages && page > 1) return ProviderResult.Success(name, emptyList(), page = page)
         val pageSize = pageSize(limit)
         val offset = (page - 1L) * pageSize
         if (offset > Int.MAX_VALUE - pageSize) return ProviderResult.Error.InvalidQueryError(name, "Page is too large")
         val (body, error) = httpGet(httpClient) {
-            url.takeFrom(baseUrl + searchPath)
+            url.takeFrom(baseUrl + (options.feeds[category] ?: searchPath))
+            if (options.feeds.isNotEmpty()) {
+                parameters["q"]?.let { parameter("q", it) }
+                return@httpGet
+            }
             parameters.forEach { (name, value) -> parameter(name, value) }
-            parameter("extended", "1")
-            categories[category]?.ifEmpty { null }?.let {
-                parameter(searchParams.getValue(SearchParam.CATEGORY), it)
+            if (!options.json) parameter("extended", "1")
+            if (options.filterCategories) {
+                categories[category]?.ifEmpty { null }?.let { parameter("cat", it) }
             }
             parameter(searchParams.getValue(SearchParam.LIMIT), pageSize)
             parameter(searchParams.getValue(SearchParam.PAGE), offset)
-            if (key != null) parameter("apikey", key)
+            options.extra.forEach { (field, value) -> parameter(field, value) }
+            if (key != null) when (options.key) {
+                KeyLocation.QUERY -> parameter("apikey", key)
+                KeyLocation.HEADER -> headers["X-API-Key"] = key
+                KeyLocation.BEARER -> bearerAuth(key)
+                KeyLocation.NONE -> Unit
+            }
         }
         if (body == null) return error!!
 
+        if (options.json && body.trimStart().startsWith("{")) {
+            val feed = parseJson(body) as? JsonObject
+            val items = feed?.objects("item")
+                ?: return ProviderResult.Error.UnexpectedPage(name, "$name didn't answer with a feed")
+            val total = feed.obj("response")?.int("total")
+            return pageResult(items.mapNotNull(::jsonItem), items.size, total, page, pageSize, offset)
+        }
         val document = parseXml(body)
         if (document?.name == "error") return toError(document)
         val channel = document?.takeIf { it.name == "rss" }?.child("channel")
@@ -197,18 +273,59 @@ internal class ZnabProvider(
         channel.child("error")?.let { return toError(it) }
 
         val items = channel.children.filter { it.name == "item" }
-        val results = items.mapNotNull(::toDescription)
-        if (results.isEmpty() && items.isNotEmpty()) {
+        val total = (channel.child("newznab:response") ?: channel.child("torznab:response"))
+            ?.attributes?.get("total")?.toIntOrNull()
+        return pageResult(items.mapNotNull(::toDescription), items.size, total, page, pageSize, offset)
+    }
+
+    private fun pageResult(
+        results: List<TorrentDescription>,
+        count: Int,
+        total: Int?,
+        page: Int,
+        pageSize: Int,
+        offset: Long,
+    ): ProviderResult {
+        if (results.isEmpty() && count > 0) {
             return ProviderResult.Error.UnexpectedPage(name, "The results of $name have no download links")
         }
-        val total = (channel.child("newznab:response") ?: channel.child("torznab:response"))?.attributes?.get("total")?.toIntOrNull()
         return ProviderResult.Success(
             providerName = name,
             torrents = results,
             page = page,
             pageSize = pageSize,
             totalTorrents = total ?: (offset + results.size).toInt(),
-            hasMoreResults = items.isNotEmpty() && if (total == null) items.size >= pageSize else offset + items.size < total,
+            hasMoreResults = capabilities.hasSearchPages && count > 0 &&
+                if (total == null) count >= pageSize else offset + count < total,
+        )
+    }
+
+    private fun jsonItem(item: JsonObject): TorrentDescription? {
+        val title = item.text("releaseName") ?: return null
+        val link = item.text("link")?.replace("&amp;", "&")?.takeIfWebAddress() ?: return null
+        val info = item.text("guid")?.takeIfWebAddress()
+        val categoryId = item.text("category")?.substringAfterLast(',')?.trim()
+        return TorrentDescription(
+            provider = name,
+            id = item.text("id") ?: info,
+            title = title,
+            torrentUrl = link,
+            infoUrl = info,
+            hash = item.text("infohash")?.let(::normalizeInfoHash),
+            size = item.long("size"),
+            seeds = item.int("seeders"),
+            leechers = item.int("leechers"),
+            grabs = item.int("grabs"),
+            fileCount = item.int("fileCount"),
+            publishedAt = item.text("pubDate")?.let(::parseMailDate),
+            category = categoryById[categoryId] ?: Category.MOVIES,
+            providerCategory = categoryId,
+            imdbId = normalizeImdbId(item.text("imdb")),
+            themoviedbId = item.int("tmdb")?.takeIf { it > 0 },
+            minimumRatio = options.minimumRatio,
+            minimumSeedMinutes = options.seedMinutes,
+            downloadFactor = item.text("downloadvolumefactor")?.toDoubleOrNull(),
+            uploadFactor = item.text("uploadvolumefactor")?.toDoubleOrNull(),
         )
     }
 
@@ -231,9 +348,14 @@ internal class ZnabProvider(
         val torrent = protocol == Protocol.TORRENT
         val mime = if (torrent) "application/x-bittorrent" else "application/x-nzb"
         val file = item.children.firstOrNull { it.name == "enclosure" && it.attributes["type"] == mime }
+            ?: item.children.firstOrNull {
+                it.name == "enclosure" && (it.attributes["type"].isNullOrEmpty() ||
+                    (torrent && it.attributes["url"]?.startsWith("magnet:?", true) == true))
+            }
         val enclosure = file?.attributes?.get("url")
         val link = item.child("link")?.text
-        val address = enclosure?.takeIfWebAddress() ?: link?.takeIfWebAddress()
+        val address = enclosure?.takeIfWebAddress()
+            ?: link?.takeIfWebAddress()?.takeIf { enclosure == null && options.feeds.isEmpty() }
         val attributes = mutableMapOf<String, String>()
         var categoryId: String? = null
         for (child in item.children) {
@@ -242,8 +364,8 @@ internal class ZnabProvider(
             val value = child.attributes["value"]?.trim()?.ifEmpty { null } ?: continue
             if (key == "category") {
                 if (categoryId == null || categoryId.endsWith("000")) categoryId = value
-            } else {
-                if (key !in attributes) attributes[key] = value
+            } else if (key !in attributes) {
+                attributes[key] = value
             }
         }
         fun find(name: String) = attributes[name]
@@ -255,6 +377,10 @@ internal class ZnabProvider(
         val isPrivate = if (torrent) privateFlag(find("private")) else null
         val magnet = supplied ?: hash?.let { buildPublicMagnet(it, title, isPrivate) }
         if (address == null && magnet == null) return null
+        if (categoryId == null) categoryId = item.child("category")?.text ?: item.child("type")?.text
+        val details = item.child("comments")?.text?.takeIfWebAddress()
+            ?: link?.takeIfWebAddress()?.takeUnless { it == address }
+            ?: item.child("guid")?.text?.takeIfWebAddress()
         val seeds = parseCount(find("seeders"))
 
         return TorrentDescription(
@@ -273,9 +399,11 @@ internal class ZnabProvider(
             },
             downloadFactor = find("downloadvolumefactor")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 },
             uploadFactor = find("uploadvolumefactor")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 },
-            minimumRatio = find("minimumratio")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 },
-            minimumSeedMinutes = parseCount(find("minimumseedtime"))?.let { it / 60 + if (it % 60 == 0) 0 else 1 },
-            size = (find("size") ?: file?.attributes?.get("length"))?.toLongOrNull()?.takeIf { it > 0 },
+            minimumRatio = find("minimumratio")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: options.minimumRatio,
+            minimumSeedMinutes = parseCount(find("minimumseedtime"))?.let { it / 60 + if (it % 60 == 0) 0 else 1 }
+                ?: options.seedMinutes,
+            size = (find("size") ?: item.child("size")?.text ?: item.child("fileSize")?.text
+                ?: file?.attributes?.get("length"))?.toLongOrNull()?.takeIf { it > 0 },
             // The day it was posted counts for the retention, not the day the site found it.
             publishedAt = (find("usenetdate") ?: item.child("pubDate")?.text)?.let(::parseMailDate),
             grabs = parseCount(find("grabs")),
@@ -288,7 +416,7 @@ internal class ZnabProvider(
             themoviedbId = find("tmdbid")?.toIntOrNull()?.takeIf { it > 0 },
             season = find("season")?.trimStart('S', 's')?.toIntOrNull(),
             episode = find("episode")?.trimStart('E', 'e')?.toIntOrNull(),
-            infoUrl = item.child("comments")?.text?.substringBefore('#')?.takeIfWebAddress(),
+            infoUrl = details?.takeUnless { it == address }?.substringBefore('#'),
             hasPassword = when (find("password")) {
                 "0" -> false
                 "1" -> true
@@ -299,7 +427,7 @@ internal class ZnabProvider(
 
     private val categoryById = buildMap {
         for ((category, ids) in categories) {
-            if (category != Category.VIDEO && category != Category.ALL) {
+            if (category != Category.ALL && (category != Category.VIDEO || options.feeds.isNotEmpty())) {
                 for (id in ids.split(',')) put(id, category)
             }
         }

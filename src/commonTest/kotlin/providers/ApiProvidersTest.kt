@@ -49,6 +49,17 @@ class ApiProvidersTest {
     }
 
     @Test
+    fun sharedHostsRequireAProtocol() {
+        for (host in listOf("feed.animetosho.net", "feed.animetosho.org")) {
+            assertNull(BuiltInProviders.findByHost(host))
+            assertEquals("animetosho", BuiltInProviders.findByHost(host, Protocol.TORRENT)?.id)
+            assertEquals("animetosho-usenet", BuiltInProviders.findByHost(host, Protocol.USENET)?.id)
+        }
+        assertNull(BuiltInProviders.findByHost("aither.cc", Protocol.USENET))
+        assertEquals("aither", BuiltInProviders.find("aither-api")?.id)
+    }
+
+    @Test
     fun torznabUnderstandsBothNamespacesAndPreservesRules() = runTest {
         val server = serverWith("""
             <rss><channel><newznab:response total="13"/>
