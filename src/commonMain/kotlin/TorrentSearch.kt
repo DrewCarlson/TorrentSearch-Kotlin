@@ -1,14 +1,13 @@
 package torrentsearch
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
-import io.ktor.client.plugins.cookies.HttpCookies
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import torrentsearch.models.*
 
 internal const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
@@ -38,11 +37,7 @@ public class TorrentSearch public constructor(
 ) {
     private val requests = Semaphore(8)
     private val disposed = MutableStateFlow(false)
-    private val http = httpClient.config {
-        install(HttpCookies) {
-            storage = AcceptAllCookiesStorage()
-        }
-    }
+    private val http = httpClient.config { }
 
     private val providersMap = buildMap<String, Lazy<TorrentProvider>> {
         val custom = providers.associateBy { it.name.lowercase() }
@@ -97,7 +92,7 @@ public class TorrentSearch public constructor(
         val torrentsByProvider = torrents.groupBy { it.provider.lowercase() }
         val results = torrentsByProvider.mapNotNull { (providerName, torrentsList) ->
             try {
-                provider(providerName)?.resolve(torrentsList)
+                provider(providerName)?.let { requests.withPermit { it.resolve(torrentsList) } }
             } catch (e: Throwable) {
                 currentCoroutineContext().ensureActive()
                 ResolveResult.Error.UnknownError(
@@ -174,6 +169,7 @@ public class TorrentSearch public constructor(
 private fun ProviderConfig?.withUserAgent(default: String): ProviderConfig {
     val config = this ?: ProviderConfig()
     return ProviderConfig(
+        credentials = config.credentials,
         baseUrl = config.baseUrl,
         apiKey = config.apiKey,
         cookies = config.cookies,

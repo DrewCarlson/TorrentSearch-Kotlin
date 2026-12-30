@@ -1,13 +1,14 @@
 package torrentsearch.providers
 
 import torrentsearch.ProviderDefinition
-import torrentsearch.models.ProviderConfig
+import torrentsearch.models.*
 
 internal abstract class SiteProvider(
     definition: ProviderDefinition,
     enabled: Boolean,
     config: ProviderConfig,
 ) : BaseTorrentProvider(enabled, config) {
+    internal val requiredCredentials = definition.requiredCredentials
     final override val name = definition.name
     final override val access = definition.access
     final override val protocol = definition.protocol
@@ -17,6 +18,42 @@ internal abstract class SiteProvider(
     final override val searchParams = definition.searchParams
     final override val categories = definition.categories
     final override val resultsPerPage = definition.resultsPerPage
+
+    protected suspend fun resolveDownloads(
+        torrents: List<TorrentDescription>,
+        resolveOne: suspend (TorrentDescription) -> Pair<TorrentDescription?, ProviderResult.Error?>,
+    ): ResolveResult {
+        val resolved = ArrayList<TorrentDescription>(torrents.size)
+        val loaded = mutableMapOf<TorrentDescription, TorrentDescription>()
+        var problem: ProviderResult.Error? = null
+        var stopped = false
+        for (item in torrents) {
+            if (!item.provider.equals(name, true)) {
+                problem = problem ?: ProviderResult.Error.InvalidQueryError(name, "Wrong provider")
+                continue
+            }
+            val ready = if (item.isResolved) item else loaded[item]
+            if (ready != null) {
+                resolved.add(ready)
+                continue
+            }
+            if (stopped) continue
+            val (result, error) = resolveOne(item)
+            if (result != null && result.isResolved) {
+                loaded[item] = result
+                resolved.add(result)
+            } else {
+                problem = error ?: ProviderResult.Error.UnexpectedPage(name, "Missing download link")
+                stopped = when (problem) {
+                    is ProviderResult.Error.RequestError -> problem.httpStatusCode?.value != 404
+                    is ProviderResult.Error.InvalidQueryError, is ProviderResult.Error.UnexpectedPage -> false
+                    else -> true
+                }
+            }
+        }
+        return problem?.let { ResolveResult.Error.ProviderError(name, resolved, it) }
+            ?: ResolveResult.Success(name, resolved)
+    }
 
     protected fun privateFlag(value: String?): Boolean? =
         value?.let { it != "0" && !it.equals("false", ignoreCase = true) }

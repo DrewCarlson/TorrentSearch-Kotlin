@@ -4,10 +4,21 @@ import torrentsearch.ChallengeSolver
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+public enum class CredentialField { API_KEY, PASSKEY, COOKIES, USERNAME, PASSWORD }
+
+public class ProviderCredentials(
+    public val passkey: String? = null,
+    public val username: String? = null,
+    public val password: String? = null,
+) {
+    override fun toString(): String = "ProviderCredentials(redacted)"
+}
+
 /**
  * The settings of a single [torrentsearch.TorrentProvider].
  */
 public class ProviderConfig(
+    public val credentials: ProviderCredentials,
     /**
      * Replaces the provider's own address, like `https://provider.link`.
      * Known ones are in [torrentsearch.TorrentProvider.knownBaseUrls].
@@ -24,9 +35,17 @@ public class ProviderConfig(
     /** Asked when the site wants to check the browser first. */
     public val challengeSolver: ChallengeSolver? = null,
 ) {
-    /** Leaves out the key and the cookies. */
-    override fun toString(): String {
-        return "ProviderConfig(baseUrl=$baseUrl, hasApiKey=${!apiKey.isNullOrBlank()}, " +
-            "cookies=${cookies.size}, userAgent=$userAgent, timeout=$timeout)"
-    }
+    public constructor() : this(ProviderCredentials())
+
+    public constructor(
+        baseUrl: String? = null,
+        apiKey: String? = null,
+        cookies: List<String> = emptyList(),
+        userAgent: String? = null,
+        timeout: Duration = 30.seconds,
+        challengeSolver: ChallengeSolver? = null,
+    ) : this(ProviderCredentials(), baseUrl, apiKey, cookies, userAgent, timeout, challengeSolver)
+
+    override fun toString(): String =
+        "ProviderConfig(hasApiKey=${!apiKey.isNullOrBlank()}, cookies=${cookies.size}, timeout=$timeout)"
 }

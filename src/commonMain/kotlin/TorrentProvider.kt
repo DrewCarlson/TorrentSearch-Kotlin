@@ -81,6 +81,12 @@ public interface TorrentProvider {
         return ResolveResult.Success(name, torrents)
     }
 
+    /** Call after resolving a selected file. Magnets do not need HTTP. */
+    public fun downloadRequest(torrent: TorrentDescription): DownloadRequest? {
+        if (!torrent.provider.equals(name, true)) return null
+        return (torrent.torrentUrl ?: torrent.nzbUrl)?.let { DownloadRequest(it) }
+    }
+
     /**
      * Enable this provider using the provided authentication details.
      */

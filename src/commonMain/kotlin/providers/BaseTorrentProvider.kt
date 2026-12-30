@@ -3,17 +3,23 @@ package torrentsearch.providers
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.prepareGet
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.forms.FormDataContent
+import io.ktor.client.request.prepareRequest
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.request
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.encodeURLParameter
+import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
+import io.ktor.http.Parameters
+import io.ktor.http.Url
+import io.ktor.http.contentType
 import io.ktor.http.encodeURLQueryComponent
 import io.ktor.utils.io.readBuffer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -66,11 +72,19 @@ public abstract class BaseTorrentProvider(
     protected val config: ProviderConfig = ProviderConfig(),
 ) : TorrentProvider {
 
-    /** What the site needs to recognize us, may be replaced by a solved challenge. */
-    private class Session(val cookies: List<String>, val userAgent: String)
+    private val pacer = RequestPacer()
+    private val origin by lazy { Url(baseUrl) }
 
     @Volatile
-    private var session = Session(config.cookies, config.userAgent ?: USER_AGENT)
+    private var session = ProviderSession(
+        config.credentials.username, config.credentials.password, config.cookies.toList(), config.userAgent ?: USER_AGENT,
+    )
+
+    protected val username: String? get() = session.username
+    protected val password: String? get() = session.password
+    protected val passkey: String? = config.credentials.passkey?.trim()?.ifEmpty { null }
+    internal val cookieHeader: String get() = session.cookies.joinToString("; ")
+    protected val hasCookies: Boolean get() = session.cookies.any { it.substringAfter('=', "").isNotBlank() }
 
     /** The key of the user's account. */
     @Volatile
@@ -86,15 +100,19 @@ public abstract class BaseTorrentProvider(
         password: String?,
         cookies: List<String>,
     ) {
-        if (cookies.isNotEmpty()) {
-            session = Session(cookies, session.userAgent)
+        if (username != null || password != null || cookies.isNotEmpty()) {
+            session = ProviderSession(username, password, cookies.toList(), session.userAgent)
         }
         isEnabled = true
     }
 
     override fun enable(apiKey: String?) {
         if (!apiKey.isNullOrBlank()) {
-            this.apiKey = apiKey.trim()
+            val key = apiKey.trim()
+            if (key != this.apiKey) {
+                this.apiKey = key
+                session = ProviderSession(username, password, config.cookies.toList(), session.userAgent)
+            }
         }
         isEnabled = true
     }
@@ -152,40 +170,89 @@ public abstract class BaseTorrentProvider(
         httpClient: HttpClient,
         block: HttpRequestBuilder.() -> Unit,
     ): Pair<String?, ProviderResult.Error?> {
-        val (body, error, url) = request(httpClient, block)
+        val (body, error, url) = request(httpClient, HttpMethod.Get, block)
         if (error !is ProviderResult.Error.Blocked || error.reason != BlockReason.CHALLENGE) {
             return body to error
         }
         val solver = config.challengeSolver ?: return null to error
         val solution = try {
             // The key stays here, a solver opens the address somewhere else.
-            val address = if (apiKey == null) url ?: baseUrl else baseUrl
+            val address = if (apiKey == null && passkey == null && session.tokens.value == null && username == null && access == ProviderAccess.PUBLIC) url ?: baseUrl else baseUrl
             solver.solve(ChallengeRequest(name, address, session.userAgent))
         } catch (e: Throwable) {
             currentCoroutineContext().ensureActive()
             null
         } ?: return null to error
-        session = Session(config.cookies + solution.cookies, solution.userAgent ?: session.userAgent)
-        val (secondBody, secondError) = request(httpClient, block)
+        session = ProviderSession(username, password, session.cookies + solution.cookies, solution.userAgent ?: session.userAgent)
+        val (secondBody, secondError) = request(httpClient, HttpMethod.Get, block)
         return secondBody to secondError
+    }
+
+    protected suspend fun httpPostForm(
+        httpClient: HttpClient,
+        fields: Parameters,
+        block: HttpRequestBuilder.() -> Unit,
+    ): Pair<String?, ProviderResult.Error?> = post(httpClient) {
+        block()
+        setBody(FormDataContent(fields))
+    }
+
+    protected suspend fun httpPostJson(
+        httpClient: HttpClient,
+        json: String,
+        block: HttpRequestBuilder.() -> Unit,
+    ): Pair<String?, ProviderResult.Error?> = post(httpClient) {
+        block()
+        contentType(ContentType.Application.Json)
+        setBody(json)
+    }
+
+    private suspend fun post(
+        httpClient: HttpClient,
+        block: HttpRequestBuilder.() -> Unit,
+    ): Pair<String?, ProviderResult.Error?> {
+        val (body, error) = request(httpClient, HttpMethod.Post, block)
+        return body to error
+    }
+
+    internal suspend fun authenticatedGet(
+        httpClient: HttpClient,
+        refresh: suspend () -> AccessToken,
+        block: HttpRequestBuilder.() -> Unit,
+    ): Pair<String?, ProviderResult.Error?> {
+        val tokens = session.tokens
+        suspend fun fetch(token: AccessToken) = httpGet(httpClient) {
+            block()
+            bearerAuth(token.value)
+        }
+        val token = tokens.get(refresh = refresh)
+        val result = fetch(token)
+        return if (result.second is ProviderResult.Error.LoginRefused) fetch(tokens.get(token, refresh)) else result
     }
 
     private suspend fun request(
         httpClient: HttpClient,
+        verb: HttpMethod,
         block: HttpRequestBuilder.() -> Unit,
     ): Triple<String?, ProviderResult.Error?, String?> {
+        pacer.await(capabilities.minimumDelay)
         val session = session
+        val scoped = verb == HttpMethod.Post || access != ProviderAccess.PUBLIC ||
+            apiKey != null || passkey != null || hasCookies || session.username != null || session.tokens.value != null
         return try {
+            val client = if (scoped) session.scopedClient(httpClient) else httpClient
             // Always the real time, also when the caller runs with a virtual one.
             withContext(Dispatchers.Default) {
                 withTimeoutOrNull(config.timeout) {
-                    httpClient.prepareGet {
+                    client.prepareRequest {
                         expectSuccess = false
                         headers[HttpHeaders.UserAgent] = session.userAgent
                         if (session.cookies.isNotEmpty()) {
                             headers[HttpHeaders.Cookie] = session.cookies.joinToString("; ")
                         }
                         block()
+                        method = verb
+                        if (scoped) require(url.build().sameOrigin(origin)) { "Request outside provider origin" }
                     }.execute { response ->
                         val body = readBody(response)
                         val error = if (body == null) {
@@ -202,14 +269,17 @@ public abstract class BaseTorrentProvider(
             currentCoroutineContext().ensureActive()
             // The message of the exception often has the whole address with the key.
             val message = "Couldn't connect to $name: ${hideSecrets(e.message ?: e.toString())}"
-            Triple(null, ProviderResult.Error.NetworkError(name, message, e.takeIf { apiKey == null }), null)
+            Triple(null, ProviderResult.Error.NetworkError(name, message, e.takeUnless { scoped }), null)
         }
     }
 
     private suspend fun readBody(response: HttpResponse): String? {
         val source = response.bodyAsChannel().readBuffer(MAX_PAGE_SIZE + 1L)
         val bytes = source.readByteArray()
-        return if (bytes.size > MAX_PAGE_SIZE) null else bytes.decodeToString()
+        if (bytes.size > MAX_PAGE_SIZE) return null
+        val type = response.headers[HttpHeaders.ContentType]
+        val charset = type?.let { ContentType.parse(it).parameter("charset") }
+        return decodePage(bytes, charset)
     }
 
     private fun findError(status: HttpStatusCode, headers: Headers, body: String): ProviderResult.Error? {
@@ -247,8 +317,7 @@ public abstract class BaseTorrentProvider(
 
     /** Hides the key of the account in messages. */
     protected fun hideSecrets(text: String): String {
-        val key = apiKey ?: return text
-        return text.replace(key, "***").replace(key.encodeURLParameter(), "***")
+        return session.redact(text, apiKey, passkey, session.tokens.value)
     }
 }
 

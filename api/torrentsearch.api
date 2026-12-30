@@ -63,6 +63,7 @@ public final class torrentsearch/ProviderDefinition {
 	public final fun getName ()Ljava/lang/String;
 	public final fun getPreferImdb ()Z
 	public final fun getProtocol ()Ltorrentsearch/models/Protocol;
+	public final fun getRequiredCredentials ()Ljava/util/Set;
 	public final fun getResultsPerPage ()I
 	public final fun getSearchParams ()Ljava/util/Map;
 	public final fun getSearchPath ()Ljava/lang/String;
@@ -73,6 +74,7 @@ public final class torrentsearch/ProviderDefinition {
 
 public abstract interface class torrentsearch/TorrentProvider {
 	public abstract fun disable ()V
+	public fun downloadRequest (Ltorrentsearch/models/TorrentDescription;)Ltorrentsearch/models/DownloadRequest;
 	public abstract fun enable (Ljava/lang/String;)V
 	public abstract fun enable (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
 	public static synthetic fun enable$default (Ltorrentsearch/TorrentProvider;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)V
@@ -95,6 +97,7 @@ public abstract interface class torrentsearch/TorrentProvider {
 }
 
 public final class torrentsearch/TorrentProvider$DefaultImpls {
+	public static fun downloadRequest (Ltorrentsearch/TorrentProvider;Ltorrentsearch/models/TorrentDescription;)Ltorrentsearch/models/DownloadRequest;
 	public static synthetic fun enable$default (Ltorrentsearch/TorrentProvider;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)V
 	public static fun getAccess (Ltorrentsearch/TorrentProvider;)Ltorrentsearch/ProviderAccess;
 	public static fun getCapabilities (Ltorrentsearch/TorrentProvider;)Ltorrentsearch/models/ProviderCapabilities;
@@ -164,6 +167,25 @@ public final class torrentsearch/models/Category : java/lang/Enum {
 	public static fun values ()[Ltorrentsearch/models/Category;
 }
 
+public final class torrentsearch/models/CredentialField : java/lang/Enum {
+	public static final field API_KEY Ltorrentsearch/models/CredentialField;
+	public static final field COOKIES Ltorrentsearch/models/CredentialField;
+	public static final field PASSKEY Ltorrentsearch/models/CredentialField;
+	public static final field PASSWORD Ltorrentsearch/models/CredentialField;
+	public static final field USERNAME Ltorrentsearch/models/CredentialField;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ltorrentsearch/models/CredentialField;
+	public static fun values ()[Ltorrentsearch/models/CredentialField;
+}
+
+public final class torrentsearch/models/DownloadRequest {
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class torrentsearch/models/Protocol : java/lang/Enum {
 	public static final field TORRENT Ltorrentsearch/models/Protocol;
 	public static final field USENET Ltorrentsearch/models/Protocol;
@@ -190,12 +212,25 @@ public final class torrentsearch/models/ProviderConfig {
 	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getApiKey ()Ljava/lang/String;
 	public final fun getBaseUrl ()Ljava/lang/String;
 	public final fun getChallengeSolver ()Ltorrentsearch/ChallengeSolver;
 	public final fun getCookies ()Ljava/util/List;
+	public final fun getCredentials ()Ltorrentsearch/models/ProviderCredentials;
 	public final fun getTimeout-UwyO8pc ()J
 	public final fun getUserAgent ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class torrentsearch/models/ProviderCredentials {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getPasskey ()Ljava/lang/String;
+	public final fun getPassword ()Ljava/lang/String;
+	public final fun getUsername ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -587,6 +622,7 @@ public abstract class torrentsearch/providers/BaseTorrentProvider : torrentsearc
 	protected final fun buildPublicMagnet (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;)Ljava/lang/String;
 	public static synthetic fun buildPublicMagnet$default (Ltorrentsearch/providers/BaseTorrentProvider;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Ljava/lang/String;
 	public fun disable ()V
+	public fun downloadRequest (Ltorrentsearch/models/TorrentDescription;)Ltorrentsearch/models/DownloadRequest;
 	public fun enable (Ljava/lang/String;)V
 	public fun enable (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
 	protected final fun formatMagnet (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -594,13 +630,19 @@ public abstract class torrentsearch/providers/BaseTorrentProvider : torrentsearc
 	protected final fun getApiKey ()Ljava/lang/String;
 	public fun getCapabilities ()Ltorrentsearch/models/ProviderCapabilities;
 	protected final fun getConfig ()Ltorrentsearch/models/ProviderConfig;
+	protected final fun getHasCookies ()Z
 	public fun getKnownBaseUrls ()Ljava/util/List;
+	protected final fun getPasskey ()Ljava/lang/String;
+	protected final fun getPassword ()Ljava/lang/String;
 	public fun getProtocol ()Ltorrentsearch/models/Protocol;
 	public fun getResultsPerPage ()I
 	public fun getTokenPath ()Ljava/lang/String;
+	protected final fun getUsername ()Ljava/lang/String;
 	protected final fun hashFromMagnetUrl (Ljava/lang/String;)Ljava/lang/String;
 	protected final fun hideSecrets (Ljava/lang/String;)Ljava/lang/String;
 	protected final fun httpGet (Lio/ktor/client/HttpClient;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected final fun httpPostForm (Lio/ktor/client/HttpClient;Lio/ktor/http/Parameters;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected final fun httpPostJson (Lio/ktor/client/HttpClient;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun infoHashFromMagnetUrl (Ljava/lang/String;)Ljava/lang/String;
 	public final fun isEnabled ()Z
 	public fun latest (Ltorrentsearch/models/Category;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;

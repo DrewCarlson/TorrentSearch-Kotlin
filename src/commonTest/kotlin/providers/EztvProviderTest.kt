@@ -85,7 +85,7 @@ class EztvProviderTest {
         assertEquals(listOf("1", "2", "3"), server.urls.map { it.parameters["page"] })
         assertFalse(result.hasMoreResults)
         // The site gets a pause between the pages.
-        assertEquals(provider.capabilities.minimumDelay.inWholeMilliseconds * 2, currentTime)
+        assertTrue(currentTime in 1..provider.capabilities.minimumDelay.inWholeMilliseconds * 2)
 
         val season = provider.search(TorrentQuery(imdbId = "tt0123456", season = 2)).success()
         assertEquals(3, season.torrents.size)

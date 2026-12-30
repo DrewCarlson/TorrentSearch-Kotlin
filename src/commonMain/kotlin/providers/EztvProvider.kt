@@ -3,7 +3,6 @@ package torrentsearch.providers
 import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
@@ -89,7 +88,6 @@ internal class EztvProvider(
         val firstPage = (query.page - 1) * PAGES_PER_SEARCH + 1
         var hasMore = true
         for (page in firstPage until firstPage + PAGES_PER_SEARCH) {
-            if (page > firstPage) delay(capabilities.minimumDelay)
             val result = load(imdbId, page, limit = -1)
             if (result !is ProviderResult.Success) {
                 if (found.isEmpty()) return result

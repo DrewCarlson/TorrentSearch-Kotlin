@@ -135,10 +135,11 @@ class X1337ProviderTest {
         assertEquals("someone", torrent.uploader)
         // The address of the provider counts, not the one of an older search.
         assertEquals("https://1337x.to/torrent/5/Example-Show/", server.urls.first().toString())
-        assertEquals(provider.capabilities.minimumDelay.inWholeMilliseconds, currentTime)
+        assertEquals(0L, currentTime)
+        assertEquals(listOf(torrent, torrent), result.torrents)
         // Nothing is left to do for these.
         assertEquals(result, provider.resolve(result.torrents))
-        assertEquals(2, server.requests.size)
+        assertEquals(1, server.requests.size)
     }
 
     @Test

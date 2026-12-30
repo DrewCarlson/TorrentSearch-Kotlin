@@ -4,7 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.http.appendPathSegments
 import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.takeFrom
-import kotlinx.coroutines.delay
 import ktsoup.KtSoupElement
 import ktsoup.KtSoupParser
 import torrentsearch.ProviderAccess
@@ -93,45 +92,18 @@ internal class X1337Provider(
         return load(category, page, X1337Site.latestPath, categories.getValue(category))
     }
 
-    /** Stops at the first problem of the site, as all other requests would have the same one. */
-    override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult {
-        val resolved = mutableListOf<TorrentDescription>()
-        var problem: ProviderResult.Error? = null
-        var isFirst = true
-        for (torrent in torrents) {
-            if (torrent.isResolved) {
-                resolved += torrent
-                continue
-            }
-            // The address may have changed since the search.
-            val path = torrent.infoUrl?.let { TORRENT_PATH.find(it) }?.value
-            if (path == null) {
-                problem = ProviderResult.Error.InvalidQueryError(name, "The result has no valid infoUrl: ${torrent.title}")
-                continue
-            }
-            if (!isFirst) delay(capabilities.minimumDelay)
-            isFirst = false
+    override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult =
+        resolveDownloads(torrents) { item ->
+            val path = item.infoUrl?.let { TORRENT_PATH.find(it) }?.value
+                ?: return@resolveDownloads null to ProviderResult.Error.InvalidQueryError(name, "Invalid detail URL")
             val (body, error) = httpGet(httpClient) { url.takeFrom(baseUrl + path) }
-            if (body == null) {
-                problem = error
-                // A single one may have been deleted.
-                if (error is ProviderResult.Error.RequestError && error.httpStatusCode?.value == 404) continue
-                break
-            }
-            val details = try {
-                parseDetails(torrent, body)
+            if (body == null) return@resolveDownloads null to error
+            try {
+                parseDetails(item, body) to null
             } catch (_: Exception) {
-                null
-            }
-            if (details == null) {
-                problem = ProviderResult.Error.UnexpectedPage(name, "The page of the torrent has no magnet link: ${torrent.title}")
-            } else {
-                resolved += details
+                null to ProviderResult.Error.UnexpectedPage(name, "Invalid torrent details")
             }
         }
-        return problem?.let { ResolveResult.Error.ProviderError(name, resolved, it) }
-            ?: ResolveResult.Success(name, resolved)
-    }
 
     private fun parseDetails(torrent: TorrentDescription, html: String): TorrentDescription? {
         return KtSoupParser.parse(html).use { document ->

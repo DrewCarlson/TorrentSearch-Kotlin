@@ -27,10 +27,7 @@ public class ProviderCapabilities(
     public val requiresResolution: Boolean = false,
     /** True when nothing works without [ProviderConfig.apiKey]. */
     public val requiresApiKey: Boolean = false,
-    /**
-     * The time to wait between two requests. Only kept by the provider itself
-     * when a single call needs several requests, otherwise it's up to the caller.
-     */
+    /** Minimum interval between request starts on a BaseTorrentProvider instance. */
     public val minimumDelay: Duration = 2.seconds,
 ) {
     /** True when [torrentsearch.TorrentProvider.latest] is supported. */

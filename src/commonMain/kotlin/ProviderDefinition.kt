@@ -16,6 +16,8 @@ public class ProviderDefinition internal constructor(
     public val searchPath: String,
     public val searchParams: Map<SearchParam, String>,
     public val categories: Map<Category, String>,
+    public val requiredCredentials: Set<CredentialField> =
+        if (capabilities.requiresApiKey) setOf(CredentialField.API_KEY) else emptySet(),
     public val resultsPerPage: Int = 100,
     public val protocol: Protocol = Protocol.TORRENT,
     public val access: ProviderAccess = ProviderAccess.UNKNOWN,
