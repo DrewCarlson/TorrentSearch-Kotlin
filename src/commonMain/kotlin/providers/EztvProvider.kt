@@ -5,6 +5,7 @@ import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
+import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.Category
@@ -30,6 +31,7 @@ internal object EztvSite {
 
     val definition = ProviderDefinition(
         name = "eztv",
+        access = ProviderAccess.PUBLIC,
         displayName = "EZTV",
         addresses = listOf(
             "https://eztvx.to",
@@ -157,7 +159,7 @@ internal class EztvProvider(
             provider = name,
             id = id,
             title = title,
-            magnetUrl = magnetUrl ?: formatMagnet(hash, title),
+            magnetUrl = magnetUrl ?: buildPublicMagnet(hash, title),
             hash = hash,
             size = torrent.long("size_bytes")?.takeIf { it > 0 },
             seeds = torrent.int("seeds"),

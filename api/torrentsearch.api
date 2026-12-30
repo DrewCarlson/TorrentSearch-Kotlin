@@ -75,6 +75,7 @@ public abstract interface class torrentsearch/TorrentProvider {
 	public abstract fun enable (Ljava/lang/String;)V
 	public abstract fun enable (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
 	public static synthetic fun enable$default (Ltorrentsearch/TorrentProvider;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)V
+	public fun getAccess ()Ltorrentsearch/ProviderAccess;
 	public abstract fun getBaseUrl ()Ljava/lang/String;
 	public fun getCapabilities ()Ltorrentsearch/models/ProviderCapabilities;
 	public abstract fun getCategories ()Ljava/util/Map;
@@ -94,6 +95,7 @@ public abstract interface class torrentsearch/TorrentProvider {
 
 public final class torrentsearch/TorrentProvider$DefaultImpls {
 	public static synthetic fun enable$default (Ltorrentsearch/TorrentProvider;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)V
+	public static fun getAccess (Ltorrentsearch/TorrentProvider;)Ltorrentsearch/ProviderAccess;
 	public static fun getCapabilities (Ltorrentsearch/TorrentProvider;)Ltorrentsearch/models/ProviderCapabilities;
 	public static fun getKnownBaseUrls (Ltorrentsearch/TorrentProvider;)Ljava/util/List;
 	public static fun getProtocol (Ltorrentsearch/TorrentProvider;)Ltorrentsearch/models/Protocol;
@@ -441,8 +443,11 @@ public final class torrentsearch/models/TorrentDescription {
 	public final fun getUploader ()Ljava/lang/String;
 	public final fun getYear ()Ljava/lang/Integer;
 	public fun hashCode ()I
+	public final fun isPrivate ()Ljava/lang/Boolean;
 	public final fun isResolved ()Z
 	public final fun isTrusted ()Ljava/lang/Boolean;
+	public final fun preferredDownloadUrl (Ltorrentsearch/ProviderAccess;)Ljava/lang/String;
+	public static synthetic fun preferredDownloadUrl$default (Ltorrentsearch/models/TorrentDescription;Ltorrentsearch/ProviderAccess;ILjava/lang/Object;)Ljava/lang/String;
 	public final fun toBuilder ()Ltorrentsearch/models/TorrentDescription$Builder;
 	public fun toString ()Ljava/lang/String;
 }
@@ -490,6 +495,7 @@ public final class torrentsearch/models/TorrentDescription$Builder {
 	public final fun getUploadFactor ()Ljava/lang/Double;
 	public final fun getUploader ()Ljava/lang/String;
 	public final fun getYear ()Ljava/lang/Integer;
+	public final fun isPrivate ()Ljava/lang/Boolean;
 	public final fun isTrusted ()Ljava/lang/Boolean;
 	public final fun setCategory (Ltorrentsearch/models/Category;)V
 	public final fun setDownloadFactor (Ljava/lang/Double;)V
@@ -506,6 +512,7 @@ public final class torrentsearch/models/TorrentDescription$Builder {
 	public final fun setMinimumRatio (Ljava/lang/Double;)V
 	public final fun setMinimumSeedMinutes (Ljava/lang/Integer;)V
 	public final fun setNzbUrl (Ljava/lang/String;)V
+	public final fun setPrivate (Ljava/lang/Boolean;)V
 	public final fun setProtocol (Ltorrentsearch/models/Protocol;)V
 	public final fun setProvider (Ljava/lang/String;)V
 	public final fun setProviderCategory (Ljava/lang/String;)V
@@ -576,10 +583,13 @@ public abstract class torrentsearch/providers/BaseTorrentProvider : torrentsearc
 	public fun <init> ()V
 	public fun <init> (ZLtorrentsearch/models/ProviderConfig;)V
 	public synthetic fun <init> (ZLtorrentsearch/models/ProviderConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected final fun buildPublicMagnet (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;)Ljava/lang/String;
+	public static synthetic fun buildPublicMagnet$default (Ltorrentsearch/providers/BaseTorrentProvider;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Ljava/lang/String;
 	public fun disable ()V
 	public fun enable (Ljava/lang/String;)V
 	public fun enable (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
 	protected final fun formatMagnet (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public fun getAccess ()Ltorrentsearch/ProviderAccess;
 	protected final fun getApiKey ()Ljava/lang/String;
 	public fun getCapabilities ()Ltorrentsearch/models/ProviderCapabilities;
 	protected final fun getConfig ()Ltorrentsearch/models/ProviderConfig;

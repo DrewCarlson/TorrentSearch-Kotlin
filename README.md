@@ -126,6 +126,14 @@ val search = TorrentSearch(
 For Newznab use `Protocol.USENET`. UNIT3D uses bearer authentication by default.
 Keep download URLs and magnets private as they can contain account credentials.
 
+Only set `access = ProviderAccess.PUBLIC` for a known public source. Custom providers default to
+`UNKNOWN`. The protected `buildPublicMagnet(hash, title)` helper returns null for non-public sources
+and invalid hashes. The deprecated `formatMagnet` returns an empty string in those cases.
+Use a supplied magnet unchanged before considering a generated one. To select a download,
+`torrent.preferredDownloadUrl(provider.access)` prefers the original file for private, semi-private
+and unknown sources, and for releases marked private on a public site. Public magnets use a small built-in list reviewed against
+[trackers_best.txt](https://github.com/ngosang/trackerslist/blob/master/trackers_best.txt) at release time.
+
 ## Grouping results
 
 `result.torrents()` streams every entry. `result.mergedTorrents()` waits for the page and groups

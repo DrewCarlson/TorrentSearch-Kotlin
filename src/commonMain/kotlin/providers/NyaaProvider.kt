@@ -6,6 +6,7 @@ import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
 import ktsoup.KtSoupParser
 import torrentsearch.DownloadType
+import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.*
@@ -38,6 +39,7 @@ internal object NyaaSite {
 
     val definition = ProviderDefinition(
         name = "nyaa",
+        access = ProviderAccess.PUBLIC,
         displayName = "Nyaa",
         addresses = listOf("https://nyaa.si", "https://nyaa.land"),
         downloads = setOf(DownloadType.MAGNET, DownloadType.TORRENT_FILE),

@@ -5,6 +5,7 @@ import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.DownloadType
+import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.Category
@@ -31,6 +32,7 @@ internal object YtsSite {
 
     val definition = ProviderDefinition(
         name = "yts",
+        access = ProviderAccess.PUBLIC,
         displayName = "YTS",
         addresses = listOf(
             "https://movies-api.accel.li",
@@ -128,7 +130,7 @@ internal class YtsProvider(
                 provider = name,
                 id = hash,
                 title = title,
-                magnetUrl = formatMagnet(hash, title),
+                magnetUrl = buildPublicMagnet(hash, title),
                 torrentUrl = torrent.text("url")?.takeIfWebAddress(),
                 hash = hash,
                 size = torrent.long("size_bytes")?.takeIf { it > 0 } ?: torrent.text("size")?.let(::parseSize),

@@ -7,6 +7,7 @@ import io.ktor.http.takeFrom
 import kotlinx.coroutines.delay
 import ktsoup.KtSoupElement
 import ktsoup.KtSoupParser
+import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.*
@@ -37,6 +38,7 @@ internal object X1337Site {
 
     val definition = ProviderDefinition(
         name = "1337x",
+        access = ProviderAccess.PUBLIC,
         displayName = "1337x",
         addresses = listOf(
             "https://1337x.to",

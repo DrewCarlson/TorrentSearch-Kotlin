@@ -157,7 +157,10 @@ private class Unit3dProvider(
         val attributes = obj("attributes") ?: return null
         val title = attributes.text("name") ?: return null
         val link = attributes.text("download_link")?.takeIfWebAddress()
-        val magnet = attributes.text("magnet_link")?.takeIf { findInfoHash(it) != null }
+        val supplied = attributes.text("magnet_link")?.takeIf { findInfoHash(it) != null }
+        val hash = attributes.text("info_hash")?.let(::normalizeInfoHash) ?: supplied?.let(::findInfoHash)
+        val isPrivate = privateFlag(attributes.text("is_private") ?: attributes.text("private"))
+        val magnet = supplied ?: hash?.let { buildPublicMagnet(it, title, isPrivate) }
         if (link == null && magnet == null) return null
         val categoryId = attributes.text("category_id")
         val discount = attributes.text("freeleech")?.removeSuffix("%")?.toIntOrNull()?.takeIf { it in 0..100 }
@@ -167,7 +170,8 @@ private class Unit3dProvider(
             id = text("id"),
             torrentUrl = link,
             magnetUrl = magnet,
-            hash = attributes.text("info_hash")?.let(::normalizeInfoHash) ?: magnet?.let(::findInfoHash),
+            hash = hash,
+            isPrivate = isPrivate,
             infoUrl = attributes.text("details_link")?.takeIfWebAddress(),
             size = attributes.long("size")?.takeIf { it > 0 },
             fileCount = attributes.int("num_file") ?: (attributes["files"] as? JsonArray)?.size,

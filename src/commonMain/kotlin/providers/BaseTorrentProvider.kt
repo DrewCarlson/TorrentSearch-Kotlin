@@ -21,13 +21,16 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
 import torrentsearch.ChallengeRequest
+import torrentsearch.ProviderAccess
 import torrentsearch.TorrentProvider
 import torrentsearch.USER_AGENT
 import torrentsearch.internal.findInfoHash
+import torrentsearch.internal.normalizeInfoHash
 import torrentsearch.internal.parseMailDate
 import torrentsearch.internal.parseSize
 import torrentsearch.models.BlockReason
 import torrentsearch.models.Category
+import torrentsearch.models.Protocol
 import torrentsearch.models.ProviderConfig
 import torrentsearch.models.ProviderResult
 import torrentsearch.models.TorrentQuery
@@ -36,15 +39,16 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-internal val trackers = listOf(
+// Reviewed against ngosang/trackerslist's trackers_best.txt.
+private val publicTrackerQuery = listOf(
     "udp://tracker.opentrackr.org:1337/announce",
     "udp://open.stealth.si:80/announce",
     "udp://tracker.torrent.eu.org:451/announce",
-    "udp://tracker.dler.org:6969/announce",
     "udp://open.demonii.com:1337/announce",
+    "udp://open.tracker.cl:1337/announce",
     "udp://exodus.desync.com:6969/announce",
     "udp://explodie.org:6969/announce",
-).map { it.encodeURLQueryComponent() }
+).joinToString("&tr=", prefix = "&tr=") { it.encodeURLQueryComponent(encodeFull = true) }
 
 /** Larger than any page of the known sites. */
 private const val MAX_PAGE_SIZE = 10 * 1024 * 1024
@@ -99,13 +103,14 @@ public abstract class BaseTorrentProvider(
         isEnabled = false
     }
 
-    /**
-     * Combine the torrent [name] and [infoHash] hash to create a usable magnet link.
-     */
-    protected fun formatMagnet(infoHash: String, name: String): String {
-        val trackersQueryString = "&tr=${trackers.joinToString("&tr=")}"
-        return "magnet:?xt=urn:btih:$infoHash&dn=${name.encodeURLQueryComponent(encodeFull = true)}$trackersQueryString"
+    protected fun buildPublicMagnet(infoHash: String, name: String, isPrivate: Boolean? = null): String? {
+        if (isPrivate == true || access != ProviderAccess.PUBLIC || protocol != Protocol.TORRENT) return null
+        val hash = normalizeInfoHash(infoHash) ?: return null
+        return "magnet:?xt=urn:btih:$hash&dn=${name.encodeURLQueryComponent(encodeFull = true)}$publicTrackerQuery"
     }
+
+    @Deprecated("Use buildPublicMagnet and handle a missing link", ReplaceWith("buildPublicMagnet(infoHash, name).orEmpty()"))
+    protected fun formatMagnet(infoHash: String, name: String): String = buildPublicMagnet(infoHash, name).orEmpty()
 
     /**
      * The hash as 40 lower case hexadecimal digits, or null when [magnetUrl] has none.

@@ -18,7 +18,7 @@ public class ProviderDefinition internal constructor(
     public val categories: Map<Category, String>,
     public val resultsPerPage: Int = 100,
     public val protocol: Protocol = Protocol.TORRENT,
-    public val access: ProviderAccess = ProviderAccess.PUBLIC,
+    public val access: ProviderAccess = ProviderAccess.UNKNOWN,
     /** Possible download methods after any required resolution. */
     public val downloads: Set<DownloadType> = setOf(DownloadType.MAGNET),
     public val languages: Set<String> = emptySet(),

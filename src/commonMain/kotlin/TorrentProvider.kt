@@ -10,6 +10,9 @@ public interface TorrentProvider {
     /** The Provider's name. */
     public val name: String
 
+    /** Only explicitly public sites may generate magnets with public trackers. */
+    public val access: ProviderAccess get() = ProviderAccess.UNKNOWN
+
     /** How results of this provider are downloaded. */
     public val protocol: Protocol get() = Protocol.TORRENT
 

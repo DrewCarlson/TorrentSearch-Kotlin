@@ -6,6 +6,7 @@ import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.Category
@@ -47,6 +48,7 @@ internal object PirateBaySite {
 
     val definition = ProviderDefinition(
         name = "PirateBay",
+        access = ProviderAccess.PUBLIC,
         displayName = "The Pirate Bay",
         addresses = listOf("https://apibay.org"),
         capabilities = ProviderCapabilities(
@@ -126,7 +128,7 @@ internal class PirateBayProvider(
             provider = name,
             id = id,
             title = title,
-            magnetUrl = formatMagnet(hash, title),
+            magnetUrl = buildPublicMagnet(hash, title),
             hash = hash,
             size = torrent.long("size")?.takeIf { it > 0 },
             seeds = torrent.int("seeders")?.takeIf { it >= 0 },

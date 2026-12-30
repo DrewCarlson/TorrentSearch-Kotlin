@@ -248,9 +248,12 @@ internal class ZnabProvider(
         }
         fun find(name: String) = attributes[name]
 
-        val magnet = if (torrent) {
+        val supplied = if (torrent) {
             sequenceOf(find("magneturl"), link, enclosure).filterNotNull().firstOrNull { findInfoHash(it) != null }
         } else null
+        val hash = if (torrent) find("infohash")?.let(::normalizeInfoHash) ?: supplied?.let(::findInfoHash) else null
+        val isPrivate = if (torrent) privateFlag(find("private")) else null
+        val magnet = supplied ?: hash?.let { buildPublicMagnet(it, title, isPrivate) }
         if (address == null && magnet == null) return null
         val seeds = parseCount(find("seeders"))
 
@@ -262,7 +265,8 @@ internal class ZnabProvider(
             nzbUrl = address.takeUnless { torrent },
             torrentUrl = address.takeIf { torrent },
             magnetUrl = magnet,
-            hash = if (torrent) find("infohash")?.let(::normalizeInfoHash) ?: magnet?.let(::findInfoHash) else null,
+            hash = hash,
+            isPrivate = isPrivate,
             seeds = seeds,
             leechers = parseCount(find("leechers")) ?: parseCount(find("peers"))?.let { peers ->
                 seeds?.let { (peers - it).coerceAtLeast(0) }

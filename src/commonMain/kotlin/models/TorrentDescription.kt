@@ -2,6 +2,7 @@ package torrentsearch.models
 
 import dev.drewhamilton.poko.Poko
 import kotlinx.serialization.Serializable
+import torrentsearch.ProviderAccess
 import kotlin.time.Instant
 
 /**
@@ -74,11 +75,21 @@ public class TorrentDescription internal constructor(
     public val uploadFactor: Double? = null,
     /** Multiplier applied to charged download bytes, zero for freeleech. */
     public val downloadFactor: Double? = null,
+    /** Release-level privacy reported by the source, when available. */
+    public val isPrivate: Boolean? = null,
 ) {
 
     /** False when [torrentsearch.TorrentProvider.resolve] is required to get a download link. */
     public val isResolved: Boolean
         get() = !magnetUrl.isNullOrBlank() || !torrentUrl.isNullOrBlank() || !nzbUrl.isNullOrBlank()
+
+    /** Prefer the original file unless the source is known to be public. */
+    public fun preferredDownloadUrl(access: ProviderAccess = ProviderAccess.UNKNOWN): String? {
+        if (protocol == Protocol.USENET) return nzbUrl?.takeIf(String::isNotBlank)
+        val file = torrentUrl?.takeIf(String::isNotBlank)
+        val magnet = magnetUrl?.takeIf(String::isNotBlank)
+        return if (access == ProviderAccess.PUBLIC && isPrivate != true) magnet ?: file else file ?: magnet
+    }
 
     @Deprecated("Use leechers, which is null when unknown", ReplaceWith("leechers"))
     public val peers: Int
@@ -120,6 +131,7 @@ public class TorrentDescription internal constructor(
         it.hasPassword = hasPassword
         it.uploadFactor = uploadFactor
         it.downloadFactor = downloadFactor
+        it.isPrivate = isPrivate
     }
 
     /** The properties are described in [TorrentDescription]. */
@@ -155,6 +167,7 @@ public class TorrentDescription internal constructor(
         public var hasPassword: Boolean? = null
         public var uploadFactor: Double? = null
         public var downloadFactor: Double? = null
+        public var isPrivate: Boolean? = null
 
         public fun build(): TorrentDescription = TorrentDescription(
             provider = provider,
@@ -187,6 +200,7 @@ public class TorrentDescription internal constructor(
             hasPassword = hasPassword,
             uploadFactor = uploadFactor,
             downloadFactor = downloadFactor,
+            isPrivate = isPrivate,
         )
     }
 }

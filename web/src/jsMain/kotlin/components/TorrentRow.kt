@@ -5,6 +5,8 @@ import org.jetbrains.compose.web.css.*
 import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Text
+import torrentsearch.BuiltInProviders
+import torrentsearch.ProviderAccess
 import torrentsearch.models.TorrentDescription
 import torrentsearch.web.toHumanReadableSize
 
@@ -42,8 +44,10 @@ fun TorrentItem(
             style { width(100.px) }
         }) { Text("Peers (${torrent.leechers ?: "?"})") }
         Div {
-            if (torrent.isResolved) {
-                A(torrent.magnetUrl ?: torrent.torrentUrl ?: torrent.nzbUrl) {
+            val access = BuiltInProviders.find(torrent.provider)?.access ?: ProviderAccess.UNKNOWN
+            val download = torrent.preferredDownloadUrl(access)
+            if (download != null) {
+                A(download) {
                     Text("Download")
                 }
             } else {

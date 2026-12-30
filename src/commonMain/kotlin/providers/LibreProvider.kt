@@ -1,5 +1,6 @@
 package torrentsearch.providers
 
+import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.models.Category
 import torrentsearch.models.ProviderCapabilities
@@ -20,6 +21,7 @@ internal object LibreSite {
 
     val definition = ProviderDefinition(
         name = "libre",
+        access = ProviderAccess.PUBLIC,
         displayName = "Libre",
         addresses = emptyList<String>(),
         capabilities = ProviderCapabilities(
