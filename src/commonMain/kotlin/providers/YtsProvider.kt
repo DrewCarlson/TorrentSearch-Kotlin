@@ -118,7 +118,7 @@ internal class YtsProvider(
             page = page,
             pageSize = pageSize,
             totalTorrents = movieCount,
-            hasMoreResults = movies.isNotEmpty() && page * pageSize < movieCount,
+            hasMoreResults = hasNextPage(page, pageSize, movies.size, movieCount),
         )
     }
 

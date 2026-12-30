@@ -116,7 +116,7 @@ internal class NyaaProvider(
                 page = page,
                 pageSize = resultsPerPage,
                 totalTorrents = total ?: torrents.size,
-                hasMoreResults = if (total == null) rows.size >= resultsPerPage else page * resultsPerPage < total,
+                hasMoreResults = hasNextPage(page, resultsPerPage, rows.size, total),
             )
         }
     }

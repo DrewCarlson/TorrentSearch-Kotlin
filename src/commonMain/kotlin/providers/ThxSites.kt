@@ -28,7 +28,7 @@ internal val thxSites = listOf(
             query = "search",
             filter = CategoryFilter.CHECKBOX,
             paging = Paging.ONE,
-            imdb = "imdb",
+            imdb = "imdb", imdbFormat = ImdbFormat.DIGITS,
             fields = mapOf("ajax" to "true"),
             pageSize = 100,
         ),

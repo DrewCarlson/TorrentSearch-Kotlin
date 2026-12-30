@@ -2,6 +2,7 @@ package torrentsearch.models
 
 import dev.drewhamilton.poko.Poko
 import io.ktor.http.HttpStatusCode
+import torrentsearch.internal.hasNextPage
 import kotlin.time.Duration
 
 /**
@@ -34,7 +35,7 @@ public sealed class ProviderResult {
          * True when the provider indicated more results are available
          * with additional requests.
          */
-        public val hasMoreResults: Boolean = totalTorrents > 0 && page * pageSize < totalTorrents,
+        public val hasMoreResults: Boolean = hasNextPage(page, pageSize, torrents.size, totalTorrents),
     ) : ProviderResult()
 
     /**

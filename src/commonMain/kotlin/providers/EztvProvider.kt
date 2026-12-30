@@ -3,6 +3,7 @@ package torrentsearch.providers
 import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
@@ -86,9 +87,12 @@ internal class EztvProvider(
      */
     private suspend fun searchEpisodes(imdbId: String, query: TorrentQuery): ProviderResult {
         val found = mutableListOf<TorrentDescription>()
-        val firstPage = (query.page - 1) * PAGES_PER_SEARCH + 1
+        val start = pageOffset(query.page, PAGES_PER_SEARCH)
+        if (start > Int.MAX_VALUE - PAGES_PER_SEARCH) {
+            return ProviderResult.Error.InvalidQueryError(name, "Page is too large")
+        }
         var hasMore = true
-        for (page in firstPage until firstPage + PAGES_PER_SEARCH) {
+        for (page in start.toInt() + 1..start.toInt() + PAGES_PER_SEARCH) {
             val result = load(imdbId, page, limit = -1)
             if (result !is ProviderResult.Success) {
                 if (found.isEmpty()) return result
@@ -121,27 +125,25 @@ internal class EztvProvider(
             url.takeFrom(baseUrl + searchPath)
             parameter(searchParams.getValue(SearchParam.PAGE), page)
             parameter(searchParams.getValue(SearchParam.LIMIT), pageSize)
-            imdbId?.let { parameter(searchParams.getValue(SearchParam.IMDB_ID), it.removePrefix("tt")) }
+            imdbId?.let { parameter(searchParams.getValue(SearchParam.IMDB_ID), ImdbFormat.DIGITS.encode(it)) }
         }
         if (body == null) return error!!
 
         val response = parseJson(body) as? JsonObject
         val total = response?.int("torrents_count")
-        val entries = response?.objects("torrents")
+        val entries = response?.get("torrents") as? JsonArray
         if (total == null || (entries == null && total > 0)) {
             return ProviderResult.Error.UnexpectedPage(name, "$name didn't answer with a list of torrents")
         }
-        val torrents = entries.orEmpty().mapNotNull(::toDescription)
-        if (torrents.isEmpty() && !entries.isNullOrEmpty()) {
-            return ProviderResult.Error.UnexpectedPage(name, "The list of torrents from $name has changed")
-        }
+        val torrents = if (entries == null) emptyList() else entries.releases(::toDescription)
+            ?: return ProviderResult.Error.UnexpectedPage(name, "The list of torrents from $name has changed")
         return ProviderResult.Success(
             providerName = name,
             torrents = torrents,
             page = page,
             pageSize = pageSize,
             totalTorrents = total,
-            hasMoreResults = !entries.isNullOrEmpty() && page * pageSize < total,
+            hasMoreResults = hasNextPage(page, pageSize, entries?.size ?: 0, total),
         )
     }
 

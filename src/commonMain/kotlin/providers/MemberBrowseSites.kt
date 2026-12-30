@@ -19,7 +19,7 @@ private fun glory(section: String, alternate: Endpoint? = null): Endpoint = Endp
 ) { request ->
     append("search_field", buildString {
         if (request.category.isNotEmpty()) request.category.split(',').forEach { append("分类:`$it` ") }
-        append(if (request.imdb) "imdb" + request.text.removePrefix("tt") else request.text)
+        append(if (request.imdb) "imdb" + ImdbFormat.DIGITS.encode(request.text) else request.text)
     })
     append("c", section)
 }
@@ -578,7 +578,7 @@ internal val memberBrowseSites = listOf(
             "/browse.php", "s",
             category = "c#",
             fields = mapOf("dp" to "0", "add" to "0", "or" to "1", "action" to "s"),
-            imdb = true, imdbKey = "imdb",
+            imdb = true, imdbKey = "imdb", imdbFormat = ImdbFormat.DIGITS,
         ),
         WebListing(
             "dl", "div.torrent_title",

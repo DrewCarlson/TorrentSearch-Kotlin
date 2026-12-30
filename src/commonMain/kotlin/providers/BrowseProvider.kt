@@ -33,14 +33,14 @@ internal class BrowseProvider(
                 append("search_type", if (area == 1) "description" else options.searchType)
                 append("sortOptions[sortBy]", "added")
                 append("sortOptions[sortOrder]", "desc")
-                if (options.filter) ids.forEach { append("cid[]", it.toString()) }
+                if (options.filter) categories("cid[]", ids, CategoryEncoding.REPEATED)
             } else {
                 append("action", "advanced")
                 append("order_by", "time")
                 append("order_way", "desc")
                 append("title", if (area == 1) "" else text)
                 if (area == 1) append("searchtext", text)
-                ids.forEach { append("filter_cat[$it]", "1") }
+                categories("filter_cat", ids, CategoryEncoding.BRACKETS)
             }
             options.extra.forEach { (key, value) -> append(key, value) }
         }

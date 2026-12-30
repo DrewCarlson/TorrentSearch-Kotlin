@@ -5,15 +5,26 @@ import io.ktor.http.*
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
+import torrentsearch.internal.pageOffset
 import torrentsearch.models.*
 import torrentsearch.models.CredentialField.*
 import torrentsearch.models.SearchParam.*
 import kotlin.time.Duration.Companion.seconds
 
-internal enum class CategoryFilter(val key: String) {
-    NONE(""), CHECKBOX("c"), PREFIX("cat"), GAZELLE("filter_cat"), ARRAY("categories[]"),
-    FORUM("f[]"), FORUM_LIST("f"), PHPBB("fid[]"), XBT("category"), SINGLE("category"),
-    CAT("cat"), CATS("cats"), SUBCATEGORY("scat"),
+internal enum class CategoryFilter(val key: String, val encoding: CategoryEncoding = CategoryEncoding.CSV) {
+    NONE(""),
+    CHECKBOX("c", CategoryEncoding.PREFIX),
+    PREFIX("cat", CategoryEncoding.PREFIX),
+    GAZELLE("filter_cat", CategoryEncoding.BRACKETS),
+    ARRAY("categories[]", CategoryEncoding.REPEATED),
+    FORUM("f[]", CategoryEncoding.REPEATED),
+    FORUM_LIST("f"),
+    PHPBB("fid[]", CategoryEncoding.REPEATED),
+    XBT("category", CategoryEncoding.SEMICOLON),
+    SINGLE("category", CategoryEncoding.SINGLE),
+    CAT("cat", CategoryEncoding.SINGLE),
+    CATS("cats"),
+    SUBCATEGORY("scat"),
 }
 
 internal enum class Paging(val key: String) {
@@ -31,7 +42,7 @@ internal class SearchRoute(
     val imdb: String? = null,
     val tmdb: String? = null,
     val tvdb: String? = null,
-    val shortImdb: Boolean = false,
+    val imdbFormat: ImdbFormat = ImdbFormat.FULL,
     val imdbFields: Map<String, String> = emptyMap(),
     val pageSize: Int = 50,
     val delay: Int = 2,
@@ -46,29 +57,15 @@ internal class SearchRoute(
         fields.forEach { (key, value) -> append(key, value) }
         if (byImdb) imdbFields.forEach { (key, value) -> set(key, value) }
         val key = if (byImdb) imdb ?: query else query
-        set(key, if (byImdb && (shortImdb || key == "imdb")) text.removePrefix("tt") else text)
+        set(key, if (byImdb) imdbFormat.encode(text) else text)
         if (key != query) set(query, "")
         val index = when (paging) {
-            Paging.START, Paging.INDEX -> (page - 1L) * pageSize
+            Paging.START, Paging.INDEX -> pageOffset(page, pageSize)
             Paging.ONE -> page.toLong()
             else -> page - 1L
         }
         set(paging.key, index.toString())
-        val cat = filter.key
-        when (filter) {
-            CategoryFilter.NONE -> Unit
-            CategoryFilter.FORUM, CategoryFilter.PHPBB, CategoryFilter.ARRAY -> {
-                if (ids.isNotEmpty()) {
-                    remove(cat)
-                    ids.forEach { append(cat, it.toString()) }
-                }
-            }
-            CategoryFilter.CHECKBOX, CategoryFilter.PREFIX -> ids.forEach { set("$cat$it", "1") }
-            CategoryFilter.GAZELLE -> ids.forEach { set("$cat[$it]", "1") }
-            CategoryFilter.XBT -> if (ids.isNotEmpty()) set(cat, ids.joinToString(";", postfix = ";"))
-            CategoryFilter.SINGLE, CategoryFilter.CAT -> ids.singleOrNull()?.let { set(cat, it.toString()) }
-            else -> if (ids.isNotEmpty()) set(cat, ids.joinToString(","))
-        }
+        if (filter != CategoryFilter.NONE) categories(filter.key, ids, filter.encoding)
     }
 }
 

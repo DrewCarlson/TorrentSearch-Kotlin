@@ -24,7 +24,7 @@ private fun JsonElement?.entryCount(): Int = when (this) {
 private fun Lookup.beyondHdSearch() = buildJsonObject {
     put("action", "search")
     put("rsskey", passkey)
-    if (category.isNotEmpty()) putJsonArray("categories") { category.split(',').forEach { add(it.toInt()) } }
+    numericCategories("categories", category)
     put("page", page)
     when {
         imdb -> put("imdb_id", text)
@@ -69,9 +69,10 @@ private fun grouped(
     parse: DiscoveryProvider.(Lookup, JsonObject, JsonObject, String, String) -> TorrentDescription?,
 ) = jsonResults { root, request ->
     if (root !is JsonObject) return@jsonResults null
-    if (root.text("status") == "failure" || root.text("Error") != null) return@jsonResults null
+    if (root.text("Error") != null) return@jsonResults null
     request.total = root.int("TotalResults")
     val rows = root[groups]
+    request.sourceCount = rows.entryCount()
     if (rows == null && request.total == 0) return@jsonResults emptyList()
     val releases = mutableListOf<TorrentDescription>()
     var emptyGroups = 0
@@ -166,9 +167,10 @@ internal val customApiSites = listOf(
                 }
             }
         }),
-        jsonResults { root, _ ->
+        jsonResults { root, request ->
             val result = (root as? JsonObject)?.obj("result")
             val entries = result?.get("torrents")
+            request.sourceCount = entries.entryCount()
             val releases = mutableListOf<TorrentDescription>()
             entries.forEachEntry { key, row ->
                 val id = row.text("TorrentID") ?: key ?: return@forEachEntry
@@ -235,10 +237,10 @@ internal val customApiSites = listOf(
                 put("username", user)
                 put("passkey", key)
                 put("page", page - 1)
-                if (category.isNotEmpty()) putJsonArray("category") { category.split(',').forEach { add(it.toInt()) } }
+                numericCategories("category", category)
                 put("limit", limit)
                 val tvdb = query.tvdbId?.takeIf { it > 0 }
-                if (imdb) putJsonObject("imdb") { put("id", text.removePrefix("tt").toLong()) }
+                if (imdb) putJsonObject("imdb") { put("id", ImdbFormat.DIGITS.encode(text).toLong()) }
                 if (tvdb != null) {
                     putJsonObject("tvdb") {
                         put("id", tvdb)
@@ -281,7 +283,7 @@ internal val customApiSites = listOf(
             if (message != null && !message.equals("SUCCESS", true)) return@jsonResults null
             val data = root.obj("data") ?: return@jsonResults null
             request.total = data.int("total")
-            (data["data"] as? JsonArray)?.releases { row ->
+            request.releases(data, "data") { row ->
                 val key = row.long("id")?.takeIf { it > 0 }?.toString() ?: return@releases null
                 val status = row.obj("status")
                 release(row.text("name"), "https://kp.m-team.cc/detail/$key") {
@@ -342,8 +344,8 @@ internal val customApiSites = listOf(
             append("per_page", it.limit.toString())
             append("page", it.page.toString())
         },
-        jsonResults { root, _ ->
-            ((root as? JsonObject)?.get("items") as? JsonArray)?.releases { row ->
+        jsonResults { root, request ->
+            request.releases(root, "items") { row ->
                 val id = row.text("torrentId") ?: row.text("torrent_id") ?: row.text("id")
                 release(row.text("rls_name") ?: row.text("group_name"), id?.let { "/torrents.php?id=$it" }, row.text("download")) {
                     this.id = id
@@ -404,15 +406,14 @@ internal val customApiSites = listOf(
         }) {},
         jsonResults { root, _ ->
             if (root !is JsonArray) return@jsonResults null
-            root.mapNotNull {
-                val row = it as? JsonObject ?: return@mapNotNull null
-                val key = row.long("t")?.toString() ?: return@mapNotNull null
+            root.releases { row ->
+                val key = row.long("t")?.toString() ?: return@releases null
                 release(row.text("name"), "/details.php?id=$key", "/download.php/$key/$key.torrent") {
                     stats(row, key)
                     publishedAt = listingTime(row.text("ctime"), "Z")
                     downloadFactor = row.text("download-multiplier")?.toDoubleOrNull()
                 }
-            }.takeIf { it.isNotEmpty() || root.isEmpty() }
+            }
         },
         categories = torrentDayCategories,
     ),

@@ -43,7 +43,7 @@ internal val unit3dHtmlSites = listOf(
             path = "/filterTorrents",
             query = "search",
             filter = CategoryFilter.ARRAY,
-            imdb = "imdb",
+            imdb = "imdb", imdbFormat = ImdbFormat.DIGITS,
             tmdb = "tmdb",
             tvdb = "tvdb",
             fields = mapOf(

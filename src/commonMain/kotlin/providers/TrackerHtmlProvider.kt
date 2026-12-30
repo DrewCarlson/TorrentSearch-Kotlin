@@ -120,7 +120,7 @@ internal class TrackerHtmlProvider(
     }
 
     private fun HttpRequestBuilder.xbttParams(ids: List<Int>) {
-        for (id in ids) parameter("filter_cat[$id]", 1)
+        url.parameters.categories("filter_cat", ids, CategoryEncoding.BRACKETS)
         parameter("incldead", 1)
         parameter("titleonly", 1)
         parameter("nonboolean", 0)
@@ -129,13 +129,9 @@ internal class TrackerHtmlProvider(
     }
 
     private fun HttpRequestBuilder.nexusParams(ids: List<Int>, area: Int) {
-        val prefix = searchParams[SearchParam.CATEGORY]
-        for (id in ids) {
-            when (prefix) {
-                null -> break
-                "cat[]", "cat=" -> parameter(prefix.removeSuffix("="), id)
-                else -> parameter("$prefix$id", 1)
-            }
+        searchParams[SearchParam.CATEGORY]?.let { key ->
+            val encoding = if (key == "cat[]" || key == "cat=") CategoryEncoding.REPEATED else CategoryEncoding.PREFIX
+            url.parameters.categories(key.removeSuffix("="), ids, encoding)
         }
         parameter("incldead", options.includeDead)
         parameter("spstate", 0)

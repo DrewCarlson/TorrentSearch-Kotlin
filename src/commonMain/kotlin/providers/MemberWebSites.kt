@@ -1216,7 +1216,7 @@ internal val memberWebSites = listOf(
         "sktorrent", "Sk-CzTorrent", listOf("https://sktorrent.eu"),
         Endpoint("/torrent/torrents.php", "search", "category") {
             append("search", it.text)
-            if (it.category.isNotEmpty()) append("category", it.category.replace(',', ';') + ";")
+            categories("category", it.category, CategoryEncoding.SEMICOLON)
             append("active", "0")
         },
         WebListing(
@@ -1460,7 +1460,7 @@ internal val memberWebSites = listOf(
             val title = request.query.searchText()
             append("q", listOfNotNull(request.text.takeIf { request.imdb }, tmdb?.toString(), title).joinToString(" "))
             append("qf", if (request.imdb || tmdb != null) "adv" else "ti")
-            if (request.category.isNotEmpty()) request.category.split(',').forEach { append(it, "") }
+            categories("", request.category, CategoryEncoding.EMPTY_VALUE)
         },
         WebListing(
             "tr", "a[href^='/t/']",

@@ -9,6 +9,7 @@ import kotlin.io.encoding.Base64
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.takeFrom
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
@@ -67,7 +68,7 @@ internal class ZnabOptions(
     val key: KeyLocation = KeyLocation.QUERY,
     val feeds: Map<Category, String> = emptyMap(),
     val json: Boolean = false,
-    val fullImdb: Boolean = false,
+    val imdbFormat: ImdbFormat = ImdbFormat.DIGITS,
     val movieImdb: Boolean = true,
     val tvdb: Boolean = true,
     val showTmdb: Boolean = true,
@@ -216,7 +217,7 @@ internal class ZnabProvider(
         val media = definition.idSearchMode(query)
         val isShow = media != null && media != SearchMode.MOVIE
         val ids = media?.let(definition::supportedIds).orEmpty()
-        val imdbId = normalizeImdbId(query.imdbId)?.let { if (options.fullImdb) it else it.removePrefix("tt") }
+        val imdbId = normalizeImdbId(query.imdbId)?.let(options.imdbFormat::encode)
         val tmdbId = query.tmdbId?.takeIf { it > 0 && SearchParam.TMDB_ID in searchParams }
         val mode = when {
             options.searchOnly -> "search"
@@ -274,7 +275,7 @@ internal class ZnabProvider(
         if (key == null && capabilities.requiresApiKey) return ProviderResult.Error.LoginRefused(name, "$name requires an API key")
         if (!capabilities.hasSearchPages && page > 1) return ProviderResult.Success(name, emptyList(), page = page)
         val pageSize = pageSize(limit)
-        val offset = (page - 1L) * pageSize
+        val offset = pageOffset(page, pageSize)
         if (offset > Int.MAX_VALUE - pageSize) return ProviderResult.Error.InvalidQueryError(name, "Page is too large")
         val user = username
         val secret = password
@@ -307,10 +308,12 @@ internal class ZnabProvider(
 
         if (options.json && body.trimStart().startsWith("{")) {
             val feed = parseJson(body) as? JsonObject
-            val items = feed?.objects("item")
+            val items = feed?.get("item") as? JsonArray
                 ?: return ProviderResult.Error.UnexpectedPage(name, "$name didn't answer with a feed")
             val total = feed.obj("response")?.int("total")
-            return pageResult(items.mapNotNull(::jsonItem), items.size, total, page, pageSize, offset, category)
+            val results = items.releases(::jsonItem)
+                ?: return ProviderResult.Error.UnexpectedPage(name, "Invalid feed entries from $name")
+            return pageResult(results, items.size, total, page, pageSize, offset, category)
         }
         val document = parseXml(body)
         if (document?.name == "error") return toError(document)
@@ -344,8 +347,8 @@ internal class ZnabProvider(
             page = page,
             pageSize = pageSize,
             totalTorrents = total ?: (offset + results.size).toInt(),
-            hasMoreResults = capabilities.hasSearchPages && count > 0 &&
-                if (total == null) count >= pageSize else offset + count < total,
+            hasMoreResults = capabilities.hasSearchPages &&
+                hasNextPage(page, pageSize, count, nextLink = total?.let { offset + count < it }),
         )
     }
 

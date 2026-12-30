@@ -26,7 +26,7 @@ internal class NexusJsonProvider(
             headers[HttpHeaders.Accept] = "application/json"
             bearerAuth(key)
             parameter("filter[title]", text)
-            for (id in ids) parameter("filter[category][in][]", id)
+            url.parameters.categories("filter[category][in][]", ids, CategoryEncoding.REPEATED)
             parameter("sorts", "-id")
             parameter("per_page", limit)
             parameter("page", query.page)
@@ -35,17 +35,12 @@ internal class NexusJsonProvider(
         val root = parseJson(body) as? JsonObject
             ?: return if ("login.php?returnto" in body || body.trim() == "Unauthenticated") login() else unexpected()
         if (root.int("code") == 401 || root.text("message")?.contains("unauthenticated", true) == true) return login()
+        if (root.failed()) return unexpected()
         val page = root.obj("data") ?: return unexpected()
         val rows = page["data"] as? JsonArray ?: return unexpected()
-        val results = rows.mapNotNull { (it as? JsonObject)?.description(query.category) }
-        if (rows.isNotEmpty() && results.isEmpty()) return unexpected()
-        val more = page.int("last_page")?.let { query.page < it }
-            ?: if ("next_page_url" in page) page.text("next_page_url") != null else rows.size >= limit
-        return ProviderResult.Success(
-            name, results, page = query.page, pageSize = page.int("per_page") ?: limit,
-            totalTorrents = page.int("total") ?: results.size, requiresResolution = true,
-            hasMoreResults = rows.isNotEmpty() && more,
-        )
+        return rows.releasePage(name, query.page, limit, page, requiresResolution = true) {
+            it.description(query.category)
+        } ?: unexpected()
     }
 
     private fun JsonObject.description(requested: Category?): TorrentDescription? {

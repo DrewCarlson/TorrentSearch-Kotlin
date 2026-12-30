@@ -44,7 +44,7 @@ internal class TrackerOptions(
     val queryKey: String? = null,
     val minimumRatio: Double? = null,
     val seedMinutes: Int? = null,
-    val shortImdb: Boolean = false,
+    val imdbFormat: ImdbFormat = ImdbFormat.FULL,
     val imdbArea: Int? = null,
     val doubanArea: Int? = null,
     val searchArea: Int = 0,
@@ -178,10 +178,7 @@ internal abstract class TrackerProvider(
     final override suspend fun search(query: TorrentQuery): ProviderResult {
         val ids = definition.idSearchMode(query)?.let(definition::supportedIds).orEmpty()
         val imdb = if (SearchParam.IMDB_ID in ids) normalizeImdbId(query.imdbId) else null
-        if (imdb != null) {
-            val value = if (options.shortImdb) imdb.removePrefix("tt") else imdb
-            return load(query, value, options.imdbArea ?: 1)
-        }
+        if (imdb != null) return load(query, options.imdbFormat.encode(imdb), options.imdbArea ?: 1)
         val douban = query.doubanId
         if (douban != null && douban > 0 && options.doubanArea != null) {
             return load(query, douban.toString(), options.doubanArea)

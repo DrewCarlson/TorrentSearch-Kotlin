@@ -27,8 +27,8 @@ internal val discoverySites = listOf(
             route = { if (latest) "/api/torrent/latest" else "/api/v2/torrent/search" },
             json = { if (latest) null else buildJsonObject { put("query", text) } },
         ) {},
-        jsonResults { root, _ ->
-            (root as? JsonObject)?.objects("torrents")?.mapNotNull { row ->
+        jsonResults { root, request ->
+            request.releases(root, "torrents") { row ->
                 release(row.text("title"), hash = row.text("infoHash")) {
                     id = row.text("_id")
                     providerCategory = row.text("category_tag_id")
@@ -48,8 +48,8 @@ internal val discoverySites = listOf(
             append("action", "suggest")
             append("q", it.text.ifEmpty { "game" })
         },
-        jsonResults { root, _ ->
-            (root as? JsonObject)?.objects("items")?.mapNotNull { row ->
+        jsonResults { root, request ->
+            request.releases(root, "items") { row ->
                 release(row.text("title"), row.text("url")) { year = row.int("year") }
             }
         },
@@ -73,9 +73,11 @@ internal val discoverySites = listOf(
             append("page", it.page.toString())
             append("output", "json")
         },
-        jsonResults { root, _ ->
-            (root as? JsonObject)?.obj("response")?.objects("docs")?.mapNotNull { row ->
-                val key = row.text("identifier") ?: return@mapNotNull null
+        jsonResults { root, request ->
+            val response = (root as? JsonObject)?.obj("response") ?: return@jsonResults null
+            request.total = response.int("numFound")
+            request.releases(response, "docs") { row ->
+                val key = row.text("identifier") ?: return@releases null
                 val path = key.encodeURLPathPart()
                 release(
                     row.text("title") ?: key, "/details/$path",
@@ -109,13 +111,11 @@ internal val discoverySites = listOf(
                     put("search_field", "title")
                     put("query", text)
                 }
-                if (category.isNotEmpty()) putJsonArray("categories") {
-                    category.split(',').forEach { add(it.toInt()) }
-                }
+                numericCategories("categories", category)
             }
         }),
-        jsonResults { root, _ ->
-            (root as? JsonObject)?.objects("hits")?.mapNotNull { row ->
+        jsonResults { root, request ->
+            request.releases(root, "hits") { row ->
                 release(row.text("title"), row.text("details"), row.text("link"), row.text("magnetUrl"), row.text("hash")) {
                     size = row.long("bytes")
                     seeds = row.int("seeders")
@@ -180,8 +180,8 @@ internal val discoverySites = listOf(
             append("size", it.limit.toString())
             append("q", it.text)
         },
-        jsonResults { root, _ ->
-            (root as? JsonObject)?.objects("torrents")?.mapNotNull { row ->
+        jsonResults { root, request ->
+            request.releases(root, "torrents") { row ->
                 release(row.text("name"), hash = row.text("infohash")) {
                     seeds = row.int("seeders")
                     leechers = row.int("leechers")
@@ -203,13 +203,12 @@ internal val discoverySites = listOf(
         },
         jsonResults { root, _ ->
             if (root !is JsonArray) return@jsonResults null
-            root.mapNotNull {
-                val row = it as? JsonObject ?: return@mapNotNull null
+            root.releases { row ->
                 release(row.text("title"), magnet = row.text("link")) {
                     size = row.long("size") ?: row.text("size")?.let(::parseSize)
                     providerCategory = row.text("category")
                 }
-            }.takeIf { root.isEmpty() || it.isNotEmpty() }
+            }
         },
         setOf(MAGNET),
         language = "bg-BG",
@@ -223,10 +222,10 @@ internal val discoverySites = listOf(
             if (!it.latest) append("q", it.text)
             if (it.page > 1) append("p", (it.page - 1).toString())
         },
-        jsonResults { root, _ ->
-            (root as? JsonObject)?.obj("data")?.objects("content")?.mapNotNull { row ->
-                val key = row.text("id")?.encodeURLPathPart() ?: return@mapNotNull null
-                val subject = row.text("name") ?: return@mapNotNull null
+        jsonResults { root, request ->
+            request.releases((root as? JsonObject)?.obj("data"), "content") { row ->
+                val key = row.text("id")?.encodeURLPathPart() ?: return@releases null
+                val subject = row.text("name") ?: return@releases null
                 val title = quotedFile.find(subject)?.groupValues?.get(1) ?: subject
                 release(title, "/collection/$key", "/api/download/$key.nzb") {
                     id = key

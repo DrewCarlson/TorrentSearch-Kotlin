@@ -11,7 +11,7 @@ internal val memberApiSites = listOf(
     member(
         "abnormal-api", "Abnormal (API)", listOf("https://api.abn.lol"),
         Endpoint("/api/Release/Search", "name", category = "categoryId") {
-            if (it.category.isNotEmpty()) it.category.split(',').forEach { id -> append("categoryId", id) }
+            categories("categoryId", it.category, CategoryEncoding.REPEATED)
             append("name", it.text)
             append("resultByPage", "100")
             append("sort", "Created")
@@ -305,7 +305,7 @@ internal val memberApiSites = listOf(
         Endpoint("/api/v3/torrents", "search", category = "cat[]", imdbKey = "imdb_id") {
             append("search", if (it.imdb) "" else it.text)
             append("page_size", "100")
-            if (it.imdb) append("imdb_id", it.text.removePrefix("tt"))
+            if (it.imdb) append("imdb_id", ImdbFormat.DIGITS.encode(it.text))
             categories("cat[]", it.category)
         },
         JsonListing(
@@ -453,7 +453,7 @@ internal val memberApiSites = listOf(
             append("q", if (it.imdb) "" else it.text)
             append("apikey", it.key)
             categories("cat", it.category)
-            if (it.imdb) append("imdbid", it.text.removePrefix("tt"))
+            if (it.imdb) append("imdbid", ImdbFormat.DIGITS.encode(it.text))
             it.tmdbId?.let { value -> append("tmdbid", value.toString()) }
             it.query.season?.let { value -> append("season", value.toString()) }
             it.query.episode?.let { value -> append("ep", value.toString()) }

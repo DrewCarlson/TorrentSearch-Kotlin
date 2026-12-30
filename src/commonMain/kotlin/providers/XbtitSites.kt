@@ -85,7 +85,7 @@ internal val xbtitSites = listOf(
             query = "search",
             filter = CategoryFilter.XBT,
             paging = Paging.XBT,
-            imdb = "search", shortImdb = true,
+            imdb = "search", imdbFormat = ImdbFormat.DIGITS,
             fields = mapOf(
                 "page" to "torrents", "options" to "0", "active" to "0",
                 "order" to "3", "by" to "2",
@@ -329,7 +329,7 @@ internal val xbtitSites = listOf(
             query = "search",
             filter = CategoryFilter.XBT,
             paging = Paging.XBT,
-            imdb = "search", shortImdb = true,
+            imdb = "search", imdbFormat = ImdbFormat.DIGITS,
             fields = mapOf(
                 "page" to "torrents", "category" to "0", "options" to "0",
                 "active" to "0", "order" to "3", "by" to "2",

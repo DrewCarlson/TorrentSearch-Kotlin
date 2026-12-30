@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.basicAuth
 import io.ktor.http.*
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import torrentsearch.DownloadType
@@ -32,7 +33,17 @@ internal class Lookup(
     val tmdbId: Int?,
 ) {
     var total: Int? = null
-    val offset: Long get() = (page - 1L) * limit
+    var sourceCount: Int? = null
+
+    inline fun releases(
+        root: JsonElement?, key: String, parse: (JsonObject) -> TorrentDescription?,
+    ): List<TorrentDescription>? {
+        val rows = (root as? JsonObject)?.get(key) as? JsonArray ?: return null
+        sourceCount = rows.size
+        return rows.releases(parse)
+    }
+
+    val offset: Long get() = pageOffset(page, limit)
     val latest: Boolean get() = text.isEmpty()
     val year: String get() = Clock.System.now().toString().take(4)
     val segment: String get() = text.encodeURLPathPart()
@@ -86,7 +97,11 @@ internal fun interface Results {
 
 internal fun jsonResults(
     read: DiscoveryProvider.(JsonElement, Lookup) -> List<TorrentDescription>?,
-) = Results { body, request -> parseJson(body)?.let { read(it, request) } }
+) = Results { body, request ->
+    val root = parseJson(body) ?: return@Results null
+    if (root is JsonObject && root.failed()) return@Results null
+    read(root, request)
+}
 
 internal fun rssResults(titleField: String = "title") = Results { body, request ->
     val channel = parseXml(body)?.child("channel") ?: return@Results null
@@ -241,12 +256,11 @@ internal class DiscoveryProvider(
             return fetchPage(query, text, area, limit)
         }
 
-        val slices = 1 + (resultsPerPage - 1) / limit
-        val serverQuery = query.copy(page = 1 + (query.page - 1) / slices)
-        val start = (query.page - 1) % slices * limit
+        val window = PageWindow(query.page, limit, resultsPerPage)
+        val serverQuery = query.copy(page = window.serverPage)
         val session = currentSession
         val cached = continuation?.takeIf {
-            start > 0 && !query.skipCache && it.session === session && it.query == serverQuery &&
+            window.start > 0 && !query.skipCache && it.session === session && it.query == serverQuery &&
                 it.created.elapsedNow() < 30.seconds
         }
         if (cached == null) continuation = null
@@ -256,12 +270,7 @@ internal class DiscoveryProvider(
         if (cached == null && !query.skipCache && items.size > limit) {
             continuation = ContinuationPage(session, serverQuery, result)
         }
-        val end = minOf(start + limit, items.size)
-        return ProviderResult.Success(
-            name, items.subList(minOf(start, end), end), page = query.page, pageSize = limit,
-            totalTorrents = result.totalTorrents, requiresResolution = result.requiresResolution,
-            hasMoreResults = end < items.size || result.hasMoreResults,
-        )
+        return window.slice(result)
     }
 
     private class ContinuationPage(
@@ -330,7 +339,7 @@ internal class DiscoveryProvider(
             .distinctBy { it.hash ?: it.id ?: it.preferredDownloadUrl() ?: it.infoUrl }
             .take(limit)
             .toList()
-        val more = request.total?.let { query.page.toLong() * limit < it } ?: (items.size >= limit)
+        val more = hasNextPage(query.page, limit, request.sourceCount ?: items.size, request.total)
         return ProviderResult.Success(
             name, distinct, page = query.page, pageSize = limit, totalTorrents = request.total ?: distinct.size,
             requiresResolution = detail != null, hasMoreResults = endpoint.page != null && more,

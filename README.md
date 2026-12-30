@@ -327,6 +327,39 @@ An optional [`TorrentProviderCache`](src/commonMain/kotlin/TorrentProviderCache.
 can be provided to `TorrentSearch` to cache search results. Nothing is cached without it, and `skipCache = true`
 ignores it for a single search.
 
+## Offline catalog reconciliation
+
+The [catalog snapshot](src/jvmTest/resources/prowlarr.tsv) records 663 rows from the
+[v11 definitions](https://github.com/Prowlarr/Indexers/tree/84efb4528e4121d43a692200a43c6be836dd8376/definitions/v11)
+and [native providers and presets](https://github.com/Prowlarr/Prowlarr/tree/c7e320583bcf035dc2ab5ea4456dd14e7d6deea9/src/NzbDrone.Core/Indexers/Definitions).
+Run the [catalog tests](src/jvmTest/kotlin/CatalogReconciliationTest.kt) with cached Gradle dependencies.
+
+```sh
+./gradlew --offline jvmTest --tests '*CatalogReconciliationTest' --rerun
+```
+
+The tests match upstream keys to 638 non-sample routes, verify shared login options
+and separate HTML/API routes, and check the protocol for every match. Four generic
+connectors and two local services have no built-in route. Mock requests exercise
+titles, media IDs, category filters, latest listings and pagination. The checks use
+dummy credentials and never contact trackers.
+
+To also compare the snapshot with local source trees, set either or both paths.
+Use `--rerun` after changing those trees so Gradle runs the comparison again.
+
+```sh
+export PROWLARR_V11=/path/to/Indexers/definitions/v11
+export PROWLARR_DEFINITIONS=/path/to/Prowlarr/src/NzbDrone.Core/Indexers/Definitions
+./gradlew --offline jvmTest --tests '*CatalogReconciliationTest' --rerun
+```
+
+The comparison reads top-level YAML IDs, active C# provider filenames and literal
+preset names. It reports added, removed and duplicate keys. Review upstream format
+changes and site behavior separately. When updating the baseline, review each changed
+row, update the pinned revisions and counts, and add fixtures for changed requests
+or responses. Keep the snapshot independent of the registry so a missing route fails
+the check.
+
 ## Web Demo
 
 The [`web`](web) demo helps with debugging the api and provider implementations, it can be run with

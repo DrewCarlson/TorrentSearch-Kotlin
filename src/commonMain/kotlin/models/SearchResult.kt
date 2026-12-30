@@ -176,6 +176,7 @@ public class SearchResult internal constructor(
     }
 
     private fun hasNextResultSync(): Boolean? {
+        if (query.page == Int.MAX_VALUE) return false
         return if (isCompleted()) {
             results.asSequence()
                 .filterIsInstance<ProviderResult.Success>()
@@ -201,7 +202,7 @@ public class SearchResult internal constructor(
             .map(ProviderResult::providerName)
             .toSet()
 
-        if (nextProviders.isEmpty()) {
+        if (query.page == Int.MAX_VALUE || nextProviders.isEmpty()) {
             return null
         }
 

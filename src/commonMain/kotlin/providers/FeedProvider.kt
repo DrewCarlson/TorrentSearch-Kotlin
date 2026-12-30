@@ -40,18 +40,18 @@ internal class FeedProvider(
         if (body == null) return error!!
         val root = parseJson(body)
         val obj = root as? JsonObject
+        if (obj?.failed() == true) return unexpected()
         val data = when (feed) {
             Feed.THX -> obj?.get("data")
             Feed.THX_ITEMS -> obj?.get("items")
             else -> root
         } as? JsonArray ?: return unexpected()
-        val items = data.mapNotNull { (it as? JsonObject)?.description(query.category) }
-        if (items.isEmpty() && data.isNotEmpty()) return unexpected()
+        val items = data.releases { it.description(query.category) } ?: return unexpected()
         val total = obj?.int("total") ?: obj?.int("recordsFiltered")
         return ProviderResult.Success(
             name, items, page = query.page, pageSize = resultsPerPage, totalTorrents = total ?: items.size,
             requiresResolution = capabilities.requiresResolution,
-            hasMoreResults = total?.let { query.page.toLong() * resultsPerPage < it } ?: (data.size >= resultsPerPage),
+            hasMoreResults = hasNextPage(query.page, resultsPerPage, data.size, total),
         )
     }
 
@@ -119,7 +119,7 @@ internal class FeedProvider(
             )
         }
         if (rows.isNotEmpty() && items.isEmpty()) return unexpected()
-        return ProviderResult.Success(name, items, page = query.page, pageSize = 100, hasMoreResults = rows.size >= 100)
+        return ProviderResult.Success(name, items, page = query.page, pageSize = 100, hasMoreResults = hasNextPage(query.page, 100, rows.size))
     }
 
     override suspend fun resolve(torrents: List<TorrentDescription>): ResolveResult {

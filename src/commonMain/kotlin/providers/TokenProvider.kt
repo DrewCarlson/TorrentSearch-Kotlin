@@ -68,7 +68,7 @@ internal class TokenProvider(
                 parameter("itemsPerPage", limit)
                 parameter("sort", "torrent.createdAt")
                 parameter("direction", "desc")
-                ids.forEach { parameter("categories[]", it) }
+                url.parameters.categories("categories[]", ids, CategoryEncoding.REPEATED)
                 if (imdb != null) parameter("imdbId", imdb)
                 else if (text.isNotEmpty()) parameter("search", if (query.season == null) text else query.content)
                 query.season?.let { parameter("season", it) }
@@ -104,13 +104,11 @@ internal class TokenProvider(
         if (body == null) return error!!
         val root = parseJson(body)
         val page = root as? JsonObject
+        if (page?.failed() == true) return unexpected()
         val rows = (if (speed) root else page?.get("data")) as? JsonArray ?: return unexpected()
-        val items = rows.mapNotNull { (it as? JsonObject)?.description(query.category) }
-        if (rows.isNotEmpty() && items.isEmpty()) return unexpected()
-        return ProviderResult.Success(
-            name, items, page = query.page, pageSize = limit, totalTorrents = page?.int("total") ?: items.size,
-            hasMoreResults = page?.int("last_page")?.let { it > query.page } ?: (rows.size >= limit),
-        )
+        return rows.releasePage(name, query.page, limit, page) {
+            it.description(query.category)
+        } ?: unexpected()
     }
 
     private fun JsonObject.description(requested: Category?): TorrentDescription? {

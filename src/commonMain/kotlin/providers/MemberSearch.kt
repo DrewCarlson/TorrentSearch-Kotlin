@@ -30,15 +30,6 @@ internal val cookieAccount = MemberAuth()
 internal val visitorAccount = MemberAuth(hashOnly = true, visitorPage = "/addon.php?r=document/view&page=visitor-test")
 internal val passwordLogin = LoginForm(null)
 
-internal fun ParametersBuilder.categories(key: String, ids: String) {
-    if (ids.isBlank()) return
-    when {
-        key.endsWith("[]") -> ids.split(',').forEach { append(key, it) }
-        key.endsWith("#") -> ids.split(',').forEach { append(key.dropLast(1) + it, "1") }
-        else -> append(key, ids)
-    }
-}
-
 internal fun memberSearch(
     path: String = "/browse.php",
     query: String = "search",
@@ -50,6 +41,7 @@ internal fun memberSearch(
     imdb: Boolean = false,
     imdbFields: Map<String, String> = emptyMap(),
     imdbKey: String? = null,
+    imdbFormat: ImdbFormat = ImdbFormat.FULL,
     page: String? = null,
     zeroBased: Boolean = false,
     cookie: String? = null,
@@ -57,20 +49,14 @@ internal fun memberSearch(
     path, query, category, page, fixedPageSize = page != null, charset = charset, referer = referer,
     post = post, imdbKey = if (imdb) imdbKey ?: query else null, cookie = cookie,
 ) { request ->
-    if (request.imdb && imdbKey != null) {
-        append(imdbKey, if (imdbKey == "imdb") request.text.removePrefix("tt") else request.text)
-    } else append(query, request.text)
+    if (request.imdb) append(imdbKey ?: query, imdbFormat.encode(request.text))
+    else append(query, request.text)
     if (category != null) categories(category, request.category)
     fields.forEach { (key, value) -> append(key, value) }
     if (request.imdb) imdbFields.forEach { (key, value) ->
         if (value.isEmpty()) remove(key) else set(key, value)
     }
     if (page != null) append(page, (if (zeroBased) request.page - 1 else request.page).toString())
-}
-
-internal inline fun JsonArray.releases(parse: (JsonObject) -> TorrentDescription?): List<TorrentDescription>? {
-    val results = mapNotNull { if (it is JsonObject) parse(it) else null }
-    return results.takeIf { isEmpty() || it.isNotEmpty() }
 }
 
 internal class JsonListing(
@@ -93,8 +79,10 @@ internal class JsonListing(
 ) : Results {
     override fun DiscoveryProvider.parse(body: String, request: Lookup): List<TorrentDescription>? {
         val root = parseJson(body) ?: return null
+        if (root is JsonObject && root.failed()) return null
         val array = if (rows.isEmpty()) root as? JsonArray else (root as? JsonObject)?.get(rows) as? JsonArray
         if (array == null) return null
+        request.sourceCount = array.size
         return array.releases { row ->
             val id = row.text("id") ?: row.text("fid")
             val urls = links?.invoke(request, row, id?.encodeURLPathPart().orEmpty())

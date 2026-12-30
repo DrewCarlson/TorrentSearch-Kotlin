@@ -57,9 +57,9 @@ internal class GazelleProvider(
             if (api.auth == ApiAuth.QUERY) parameter("apikey", apiKey)
             if (endpoint) {
                 parameter("limit", pageSize(query.limit))
-                if (ids.isNotEmpty()) parameter("filter_cat", ids.joinToString(","))
+                url.parameters.categories("filter_cat", ids, CategoryEncoding.CSV)
             } else if (options.filter) {
-                ids.forEach { parameter("filter_cat[$it]", 1) }
+                url.parameters.categories("filter_cat", ids, CategoryEncoding.BRACKETS)
             }
             val tmdb = query.tmdbId?.takeIf { it > 0 && api.tmdb }
             if (tmdb != null && !endpoint) parameter("tmdb", tmdb)
@@ -89,7 +89,7 @@ internal class GazelleProvider(
         return ProviderResult.Success(
             name, if (options.filter || ids.isEmpty()) items else items.filter { it.providerCategory?.toIntOrNull() in ids },
             page = query.page, pageSize = limit,
-            hasMoreResults = response.int("pages")?.let { query.page < it } ?: (rows.size >= limit),
+            hasMoreResults = hasNextPage(query.page, limit, rows.size, lastPage = response.int("pages")),
         )
     }
 

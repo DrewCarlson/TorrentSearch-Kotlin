@@ -131,7 +131,7 @@ private class Unit3dProvider(
                 needsText -> return invalidQuery()
                 options.ids && (query.tmdbId ?: 0) > 0 -> put(SearchParam.TMDB_ID, query.tmdbId.toString())
                 options.tvdb && (query.tvdbId ?: 0) > 0 -> put(SearchParam.TVDB_ID, query.tvdbId.toString())
-                options.ids && imdb != null -> put(SearchParam.IMDB_ID, imdb.removePrefix("tt"))
+                options.ids && imdb != null -> put(SearchParam.IMDB_ID, ImdbFormat.DIGITS.encode(imdb))
                 text != null -> put(SearchParam.QUERY, text)
                 else -> return invalidQuery()
             }
@@ -160,7 +160,7 @@ private class Unit3dProvider(
             headers[HttpHeaders.Accept] = "application/json"
             if (useBearerToken) bearerAuth(key) else parameter("api_token", key)
             params.forEach { (field, value) -> parameter(searchParams.getValue(field), value) }
-            if (options.filterCategories) ids[query.category].orEmpty().forEach { parameter("categories[]", it) }
+            if (options.filterCategories) url.parameters.categories("categories[]", ids[query.category].orEmpty(), CategoryEncoding.REPEATED)
             query.year?.let {
                 parameter("startYear", it)
                 parameter("endYear", it)
@@ -172,25 +172,11 @@ private class Unit3dProvider(
         }
         if (body == null) return error!!
         val document = parseJson(body) as? JsonObject ?: return unexpected()
+        if (document.failed()) return unexpected()
         val rows = document["data"] as? JsonArray ?: return unexpected()
-        val results = rows.mapNotNull { (it as? JsonObject)?.toDescription(query.category) }
-        if (rows.isNotEmpty() && results.isEmpty()) return unexpected()
-        val meta = document.obj("meta")
-        val last = meta?.int("last_page")
-        val links = document.obj("links")
-        val more = when {
-            last != null -> query.page < last
-            links != null && "next" in links -> links.text("next") != null
-            else -> rows.size >= limit
-        }
-        return ProviderResult.Success(
-            providerName = name,
-            torrents = results,
-            page = query.page,
-            pageSize = meta?.int("per_page") ?: limit,
-            totalTorrents = meta?.int("total") ?: results.size,
-            hasMoreResults = rows.isNotEmpty() && more,
-        )
+        return rows.releasePage(name, query.page, limit, document.obj("meta"), links = document.obj("links")) {
+            it.toDescription(query.category)
+        } ?: unexpected()
     }
 
     private fun unexpected() = ProviderResult.Error.UnexpectedPage(name, "$name didn't return a torrent list")
