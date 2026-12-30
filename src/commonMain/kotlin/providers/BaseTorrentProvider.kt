@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
+import ktsoup.KtSoupParser
 import torrentsearch.ChallengeRequest
 import torrentsearch.ProviderAccess
 import torrentsearch.TorrentProvider
@@ -351,13 +352,12 @@ public abstract class BaseTorrentProvider(
                 pacer.await(capabilities.minimumDelay)
                 if (scoped) request.headers.remove(HttpHeaders.Cookie)
             }
-            if (scoped) session.prepare(request)
+            val sent = if (scoped) session.prepare(request) else emptyList()
             check(session === account.value) { "Session changed before sending" }
             val page = client.prepareRequest(request).execute { response ->
-                if (scoped) session.receive(response)
                 val target = response.redirectTarget()
-                when {
-                    target == null -> readPage(response)
+                val result = when {
+                    target == null -> readPage(response, signedIn = sent.isNotEmpty())
 
                     target.isLoginPage(loginPagePath) ->
                         ProviderPage(ProviderResult.Error.LoginRefused(name, "$name requires a new login"))
@@ -371,17 +371,38 @@ public abstract class BaseTorrentProvider(
                         null
                     }
                 }
+                if (result?.error is ProviderResult.Error.LoginRefused) {
+                    session.invalidateLogin(sent)
+                } else if (scoped) {
+                    session.receive(response, sent)
+                }
+                result
             }
             if (page != null) return page
             redirects++
         }
     }
 
-    private suspend fun readPage(response: HttpResponse, localRedirect: Boolean = false): ProviderPage {
+    private fun String.hasLoginForm(): Boolean {
+        if (!contains("password", true) && !contains("takelogin", true)) return false
+        return KtSoupParser.parse(this).use {
+            it.querySelector("input[type=password], form[action*=takelogin]") != null
+        }
+    }
+
+    private suspend fun readPage(
+        response: HttpResponse,
+        localRedirect: Boolean = false,
+        signedIn: Boolean = false,
+    ): ProviderPage {
         val body = readBody(response)
             ?: return ProviderPage(ProviderResult.Error.UnexpectedPage(name, "The answer of $name is too large"))
-        val error = findError(response.status, response.headers, body) ?: return ProviderPage(body)
-        return ProviderPage(error, response.request.url.toString(), localRedirect)
+        val error = findError(response.status, response.headers, body)
+        if (error != null) return ProviderPage(error, response.request.url.toString(), localRedirect)
+        if (signedIn && body.hasLoginForm()) {
+            return ProviderPage(ProviderResult.Error.LoginRefused(name, "$name requires a new login"))
+        }
+        return ProviderPage(body)
     }
 
     private suspend fun readBody(response: HttpResponse): String? {

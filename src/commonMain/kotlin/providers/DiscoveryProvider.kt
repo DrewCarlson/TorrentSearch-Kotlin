@@ -536,26 +536,10 @@ internal class DiscoveryProvider(
                         ProviderResult.Error.InvalidQueryError(name, "Tracker thanks require opt-in")
                 }
                 val id = details.parameters["id"]?.toLongOrNull() ?: return@resolveDownloads null to unexpected()
-                val thanks = if (detail.comment) {
-                    val text = config.trackerThanksComment?.takeIf { it.isNotBlank() }
-                        ?: return@resolveDownloads null to
-                            ProviderResult.Error.InvalidQueryError(name, "Missing thanks comment")
-                    httpPostForm(
-                        client,
-                        parameters {
-                            append("action", "add")
-                            append("tid", id.toString())
-                            append("text", text)
-                            append("submit", "Opslaan")
-                        },
-                    ) { url.takeFrom(baseUrl + detail.thanksPath) }
-                } else {
-                    httpGet(client) {
-                        url.takeFrom(baseUrl + detail.thanksPath)
-                        url.parameters.append("id", id.toString())
-                    }
+                val failure = currentSession.thanks.sendOnce(id.toString()) {
+                    acknowledge(id, detail.thanksPath, detail.comment)
                 }
-                thanks.error?.let { return@resolveDownloads null to it }
+                if (failure != null) return@resolveDownloads null to failure
             }
             val body = httpGet(client) {
                 if (detail.target != null) {
@@ -626,4 +610,26 @@ internal class DiscoveryProvider(
             }.build()
             resolved to null
         }
+
+    private suspend fun acknowledge(id: Long, path: String, comment: Boolean): ProviderResult.Error? {
+        val reply = if (comment) {
+            val text = config.trackerThanksComment?.takeIf { it.isNotBlank() }
+                ?: return ProviderResult.Error.InvalidQueryError(name, "Missing thanks comment")
+            httpPostForm(
+                client,
+                parameters {
+                    append("action", "add")
+                    append("tid", id.toString())
+                    append("text", text)
+                    append("submit", "Opslaan")
+                },
+            ) { url.takeFrom(baseUrl + path) }
+        } else {
+            httpGet(client) {
+                url.takeFrom(baseUrl + path)
+                url.parameters.append("id", id.toString())
+            }
+        }
+        return reply.error
+    }
 }

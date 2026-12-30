@@ -79,10 +79,7 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
             error.httpStatusCode?.value in 302..303
         if (error != null && !redirected) return@withLock error
         if (body != null && ("-ERROR-" in body || body.contains("bad credentials", true))) return@withLock refused()
-        val cookies = account.cookiesFor(Url(baseUrl + searchPath))
-        if (cookies.isEmpty()) return@withLock refused()
-        account.formCookies = cookies
-        null
+        if (account.confirmLogin(Url(baseUrl + searchPath))) null else refused()
     }
 }
 

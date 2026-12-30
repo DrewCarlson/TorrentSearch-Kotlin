@@ -21,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import torrentsearch.internal.forEachEntry
 import torrentsearch.internal.takeIfWebAddress
+import torrentsearch.models.ProviderResult
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeMark
@@ -35,37 +36,59 @@ internal class ProviderSession(
 ) {
     val loginLock = Mutex()
     val challengeLock = Mutex()
+    val thanks by lazy { TrackerThanks() }
 
     @Volatile var formCookies: List<Cookie> = emptyList()
+        private set
 
     @Volatile private var received: List<Cookie> = emptyList()
     val tokens = TokenSession()
-    private val jar = AcceptAllCookiesStorage()
+    private val cookieLock = Mutex()
 
-    suspend fun cookiesFor(url: Url): List<Cookie> = jar.get(url)
+    @Volatile private var jar = AcceptAllCookiesStorage()
+
+    suspend fun confirmLogin(url: Url): Boolean = cookieLock.withLock {
+        formCookies = jar.get(url)
+        formCookies.isNotEmpty()
+    }
+
+    suspend fun invalidateLogin(sent: List<Cookie>) {
+        if (sent.isEmpty()) return
+        cookieLock.withLock {
+            if (sent !== formCookies) return
+            formCookies = emptyList()
+            jar.close()
+            jar = AcceptAllCookiesStorage()
+        }
+    }
 
     fun downloadCookies(url: Url): String {
         if (cookies.isNotEmpty()) return cookies.joinToString("; ")
         return formCookies.filter { it.matches(url) }.joinToString("; ", transform = ::renderCookieHeader)
     }
 
-    suspend fun prepare(request: HttpRequestBuilder) {
+    suspend fun prepare(request: HttpRequestBuilder): List<Cookie> = cookieLock.withLock {
         val url = request.url.build()
         for (header in request.headers.getAll(HttpHeaders.Cookie).orEmpty()) {
             parseClientCookiesHeader(header).forEachEntry { name, value ->
                 jar.addCookie(url, Cookie(name, value, CookieEncoding.RAW, path = "/"))
             }
         }
-        val header = cookiesFor(url).joinToString("; ", transform = ::renderCookieHeader)
+        val header = jar.get(url).joinToString("; ", transform = ::renderCookieHeader)
         if (header.isNotEmpty()) request.headers[HttpHeaders.Cookie] = header
+        formCookies
     }
 
-    suspend fun receive(response: HttpResponse) {
+    suspend fun receive(response: HttpResponse, sent: List<Cookie>) {
         if (response.headers[HttpHeaders.SetCookie] == null) return
-        val url = response.request.url
-        for (cookie in response.setCookie()) jar.addCookie(url, cookie)
-        received = jar.get(url)
-        if (formCookies.isNotEmpty()) formCookies = received
+        cookieLock.withLock {
+            // A delayed response must not overwrite a newer session.
+            if (sent !== formCookies) return
+            val url = response.request.url
+            for (cookie in response.setCookie()) jar.addCookie(url, cookie)
+            received = jar.get(url)
+            if (sent.isNotEmpty() && sent != received) formCookies = received
+        }
     }
 
     fun close() = jar.close()
@@ -86,6 +109,20 @@ internal class ProviderSession(
         for (cookie in formCookies) hide(cookie.value)
         for (cookie in received) hide(cookie.value)
         return result
+    }
+}
+
+// A details page can refuse a session after the tracker has already accepted the comment.
+internal class TrackerThanks {
+    private val lock = Mutex()
+    private val accepted = linkedSetOf<String>()
+
+    suspend fun sendOnce(id: String, send: suspend () -> ProviderResult.Error?): ProviderResult.Error? = lock.withLock {
+        if (id in accepted) return@withLock null
+        send()?.let { return@withLock it }
+        if (accepted.size == 128) accepted.remove(accepted.first())
+        accepted.add(id)
+        null
     }
 }
 

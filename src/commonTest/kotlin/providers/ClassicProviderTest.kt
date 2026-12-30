@@ -120,6 +120,40 @@ class ClassicProviderTest {
     }
 
     @Test
+    fun expiredListingSessionDoesNotRepeatThanks() = runTest {
+        var logins = 0
+        val server = TestServer { request ->
+            when (request.url.encodedPath) {
+                "/login.php" -> respond("""<form action="takelogin.php"></form>""")
+
+                "/takelogin.php" -> {
+                    logins++
+                    respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=$logins; Path=/"))
+                }
+
+                "/browse.php" -> respond(row)
+
+                "/takethanks.php" -> respond("ok")
+
+                else -> if (request.headers[HttpHeaders.Cookie] == "sid=2") {
+                    respond(row)
+                } else {
+                    respond("<form><input type=password></form>")
+                }
+            }
+        }
+        val definition = site(form = LoginForm(), thanks = Thanks.TORRENT)
+        val config = ProviderConfig(ProviderCredentials(username = "me", password = "pw"), allowTrackerThanks = true)
+        val provider = definition.create(server.client, config)
+        val item = provider.latest().success().torrents.single()
+        val failure = assertIs<ResolveResult.Error.ProviderError>(provider.resolve(listOf(item, item)))
+        assertIs<ProviderResult.Error.LoginRefused>(failure.error)
+        assertIs<ResolveResult.Success>(provider.resolve(listOf(item)))
+        assertEquals(1, server.urls.count { it.encodedPath == "/takethanks.php" })
+        assertEquals(2, logins)
+    }
+
+    @Test
     fun malformedAndForeignLinksAreNotDownloadable() = runTest {
         val server = serverWith(row.replace("download.php", "https://other.example/download.php"))
         assertIs<ProviderResult.Error.UnexpectedPage>(site().create(server.client, cookie).latest())

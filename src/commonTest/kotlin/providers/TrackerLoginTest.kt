@@ -7,19 +7,24 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.http.parseQueryString
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import torrentsearch.DownloadType
 import torrentsearch.TestServer
 import torrentsearch.models.ProviderConfig
 import torrentsearch.models.ProviderCredentials
 import torrentsearch.models.ProviderResult
+import torrentsearch.models.ResolveResult
 import torrentsearch.models.TorrentDescription
 import torrentsearch.serverWith
 import torrentsearch.success
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -32,7 +37,7 @@ class TrackerLoginTest {
         "Test",
         listOf("https://test.example"),
         emptyMap(),
-        TrackerOptions(login = LoginForm()),
+        TrackerOptions(login = LoginForm(), resolveDetails = true),
     )
 
     @Test
@@ -152,6 +157,168 @@ class TrackerLoginTest {
         provider.latest().success()
         assertEquals(2, logins)
         assertEquals("sid=session2", server.requests.last().headers[HttpHeaders.Cookie])
+    }
+
+    private fun ResolveResult.assertLoginRefused() {
+        assertIs<ProviderResult.Error.LoginRefused>(assertIs<ResolveResult.Error.ProviderError>(this).error)
+    }
+
+    @Test
+    fun expiredFormSessionSignsInOnTheNextResolve() = runTest {
+        for (status in listOf(HttpStatusCode.Found, HttpStatusCode.Unauthorized, HttpStatusCode.OK)) {
+            var logins = 0
+            val server = TestServer { request ->
+                when (request.url.encodedPath) {
+                    "/login.php" -> respond("""<form action="takelogin.php"></form>""")
+
+                    "/takelogin.php" -> {
+                        logins++
+                        respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=session$logins; Path=/"))
+                    }
+
+                    "/torrents.php" -> respond(listing)
+
+                    "/details.php" -> when {
+                        request.headers[HttpHeaders.Cookie] == "sid=session2" -> respond(download)
+
+                        status == HttpStatusCode.OK -> respond("""<form><input type="password"></form>""")
+
+                        status == HttpStatusCode.Found -> respond(
+                            "",
+                            status,
+                            headersOf(HttpHeaders.Location, "/login.php?returnto=%2Fdetails.php%3Fid%3D1"),
+                        )
+
+                        else -> respond("", status)
+                    }
+
+                    else -> error("Unexpected request")
+                }
+            }
+            val provider = site.create(server.client, credentials)
+            val items = provider.latest().success().torrents
+            assertFalse(items.single().isResolved)
+            provider.resolve(items).assertLoginRefused()
+            assertEquals(1, logins)
+            assertEquals("sid=session1", server.requests.last().headers[HttpHeaders.Cookie])
+            val resolved = provider.resolve(items).torrents.single()
+            assertEquals("https://test.example/download.php?id=1", resolved.torrentUrl)
+            assertEquals(2, logins)
+            assertEquals(2, server.urls.count { it.encodedPath == "/details.php" })
+        }
+    }
+
+    private val listing = """<table class="torrents"><tr><td><a href="details.php?id=1">Example</a></td></tr></table>"""
+    private val download = """<a href="download.php?id=1">Download</a>"""
+
+    @Test
+    fun lateRefusalCannotReplaceANewerSession() = runTest {
+        checkLateRefusal(rotate = false)
+        checkLateRefusal(rotate = true)
+    }
+
+    private suspend fun CoroutineScope.checkLateRefusal(rotate: Boolean) {
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        var logins = 0
+        val server = TestServer { request ->
+            when (request.url.encodedPath) {
+                "/login.php" -> respond("""<form action="takelogin.php"></form>""")
+
+                "/takelogin.php" -> {
+                    logins++
+                    respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=session$logins; Path=/"))
+                }
+
+                "/torrents.php" -> respond(listing)
+
+                else -> when {
+                    started.complete(Unit) -> {
+                        finish.await()
+                        respond("", HttpStatusCode.Unauthorized, headersOf(HttpHeaders.SetCookie, "sid=stale; Path=/"))
+                    }
+
+                    request.headers[HttpHeaders.Cookie] == "sid=session2" -> respond(download)
+
+                    rotate -> respond(download, headers = headersOf(HttpHeaders.SetCookie, "sid=session2; Path=/"))
+
+                    else -> respond("", HttpStatusCode.Unauthorized)
+                }
+            }
+        }
+        val provider = site.create(server.client, credentials)
+        val items = provider.latest().success().torrents
+        val late = async { provider.resolve(items) }
+        started.await()
+        try {
+            if (!rotate) provider.resolve(items).assertLoginRefused()
+            assertIs<ResolveResult.Success>(provider.resolve(items))
+        } finally {
+            finish.complete(Unit)
+        }
+        late.await().assertLoginRefused()
+        assertIs<ResolveResult.Success>(provider.resolve(items))
+        assertEquals(if (rotate) 1 else 2, logins)
+        assertEquals("sid=session2", server.requests.last().headers[HttpHeaders.Cookie])
+    }
+
+    @Test
+    fun discoveryRecognizesLoginFormsBeforeExtractingFilesOrVariants() = runTest {
+        val comment = Detail(thanksPath = "/comment.php", comment = true, selector = "a")
+        val variants = Detail(variants = { listOf(DownloadVariant("1", "/download.php?id=1")) })
+        for (detail in listOf(comment, variants)) {
+            val definition = discovery(
+                "test",
+                "Test",
+                listOf("https://test.example"),
+                wordpress(),
+                WebListing("article", "a"),
+                setOf(DownloadType.TORRENT_FILE),
+                detail = detail,
+                login = LoginForm(),
+            )
+            var logins = 0
+            val server = TestServer { request ->
+                when (request.url.encodedPath) {
+                    "/login.php" -> respond("""<form action="takelogin.php"></form>""")
+
+                    "/takelogin.php" -> {
+                        logins++
+                        respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=$logins; Path=/"))
+                    }
+
+                    "/comment.php" -> respond("ok")
+
+                    else -> if (logins == 1) respond("<form><input type=password></form>") else respond(download)
+                }
+            }
+            val config =
+                ProviderConfig(credentials.credentials, allowTrackerThanks = true, trackerThanksComment = "Thanks")
+            val provider = definition.create(server.client, config)
+            provider.resolve(listOf(release, release)).assertLoginRefused()
+            assertIs<ResolveResult.Success>(provider.resolve(listOf(release)))
+            assertEquals(2, logins)
+            assertEquals(if (detail === comment) 1 else 0, server.urls.count { it.encodedPath == "/comment.php" })
+            assertEquals(2, server.urls.count { it.encodedPath == "/details.php" })
+        }
+    }
+
+    private val release = TorrentDescription("test", "Example") {
+        id = "1"
+        infoUrl = "https://test.example/details.php?id=1"
+    }
+
+    @Test
+    fun wrongPasswordStopsResolutionAfterOneAttempt() = runTest {
+        val server = TestServer { request ->
+            if (request.method == HttpMethod.Post) {
+                respond("bad credentials")
+            } else {
+                respond("""<form action="takelogin.php"></form>""")
+            }
+        }
+        site.create(server.client, credentials).resolve(listOf(release, release)).assertLoginRefused()
+        assertEquals(listOf(HttpMethod.Get, HttpMethod.Post), server.requests.map { it.method })
     }
 
     @Test

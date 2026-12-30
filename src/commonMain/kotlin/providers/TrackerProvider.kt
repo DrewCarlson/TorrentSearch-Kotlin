@@ -232,8 +232,9 @@ internal abstract class TrackerProvider(
         if (query.page < 1) return invalid()
         requireCategory(query.category)?.let { return it }
         val session = currentSession
+        val cookies = session.formCookies
         val result = fetch(query, text, area ?: options.searchArea, ids[query.category].orEmpty())
-        if (result is ProviderResult.Error.LoginRefused) session.formCookies = emptyList()
+        if (result is ProviderResult.Error.LoginRefused) session.invalidateLogin(cookies)
         return result
     }
 

@@ -239,7 +239,8 @@ internal class ListingProvider(
             authenticate()?.let { return@resolveDownloads null to it }
             if (route.csrf && config.credentials.csrfToken.isNullOrBlank()) return@resolveDownloads null to login()
             if (listing.thanks != null) {
-                acknowledge(details, id, listing.thanks)?.let { return@resolveDownloads null to it }
+                val failure = currentSession.thanks.sendOnce(id) { acknowledge(details, id, listing.thanks) }
+                if (failure != null) return@resolveDownloads null to failure
             }
             val target = if (listing.thanks == Thanks.CHECK) {
                 Url("$baseUrl/index.php?page=downloadcheck&id=" + id.encodeURLParameter())
