@@ -60,13 +60,13 @@ private fun KtSoupElement.field(selector: String): KtSoupElement? {
     return querySelectorAll("[title]").firstOrNull { it.attr("title") == label }
 }
 
-private fun KtSoupElement.value(selector: String?): String? {
+internal fun KtSoupElement.value(selector: String?): String? {
     val element = field(selector ?: return null) ?: return null
     return element.attr("data-ts_text") ?: element.attr("data-sort-value") ?: element.attr("data-tor-date")
         ?: element.attr("datetime") ?: element.attr("data-time") ?: element.textContent().trim()
 }
 
-private fun KtSoupElement.count(selector: String?): Int? {
+internal fun KtSoupElement.count(selector: String?): Int? {
     val raw = value(selector) ?: return null
     return parseCount(raw) ?: number.find(raw.replace(",", ""))?.value?.toIntOrNull()
 }
@@ -241,4 +241,4 @@ internal class ListingProvider(
     }
 }
 
-private val emptyListings = listOf("ничего не найдено", "нет результатов", "Keine Treffer", "no matches found")
+internal val emptyListings = listOf("ничего не найдено", "нет результатов", "Keine Treffer", "no matches found")

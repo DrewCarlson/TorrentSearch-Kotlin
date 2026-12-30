@@ -1,7 +1,11 @@
 package torrentsearch.providers
 
 import io.ktor.client.HttpClient
+import io.ktor.client.request.basicAuth
 import io.ktor.client.request.bearerAuth
+import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
+import kotlin.io.encoding.Base64
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.takeFrom
@@ -59,6 +63,7 @@ public fun znab(
 internal enum class KeyLocation { QUERY, HEADER, BEARER, NONE }
 
 internal class ZnabOptions(
+    val basic: Boolean = false,
     val key: KeyLocation = KeyLocation.QUERY,
     val feeds: Map<Category, String> = emptyMap(),
     val json: Boolean = false,
@@ -127,6 +132,10 @@ internal fun znabDefinition(
         searchPath = path,
         searchParams = params,
         categories = mapping,
+        requiredCredentials = buildSet {
+            if (requiresApiKey) add(CredentialField.API_KEY)
+            if (options.basic) addAll(accountFields)
+        },
         resultsPerPage = pageSize,
         capabilities = ProviderCapabilities(
             searchParams = params.keys + setOf(
@@ -154,6 +163,16 @@ internal class ZnabProvider(
     private val showImdb: Boolean,
 ) : SiteProvider(definition, enabled, config) {
     override val baseUrl = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath)
+
+    override fun downloadRequest(torrent: TorrentDescription): DownloadRequest? {
+        val file = super.downloadRequest(torrent) ?: return null
+        if (!options.basic) return file
+        val url = Url(baseUrl).localLink(file.url) ?: return null
+        val user = username ?: return null
+        val secret = password ?: return null
+        val token = Base64.encode("$user:$secret".encodeToByteArray())
+        return DownloadRequest(url.toString(), mapOf(HttpHeaders.Authorization to "Basic $token"))
+    }
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         requireCategory(query.category)?.let { return it }
@@ -236,7 +255,13 @@ internal class ZnabProvider(
         val pageSize = pageSize(limit)
         val offset = (page - 1L) * pageSize
         if (offset > Int.MAX_VALUE - pageSize) return ProviderResult.Error.InvalidQueryError(name, "Page is too large")
+        val user = username
+        val secret = password
+        if (options.basic && (user.isNullOrBlank() || secret.isNullOrEmpty())) {
+            return ProviderResult.Error.LoginRefused(name, "$name requires an account")
+        }
         val (body, error) = httpGet(httpClient) {
+            if (options.basic) basicAuth(user!!, secret!!)
             url.takeFrom(baseUrl + (options.feeds[category] ?: searchPath))
             if (options.feeds.isNotEmpty()) {
                 parameters["q"]?.let { parameter("q", it) }
