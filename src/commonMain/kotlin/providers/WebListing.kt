@@ -51,6 +51,7 @@ internal class WebListing(
     private val title: String,
     private val info: String = title,
     private val file: String? = null,
+    private val download: ((KtSoupElement, String?) -> String?)? = null,
     private val mode: WebLink = WebLink.DIRECT,
     private val stats: ListingStats = ListingStats(null, null, null),
     private val latestStats: ListingStats = stats,
@@ -90,7 +91,7 @@ internal class WebListing(
             it.querySelector(title) != null
         }?.attr("href") else item.href(info) ?: second?.href(info)
         val direct = file?.let { item.href(it) }
-        val download = when (mode) {
+        val download = download?.invoke(item, href) ?: when (mode) {
             WebLink.DOWNLOAD_PATH -> href?.replace("details.php?", "download.php?")
             WebLink.REDIRECT -> direct?.let { parseQueryString(it.substringAfter('?'))["url"] }
             else -> direct
