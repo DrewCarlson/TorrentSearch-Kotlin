@@ -74,6 +74,31 @@ final enum class torrentsearch.models/SearchParam : kotlin/Enum<torrentsearch.mo
     final fun values(): kotlin/Array<torrentsearch.models/SearchParam> // torrentsearch.models/SearchParam.values|values#static(){}[0]
 }
 
+final enum class torrentsearch/DownloadType : kotlin/Enum<torrentsearch/DownloadType> { // torrentsearch/DownloadType|null[0]
+    enum entry MAGNET // torrentsearch/DownloadType.MAGNET|null[0]
+    enum entry NZB // torrentsearch/DownloadType.NZB|null[0]
+    enum entry TORRENT_FILE // torrentsearch/DownloadType.TORRENT_FILE|null[0]
+
+    final val entries // torrentsearch/DownloadType.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<torrentsearch/DownloadType> // torrentsearch/DownloadType.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): torrentsearch/DownloadType // torrentsearch/DownloadType.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<torrentsearch/DownloadType> // torrentsearch/DownloadType.values|values#static(){}[0]
+}
+
+final enum class torrentsearch/ProviderAccess : kotlin/Enum<torrentsearch/ProviderAccess> { // torrentsearch/ProviderAccess|null[0]
+    enum entry PRIVATE // torrentsearch/ProviderAccess.PRIVATE|null[0]
+    enum entry PUBLIC // torrentsearch/ProviderAccess.PUBLIC|null[0]
+    enum entry SEMI_PRIVATE // torrentsearch/ProviderAccess.SEMI_PRIVATE|null[0]
+    enum entry UNKNOWN // torrentsearch/ProviderAccess.UNKNOWN|null[0]
+
+    final val entries // torrentsearch/ProviderAccess.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<torrentsearch/ProviderAccess> // torrentsearch/ProviderAccess.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): torrentsearch/ProviderAccess // torrentsearch/ProviderAccess.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<torrentsearch/ProviderAccess> // torrentsearch/ProviderAccess.values|values#static(){}[0]
+}
+
 abstract fun interface torrentsearch/ChallengeSolver { // torrentsearch/ChallengeSolver|null[0]
     abstract suspend fun solve(torrentsearch/ChallengeRequest): torrentsearch/ChallengeSolution? // torrentsearch/ChallengeSolver.solve|solve(torrentsearch.ChallengeRequest){}[0]
 }
@@ -209,12 +234,15 @@ final class torrentsearch.models/SearchResult { // torrentsearch.models/SearchRe
     final fun toString(): kotlin/String // torrentsearch.models/SearchResult.toString|toString(){}[0]
     final fun torrents(kotlin/Boolean = ...): kotlinx.coroutines.flow/Flow<torrentsearch.models/TorrentDescription> // torrentsearch.models/SearchResult.torrents|torrents(kotlin.Boolean){}[0]
     final suspend fun hasNextResult(): kotlin/Boolean // torrentsearch.models/SearchResult.hasNextResult|hasNextResult(){}[0]
+    final suspend fun mergedTorrents(): kotlin.collections/List<kotlin.collections/List<torrentsearch.models/TorrentDescription>> // torrentsearch.models/SearchResult.mergedTorrents|mergedTorrents(){}[0]
     final suspend fun nextResult(): torrentsearch.models/SearchResult? // torrentsearch.models/SearchResult.nextResult|nextResult(){}[0]
 }
 
 final class torrentsearch.models/TorrentDescription { // torrentsearch.models/TorrentDescription|null[0]
     final val category // torrentsearch.models/TorrentDescription.category|{}category[0]
         final fun <get-category>(): torrentsearch.models/Category? // torrentsearch.models/TorrentDescription.category.<get-category>|<get-category>(){}[0]
+    final val downloadFactor // torrentsearch.models/TorrentDescription.downloadFactor|{}downloadFactor[0]
+        final fun <get-downloadFactor>(): kotlin/Double? // torrentsearch.models/TorrentDescription.downloadFactor.<get-downloadFactor>|<get-downloadFactor>(){}[0]
     final val episode // torrentsearch.models/TorrentDescription.episode|{}episode[0]
         final fun <get-episode>(): kotlin/Int? // torrentsearch.models/TorrentDescription.episode.<get-episode>|<get-episode>(){}[0]
     final val fileCount // torrentsearch.models/TorrentDescription.fileCount|{}fileCount[0]
@@ -269,6 +297,8 @@ final class torrentsearch.models/TorrentDescription { // torrentsearch.models/To
         final fun <get-torrentUrl>(): kotlin/String? // torrentsearch.models/TorrentDescription.torrentUrl.<get-torrentUrl>|<get-torrentUrl>(){}[0]
     final val tvdbId // torrentsearch.models/TorrentDescription.tvdbId|{}tvdbId[0]
         final fun <get-tvdbId>(): kotlin/Int? // torrentsearch.models/TorrentDescription.tvdbId.<get-tvdbId>|<get-tvdbId>(){}[0]
+    final val uploadFactor // torrentsearch.models/TorrentDescription.uploadFactor|{}uploadFactor[0]
+        final fun <get-uploadFactor>(): kotlin/Double? // torrentsearch.models/TorrentDescription.uploadFactor.<get-uploadFactor>|<get-uploadFactor>(){}[0]
     final val uploader // torrentsearch.models/TorrentDescription.uploader|{}uploader[0]
         final fun <get-uploader>(): kotlin/String? // torrentsearch.models/TorrentDescription.uploader.<get-uploader>|<get-uploader>(){}[0]
     final val year // torrentsearch.models/TorrentDescription.year|{}year[0]
@@ -285,6 +315,9 @@ final class torrentsearch.models/TorrentDescription { // torrentsearch.models/To
         final var category // torrentsearch.models/TorrentDescription.Builder.category|{}category[0]
             final fun <get-category>(): torrentsearch.models/Category? // torrentsearch.models/TorrentDescription.Builder.category.<get-category>|<get-category>(){}[0]
             final fun <set-category>(torrentsearch.models/Category?) // torrentsearch.models/TorrentDescription.Builder.category.<set-category>|<set-category>(torrentsearch.models.Category?){}[0]
+        final var downloadFactor // torrentsearch.models/TorrentDescription.Builder.downloadFactor|{}downloadFactor[0]
+            final fun <get-downloadFactor>(): kotlin/Double? // torrentsearch.models/TorrentDescription.Builder.downloadFactor.<get-downloadFactor>|<get-downloadFactor>(){}[0]
+            final fun <set-downloadFactor>(kotlin/Double?) // torrentsearch.models/TorrentDescription.Builder.downloadFactor.<set-downloadFactor>|<set-downloadFactor>(kotlin.Double?){}[0]
         final var episode // torrentsearch.models/TorrentDescription.Builder.episode|{}episode[0]
             final fun <get-episode>(): kotlin/Int? // torrentsearch.models/TorrentDescription.Builder.episode.<get-episode>|<get-episode>(){}[0]
             final fun <set-episode>(kotlin/Int?) // torrentsearch.models/TorrentDescription.Builder.episode.<set-episode>|<set-episode>(kotlin.Int?){}[0]
@@ -360,6 +393,9 @@ final class torrentsearch.models/TorrentDescription { // torrentsearch.models/To
         final var tvdbId // torrentsearch.models/TorrentDescription.Builder.tvdbId|{}tvdbId[0]
             final fun <get-tvdbId>(): kotlin/Int? // torrentsearch.models/TorrentDescription.Builder.tvdbId.<get-tvdbId>|<get-tvdbId>(){}[0]
             final fun <set-tvdbId>(kotlin/Int?) // torrentsearch.models/TorrentDescription.Builder.tvdbId.<set-tvdbId>|<set-tvdbId>(kotlin.Int?){}[0]
+        final var uploadFactor // torrentsearch.models/TorrentDescription.Builder.uploadFactor|{}uploadFactor[0]
+            final fun <get-uploadFactor>(): kotlin/Double? // torrentsearch.models/TorrentDescription.Builder.uploadFactor.<get-uploadFactor>|<get-uploadFactor>(){}[0]
+            final fun <set-uploadFactor>(kotlin/Double?) // torrentsearch.models/TorrentDescription.Builder.uploadFactor.<set-uploadFactor>|<set-uploadFactor>(kotlin.Double?){}[0]
         final var uploader // torrentsearch.models/TorrentDescription.Builder.uploader|{}uploader[0]
             final fun <get-uploader>(): kotlin/String? // torrentsearch.models/TorrentDescription.Builder.uploader.<get-uploader>|<get-uploader>(){}[0]
             final fun <set-uploader>(kotlin/String?) // torrentsearch.models/TorrentDescription.Builder.uploader.<set-uploader>|<set-uploader>(kotlin.String?){}[0]
@@ -384,6 +420,13 @@ final class torrentsearch.models/TorrentDescription { // torrentsearch.models/To
 
         final fun serializer(): kotlinx.serialization/KSerializer<torrentsearch.models/TorrentDescription> // torrentsearch.models/TorrentDescription.Companion.serializer|serializer(){}[0]
     }
+}
+
+final class torrentsearch.models/TorrentGroups { // torrentsearch.models/TorrentGroups|null[0]
+    constructor <init>() // torrentsearch.models/TorrentGroups.<init>|<init>(){}[0]
+
+    final fun add(torrentsearch.models/TorrentDescription) // torrentsearch.models/TorrentGroups.add|add(torrentsearch.models.TorrentDescription){}[0]
+    final fun results(): kotlin.collections/List<kotlin.collections/List<torrentsearch.models/TorrentDescription>> // torrentsearch.models/TorrentGroups.results|results(){}[0]
 }
 
 final class torrentsearch.models/TorrentQuery { // torrentsearch.models/TorrentQuery|null[0]
@@ -450,6 +493,51 @@ final class torrentsearch/ChallengeSolution { // torrentsearch/ChallengeSolution
         final fun <get-cookies>(): kotlin.collections/List<kotlin/String> // torrentsearch/ChallengeSolution.cookies.<get-cookies>|<get-cookies>(){}[0]
     final val userAgent // torrentsearch/ChallengeSolution.userAgent|{}userAgent[0]
         final fun <get-userAgent>(): kotlin/String? // torrentsearch/ChallengeSolution.userAgent.<get-userAgent>|<get-userAgent>(){}[0]
+}
+
+final class torrentsearch/ProviderDefinition { // torrentsearch/ProviderDefinition|null[0]
+    final val access // torrentsearch/ProviderDefinition.access|{}access[0]
+        final fun <get-access>(): torrentsearch/ProviderAccess // torrentsearch/ProviderDefinition.access.<get-access>|<get-access>(){}[0]
+    final val addresses // torrentsearch/ProviderDefinition.addresses|{}addresses[0]
+        final fun <get-addresses>(): kotlin.collections/List<kotlin/String> // torrentsearch/ProviderDefinition.addresses.<get-addresses>|<get-addresses>(){}[0]
+    final val aliases // torrentsearch/ProviderDefinition.aliases|{}aliases[0]
+        final fun <get-aliases>(): kotlin.collections/Set<kotlin/String> // torrentsearch/ProviderDefinition.aliases.<get-aliases>|<get-aliases>(){}[0]
+    final val capabilities // torrentsearch/ProviderDefinition.capabilities|{}capabilities[0]
+        final fun <get-capabilities>(): torrentsearch.models/ProviderCapabilities // torrentsearch/ProviderDefinition.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
+    final val categories // torrentsearch/ProviderDefinition.categories|{}categories[0]
+        final fun <get-categories>(): kotlin.collections/Map<torrentsearch.models/Category, kotlin/String> // torrentsearch/ProviderDefinition.categories.<get-categories>|<get-categories>(){}[0]
+    final val displayName // torrentsearch/ProviderDefinition.displayName|{}displayName[0]
+        final fun <get-displayName>(): kotlin/String // torrentsearch/ProviderDefinition.displayName.<get-displayName>|<get-displayName>(){}[0]
+    final val downloads // torrentsearch/ProviderDefinition.downloads|{}downloads[0]
+        final fun <get-downloads>(): kotlin.collections/Set<torrentsearch/DownloadType> // torrentsearch/ProviderDefinition.downloads.<get-downloads>|<get-downloads>(){}[0]
+    final val enabledByDefault // torrentsearch/ProviderDefinition.enabledByDefault|{}enabledByDefault[0]
+        final fun <get-enabledByDefault>(): kotlin/Boolean // torrentsearch/ProviderDefinition.enabledByDefault.<get-enabledByDefault>|<get-enabledByDefault>(){}[0]
+    final val id // torrentsearch/ProviderDefinition.id|{}id[0]
+        final fun <get-id>(): kotlin/String // torrentsearch/ProviderDefinition.id.<get-id>|<get-id>(){}[0]
+    final val isSample // torrentsearch/ProviderDefinition.isSample|{}isSample[0]
+        final fun <get-isSample>(): kotlin/Boolean // torrentsearch/ProviderDefinition.isSample.<get-isSample>|<get-isSample>(){}[0]
+    final val languages // torrentsearch/ProviderDefinition.languages|{}languages[0]
+        final fun <get-languages>(): kotlin.collections/Set<kotlin/String> // torrentsearch/ProviderDefinition.languages.<get-languages>|<get-languages>(){}[0]
+    final val legacyHosts // torrentsearch/ProviderDefinition.legacyHosts|{}legacyHosts[0]
+        final fun <get-legacyHosts>(): kotlin.collections/Set<kotlin/String> // torrentsearch/ProviderDefinition.legacyHosts.<get-legacyHosts>|<get-legacyHosts>(){}[0]
+    final val name // torrentsearch/ProviderDefinition.name|{}name[0]
+        final fun <get-name>(): kotlin/String // torrentsearch/ProviderDefinition.name.<get-name>|<get-name>(){}[0]
+    final val preferImdb // torrentsearch/ProviderDefinition.preferImdb|{}preferImdb[0]
+        final fun <get-preferImdb>(): kotlin/Boolean // torrentsearch/ProviderDefinition.preferImdb.<get-preferImdb>|<get-preferImdb>(){}[0]
+    final val protocol // torrentsearch/ProviderDefinition.protocol|{}protocol[0]
+        final fun <get-protocol>(): torrentsearch.models/Protocol // torrentsearch/ProviderDefinition.protocol.<get-protocol>|<get-protocol>(){}[0]
+    final val resultsPerPage // torrentsearch/ProviderDefinition.resultsPerPage|{}resultsPerPage[0]
+        final fun <get-resultsPerPage>(): kotlin/Int // torrentsearch/ProviderDefinition.resultsPerPage.<get-resultsPerPage>|<get-resultsPerPage>(){}[0]
+    final val searchParams // torrentsearch/ProviderDefinition.searchParams|{}searchParams[0]
+        final fun <get-searchParams>(): kotlin.collections/Map<torrentsearch.models/SearchParam, kotlin/String> // torrentsearch/ProviderDefinition.searchParams.<get-searchParams>|<get-searchParams>(){}[0]
+    final val searchPath // torrentsearch/ProviderDefinition.searchPath|{}searchPath[0]
+        final fun <get-searchPath>(): kotlin/String // torrentsearch/ProviderDefinition.searchPath.<get-searchPath>|<get-searchPath>(){}[0]
+    final val sharedLatest // torrentsearch/ProviderDefinition.sharedLatest|{}sharedLatest[0]
+        final fun <get-sharedLatest>(): kotlin/Boolean // torrentsearch/ProviderDefinition.sharedLatest.<get-sharedLatest>|<get-sharedLatest>(){}[0]
+    final val showsRequireTvdb // torrentsearch/ProviderDefinition.showsRequireTvdb|{}showsRequireTvdb[0]
+        final fun <get-showsRequireTvdb>(): kotlin/Boolean // torrentsearch/ProviderDefinition.showsRequireTvdb.<get-showsRequireTvdb>|<get-showsRequireTvdb>(){}[0]
+
+    final fun create(io.ktor.client/HttpClient, torrentsearch.models/ProviderConfig = ..., kotlin/Boolean = ...): torrentsearch/TorrentProvider // torrentsearch/ProviderDefinition.create|create(io.ktor.client.HttpClient;torrentsearch.models.ProviderConfig;kotlin.Boolean){}[0]
 }
 
 final class torrentsearch/TorrentSearch { // torrentsearch/TorrentSearch|null[0]
@@ -705,11 +793,17 @@ sealed class torrentsearch.models/ResolveResult { // torrentsearch.models/Resolv
 }
 
 final object torrentsearch/BuiltInProviders { // torrentsearch/BuiltInProviders|null[0]
+    final val definitions // torrentsearch/BuiltInProviders.definitions|{}definitions[0]
+        final fun <get-definitions>(): kotlin.collections/List<torrentsearch/ProviderDefinition> // torrentsearch/BuiltInProviders.definitions.<get-definitions>|<get-definitions>(){}[0]
     final val names // torrentsearch/BuiltInProviders.names|{}names[0]
         final fun <get-names>(): kotlin.collections/List<kotlin/String> // torrentsearch/BuiltInProviders.names.<get-names>|<get-names>(){}[0]
 
     final fun create(kotlin/String, io.ktor.client/HttpClient, torrentsearch.models/ProviderConfig = ..., kotlin/Boolean = ...): torrentsearch/TorrentProvider // torrentsearch/BuiltInProviders.create|create(kotlin.String;io.ktor.client.HttpClient;torrentsearch.models.ProviderConfig;kotlin.Boolean){}[0]
+    final fun find(kotlin/String): torrentsearch/ProviderDefinition? // torrentsearch/BuiltInProviders.find|find(kotlin.String){}[0]
+    final fun findByHost(kotlin/String): torrentsearch/ProviderDefinition? // torrentsearch/BuiltInProviders.findByHost|findByHost(kotlin.String){}[0]
 }
 
 final fun torrentsearch.models/TorrentDescription(kotlin/String, kotlin/String, kotlin/Function1<torrentsearch.models/TorrentDescription.Builder, kotlin/Unit>): torrentsearch.models/TorrentDescription // torrentsearch.models/TorrentDescription|TorrentDescription(kotlin.String;kotlin.String;kotlin.Function1<torrentsearch.models.TorrentDescription.Builder,kotlin.Unit>){}[0]
 final fun torrentsearch.models/TorrentQuery(kotlin/Function1<torrentsearch.models/TorrentQuery, kotlin/Unit>): torrentsearch.models/TorrentQuery // torrentsearch.models/TorrentQuery|TorrentQuery(kotlin.Function1<torrentsearch.models.TorrentQuery,kotlin.Unit>){}[0]
+final fun torrentsearch.providers/unit3d(kotlin/String, kotlin/String, kotlin.collections/List<kotlin/String>, kotlin.collections/Map<torrentsearch.models/Category, kotlin.collections/List<kotlin/Int>>, kotlin/Int = ..., kotlin/String = ..., kotlin/Boolean = ..., torrentsearch/ProviderAccess = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Set<kotlin/String> = ...): torrentsearch/ProviderDefinition // torrentsearch.providers/unit3d|unit3d(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<torrentsearch.models.Category,kotlin.collections.List<kotlin.Int>>;kotlin.Int;kotlin.String;kotlin.Boolean;torrentsearch.ProviderAccess;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>){}[0]
+final fun torrentsearch.providers/znab(kotlin/String, kotlin/String, kotlin.collections/List<kotlin/String>, torrentsearch.models/Protocol, kotlin/String = ..., kotlin.collections/Map<torrentsearch.models/Category, kotlin/String> = ..., kotlin/Boolean = ..., kotlin/Int = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., torrentsearch/ProviderAccess = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Set<kotlin/String> = ...): torrentsearch/ProviderDefinition // torrentsearch.providers/znab|znab(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>;torrentsearch.models.Protocol;kotlin.String;kotlin.collections.Map<torrentsearch.models.Category,kotlin.String>;kotlin.Boolean;kotlin.Int;kotlin.collections.Set<kotlin.String>;kotlin.Boolean;kotlin.Boolean;torrentsearch.ProviderAccess;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>){}[0]

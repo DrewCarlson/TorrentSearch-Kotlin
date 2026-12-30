@@ -2,6 +2,9 @@ public final class torrentsearch/BuiltInProviders {
 	public static final field INSTANCE Ltorrentsearch/BuiltInProviders;
 	public final fun create (Ljava/lang/String;Lio/ktor/client/HttpClient;Ltorrentsearch/models/ProviderConfig;Z)Ltorrentsearch/TorrentProvider;
 	public static synthetic fun create$default (Ltorrentsearch/BuiltInProviders;Ljava/lang/String;Lio/ktor/client/HttpClient;Ltorrentsearch/models/ProviderConfig;ZILjava/lang/Object;)Ltorrentsearch/TorrentProvider;
+	public final fun find (Ljava/lang/String;)Ltorrentsearch/ProviderDefinition;
+	public final fun findByHost (Ljava/lang/String;)Ltorrentsearch/ProviderDefinition;
+	public final fun getDefinitions ()Ljava/util/List;
 	public final fun getNames ()Ljava/util/List;
 }
 
@@ -21,6 +24,50 @@ public final class torrentsearch/ChallengeSolution {
 
 public abstract interface class torrentsearch/ChallengeSolver {
 	public abstract fun solve (Ltorrentsearch/ChallengeRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class torrentsearch/DownloadType : java/lang/Enum {
+	public static final field MAGNET Ltorrentsearch/DownloadType;
+	public static final field NZB Ltorrentsearch/DownloadType;
+	public static final field TORRENT_FILE Ltorrentsearch/DownloadType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ltorrentsearch/DownloadType;
+	public static fun values ()[Ltorrentsearch/DownloadType;
+}
+
+public final class torrentsearch/ProviderAccess : java/lang/Enum {
+	public static final field PRIVATE Ltorrentsearch/ProviderAccess;
+	public static final field PUBLIC Ltorrentsearch/ProviderAccess;
+	public static final field SEMI_PRIVATE Ltorrentsearch/ProviderAccess;
+	public static final field UNKNOWN Ltorrentsearch/ProviderAccess;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ltorrentsearch/ProviderAccess;
+	public static fun values ()[Ltorrentsearch/ProviderAccess;
+}
+
+public final class torrentsearch/ProviderDefinition {
+	public final fun create (Lio/ktor/client/HttpClient;Ltorrentsearch/models/ProviderConfig;Z)Ltorrentsearch/TorrentProvider;
+	public static synthetic fun create$default (Ltorrentsearch/ProviderDefinition;Lio/ktor/client/HttpClient;Ltorrentsearch/models/ProviderConfig;ZILjava/lang/Object;)Ltorrentsearch/TorrentProvider;
+	public final fun getAccess ()Ltorrentsearch/ProviderAccess;
+	public final fun getAddresses ()Ljava/util/List;
+	public final fun getAliases ()Ljava/util/Set;
+	public final fun getCapabilities ()Ltorrentsearch/models/ProviderCapabilities;
+	public final fun getCategories ()Ljava/util/Map;
+	public final fun getDisplayName ()Ljava/lang/String;
+	public final fun getDownloads ()Ljava/util/Set;
+	public final fun getEnabledByDefault ()Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLanguages ()Ljava/util/Set;
+	public final fun getLegacyHosts ()Ljava/util/Set;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPreferImdb ()Z
+	public final fun getProtocol ()Ltorrentsearch/models/Protocol;
+	public final fun getResultsPerPage ()I
+	public final fun getSearchParams ()Ljava/util/Map;
+	public final fun getSearchPath ()Ljava/lang/String;
+	public final fun getSharedLatest ()Z
+	public final fun getShowsRequireTvdb ()Z
+	public final fun isSample ()Z
 }
 
 public abstract interface class torrentsearch/TorrentProvider {
@@ -349,6 +396,7 @@ public final class torrentsearch/models/SearchResult {
 	public final fun hasNextResult (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun isCancelled ()Z
 	public final fun isCompleted ()Z
+	public final fun mergedTorrents (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun nextResult (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun providerCount ()I
 	public final fun providerResultCount ()I
@@ -363,6 +411,7 @@ public final class torrentsearch/models/TorrentDescription {
 	public static final field Companion Ltorrentsearch/models/TorrentDescription$Companion;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCategory ()Ltorrentsearch/models/Category;
+	public final fun getDownloadFactor ()Ljava/lang/Double;
 	public final fun getEpisode ()Ljava/lang/Integer;
 	public final fun getFileCount ()Ljava/lang/Integer;
 	public final fun getGrabs ()Ljava/lang/Integer;
@@ -388,6 +437,7 @@ public final class torrentsearch/models/TorrentDescription {
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getTorrentUrl ()Ljava/lang/String;
 	public final fun getTvdbId ()Ljava/lang/Integer;
+	public final fun getUploadFactor ()Ljava/lang/Double;
 	public final fun getUploader ()Ljava/lang/String;
 	public final fun getYear ()Ljava/lang/Integer;
 	public fun hashCode ()I
@@ -412,6 +462,7 @@ public final class torrentsearch/models/TorrentDescription$Builder {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun build ()Ltorrentsearch/models/TorrentDescription;
 	public final fun getCategory ()Ltorrentsearch/models/Category;
+	public final fun getDownloadFactor ()Ljava/lang/Double;
 	public final fun getEpisode ()Ljava/lang/Integer;
 	public final fun getFileCount ()Ljava/lang/Integer;
 	public final fun getGrabs ()Ljava/lang/Integer;
@@ -436,10 +487,12 @@ public final class torrentsearch/models/TorrentDescription$Builder {
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getTorrentUrl ()Ljava/lang/String;
 	public final fun getTvdbId ()Ljava/lang/Integer;
+	public final fun getUploadFactor ()Ljava/lang/Double;
 	public final fun getUploader ()Ljava/lang/String;
 	public final fun getYear ()Ljava/lang/Integer;
 	public final fun isTrusted ()Ljava/lang/Boolean;
 	public final fun setCategory (Ltorrentsearch/models/Category;)V
+	public final fun setDownloadFactor (Ljava/lang/Double;)V
 	public final fun setEpisode (Ljava/lang/Integer;)V
 	public final fun setFileCount (Ljava/lang/Integer;)V
 	public final fun setGrabs (Ljava/lang/Integer;)V
@@ -465,6 +518,7 @@ public final class torrentsearch/models/TorrentDescription$Builder {
 	public final fun setTorrentUrl (Ljava/lang/String;)V
 	public final fun setTrusted (Ljava/lang/Boolean;)V
 	public final fun setTvdbId (Ljava/lang/Integer;)V
+	public final fun setUploadFactor (Ljava/lang/Double;)V
 	public final fun setUploader (Ljava/lang/String;)V
 	public final fun setYear (Ljava/lang/Integer;)V
 }
@@ -475,6 +529,12 @@ public final class torrentsearch/models/TorrentDescription$Companion {
 
 public final class torrentsearch/models/TorrentDescriptionKt {
 	public static final fun TorrentDescription (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ltorrentsearch/models/TorrentDescription;
+}
+
+public final class torrentsearch/models/TorrentGroups {
+	public fun <init> ()V
+	public final fun add (Ltorrentsearch/models/TorrentDescription;)V
+	public final fun results ()Ljava/util/List;
 }
 
 public final class torrentsearch/models/TorrentQuery {
@@ -538,5 +598,15 @@ public abstract class torrentsearch/providers/BaseTorrentProvider : torrentsearc
 	protected final fun requireImdbId (Ltorrentsearch/models/TorrentQuery;)Ltorrentsearch/models/ProviderResult$Error$InvalidQueryError;
 	protected final fun requireQueryContent (Ltorrentsearch/models/TorrentQuery;)Ltorrentsearch/models/ProviderResult$Error$InvalidQueryError;
 	public fun resolve (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class torrentsearch/providers/Unit3dProviderKt {
+	public static final fun unit3d (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/Map;ILjava/lang/String;ZLtorrentsearch/ProviderAccess;Ljava/util/Set;Ljava/util/Set;)Ltorrentsearch/ProviderDefinition;
+	public static synthetic fun unit3d$default (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/Map;ILjava/lang/String;ZLtorrentsearch/ProviderAccess;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Ltorrentsearch/ProviderDefinition;
+}
+
+public final class torrentsearch/providers/ZnabProviderKt {
+	public static final fun znab (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ltorrentsearch/models/Protocol;Ljava/lang/String;Ljava/util/Map;ZILjava/util/Set;ZZLtorrentsearch/ProviderAccess;Ljava/util/Set;Ljava/util/Set;)Ltorrentsearch/ProviderDefinition;
+	public static synthetic fun znab$default (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ltorrentsearch/models/Protocol;Ljava/lang/String;Ljava/util/Map;ZILjava/util/Set;ZZLtorrentsearch/ProviderAccess;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Ltorrentsearch/ProviderDefinition;
 }
 

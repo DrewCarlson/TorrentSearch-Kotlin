@@ -90,6 +90,52 @@ provider.latest(Category.ANIME, page = 1)
 
 With `TorrentSearch`, pass the same settings as `providerConfigs = mapOf("nyaa" to ProviderConfig(...))`.
 
+## Provider definitions
+
+`BuiltInProviders.definitions` lists the sites without starting sessions. Use `find(name)` for a name,
+display name or alias and `findByHost(host)` for an exact current or legacy hostname.
+Each definition includes a stable lowercase ID, categories, authentication requirements,
+supported searches, paging and download methods. An empty language set means unknown.
+
+For sites with their own API, use `torrentsearch.providers.znab` or `torrentsearch.providers.unit3d`.
+These clients query the site directly. Replace the example addresses and category IDs with the site's values.
+
+```kotlin
+val feed = znab(
+    name = "feed",
+    displayName = "Example Torznab",
+    addresses = listOf("https://feed.example"),
+    protocol = Protocol.TORRENT,
+)
+val tracker = unit3d(
+    name = "tracker",
+    displayName = "Example UNIT3D",
+    addresses = listOf("https://tracker.example"),
+    categories = mapOf(Category.MOVIES to listOf(1), Category.TV to listOf(2, 4)),
+)
+val search = TorrentSearch(
+    httpClient = httpClient,
+    enableDefaultProviders = false,
+    providers = listOf(
+        feed.create(httpClient, ProviderConfig(apiKey = feedKey)),
+        tracker.create(httpClient, ProviderConfig(apiKey = trackerKey)),
+    ),
+)
+```
+
+For Newznab use `Protocol.USENET`. UNIT3D uses bearer authentication by default.
+Keep download URLs and magnets private as they can contain account credentials.
+
+## Grouping results
+
+`result.torrents()` streams every entry. `result.mergedTorrents()` waits for the page and groups
+matching torrent hashes across all pages loaded so far. Each group keeps the individual sources,
+links and seeding rules. Repeated entries from the same provider are skipped when their IDs and
+hashes match. Titles alone never identify duplicates. Use `TorrentGroups.add` and `results()`
+to build snapshots incrementally from a single collector.
+
+Each `TorrentSearch` instance runs up to eight provider searches at once across queries and pages.
+
 ## Errors
 
 A `ProviderResult.Success` without torrents always means that the site found nothing. Anything else is one of these:

@@ -4,6 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
 import kotlinx.serialization.json.JsonObject
+import torrentsearch.DownloadType
+import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.Category
 import torrentsearch.models.ProviderCapabilities
@@ -14,44 +16,51 @@ import torrentsearch.models.TorrentDescription
 import torrentsearch.models.TorrentQuery
 import kotlin.time.Instant
 
-internal class YtsProvider(
-    private val httpClient: HttpClient,
-    enabled: Boolean = true,
-    config: ProviderConfig = ProviderConfig(),
-) : BaseTorrentProvider(enabled, config) {
-
-    override val name: String = "yts"
-
-    /** The site changes its domain often. The first address is the one its API asks to use instead. */
-    override val knownBaseUrls: List<String> = listOf(
-        "https://movies-api.accel.li",
-        "https://yts.pw",
-        "https://yts.bz",
-        "https://yts.lt",
-        "https://yts.it",
-    )
-    override val searchPath: String = "/api/v2/list_movies.json"
-    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath, "/api/v2")
-    override val categories: Map<Category, String> = mapOf(
+internal object YtsSite {
+    private val categories: Map<Category, String> = mapOf(
         Category.ALL to "",
         Category.VIDEO to "",
         Category.MOVIES to "",
     )
-    override val searchParams: Map<SearchParam, String> = mapOf(
+    private val searchParams: Map<SearchParam, String> = mapOf(
         SearchParam.QUERY to "query_term",
         SearchParam.IMDB_ID to "query_term",
         SearchParam.LIMIT to "limit",
         SearchParam.PAGE to "page",
     )
 
-    /** The number of movies, each of them has several torrents. */
-    override val resultsPerPage: Int = 50
-
-    override val capabilities: ProviderCapabilities = ProviderCapabilities(
-        searchParams = searchParams.keys + SearchParam.YEAR,
-        categories = categories.keys,
-        latestCategories = categories.keys,
+    val definition = ProviderDefinition(
+        name = "yts",
+        displayName = "YTS",
+        addresses = listOf(
+            "https://movies-api.accel.li",
+            "https://yts.pw",
+            "https://yts.bz",
+            "https://yts.lt",
+            "https://yts.it",
+        ),
+        downloads = setOf(DownloadType.MAGNET, DownloadType.TORRENT_FILE),
+        capabilities = ProviderCapabilities(
+            searchParams = searchParams.keys + SearchParam.YEAR,
+            categories = categories.keys,
+            latestCategories = categories.keys,
+        ),
+        searchPath = "/api/v2/list_movies.json",
+        searchParams = searchParams,
+        categories = categories,
+        resultsPerPage = 50,
+        enabledByDefault = true,
+        preferImdb = true,
+        factory = { client, enabled, config -> YtsProvider(client, enabled, config) },
     )
+}
+
+internal class YtsProvider(
+    private val httpClient: HttpClient,
+    enabled: Boolean = true,
+    config: ProviderConfig = ProviderConfig(),
+) : SiteProvider(YtsSite.definition, enabled, config) {
+    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath, "/api/v2")
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         requireCategory(query.category)?.let { return it }
@@ -81,7 +90,7 @@ internal class YtsProvider(
         limit: Int,
         isWanted: (JsonObject) -> Boolean,
     ): ProviderResult {
-        val pageSize = if (limit > -1) limit.coerceIn(1, resultsPerPage) else resultsPerPage
+        val pageSize = pageSize(limit)
         val (body, error) = httpGet(httpClient) {
             url.takeFrom(baseUrl + searchPath)
             text?.let { parameter(searchParams.getValue(SearchParam.QUERY), it) }

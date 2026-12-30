@@ -2,6 +2,10 @@ package torrentsearch.models
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import torrentsearch.TorrentProvider
 import torrentsearch.TorrentProviderCache
 
@@ -21,26 +25,32 @@ public class SearchResult internal constructor(
     private val providers: List<TorrentProvider>,
     private val providerCache: TorrentProviderCache?,
     private val query: TorrentQuery,
-    private val previousResults: List<ProviderResult>?,
-    private val dispatcher: CoroutineDispatcher
+    private val permits: Semaphore,
+    private val dispatcher: CoroutineDispatcher,
+    private val previousPages: List<List<ProviderResult>> = emptyList(),
 ) {
     private class State(
-        val results: List<ProviderResult> = emptyList(),
+        val count: Int = 0,
         /** True when no more results are added, also after [cancel]. */
         val isFinished: Boolean = false,
         val isCancelled: Boolean = false,
     )
 
+    // A slot is written once, before its index is published to collectors.
+    private val results = arrayOfNulls<ProviderResult>(providers.size)
+    private val writer = Mutex()
     private val state = MutableStateFlow(State(isFinished = providers.isEmpty()))
     private val job = parentScope.launch(dispatcher) {
         supervisorScope {
             providers.forEach { provider ->
                 launch {
-                    val result = search(provider)
-                    state.update { current ->
-                        if (current.isFinished) return@update current
-                        val results = current.results + result
-                        State(results, isFinished = results.size == providers.size)
+                    val result = permits.withPermit { search(provider) }
+                    writer.withLock {
+                        val current = state.value
+                        if (current.isFinished) return@withLock
+                        results[current.count] = result
+                        val count = current.count + 1
+                        state.compareAndSet(current, State(count, isFinished = count == providers.size))
                     }
                 }
             }
@@ -56,7 +66,7 @@ public class SearchResult internal constructor(
     private val resultsFlow: Flow<ProviderResult> = flow {
         var count = 0
         state.transformWhile { current ->
-            while (count < current.results.size) emit(current.results[count++])
+            while (count < current.count) emit(checkNotNull(results[count++]))
             !current.isFinished
         }.collect { emit(it) }
     }
@@ -69,12 +79,19 @@ public class SearchResult internal constructor(
      * when the returned flow is completed.
      */
     public fun torrents(cancelOnComplete: Boolean = false): Flow<TorrentDescription> {
-        if (providers.isEmpty() && previousResults.isNullOrEmpty()) {
+        if (providers.isEmpty() && previousPages.isEmpty()) {
             return emptyFlow()
         }
         return providerResults(cancelOnComplete)
             .filterIsInstance<ProviderResult.Success>()
             .transform { result -> result.torrents.forEach { emit(it) } }
+    }
+
+    /** Groups identical torrents across sites and pages while keeping each download source. */
+    public suspend fun mergedTorrents(): List<List<TorrentDescription>> {
+        val groups = TorrentGroups()
+        torrents().collect(groups::add)
+        return groups.results()
     }
 
     /**
@@ -85,11 +102,11 @@ public class SearchResult internal constructor(
      * when the returned flow is completed.
      */
     public fun providerResults(cancelOnComplete: Boolean = false): Flow<ProviderResult> {
-        if (providers.isEmpty() && previousResults.isNullOrEmpty()) {
+        if (providers.isEmpty() && previousPages.isEmpty()) {
             return emptyFlow()
         }
         return resultsFlow.onStart {
-            previousResults?.forEach { result -> emit(result) }
+            previousPages.forEach { page -> page.forEach { emit(it) } }
         }.onCompletion { if (cancelOnComplete) this@SearchResult.cancel() }
     }
 
@@ -101,7 +118,7 @@ public class SearchResult internal constructor(
      * when the returned flow is completed.
      */
     public fun errors(cancelOnComplete: Boolean = false): Flow<ProviderResult.Error> {
-        if (providers.isEmpty() && previousResults.isNullOrEmpty()) {
+        if (providers.isEmpty() && previousPages.isEmpty()) {
             return emptyFlow()
         }
         return providerResults(cancelOnComplete).filterIsInstance()
@@ -112,14 +129,18 @@ public class SearchResult internal constructor(
      * size may be less than [providerCount].
      */
     public fun currentProviderResults(): List<ProviderResult> {
-        return previousResults.orEmpty() + state.value.results
+        val count = state.value.count
+        return buildList(previousPages.sumOf { it.size } + count) {
+            previousPages.forEach { addAll(it) }
+            repeat(count) { add(checkNotNull(results[it])) }
+        }
     }
 
     /**
      * True when all providers have produced a [ProviderResult].
      */
     public fun isCompleted(): Boolean {
-        return state.value.results.size == providers.size
+        return state.value.count == providers.size
     }
 
     /**
@@ -142,7 +163,7 @@ public class SearchResult internal constructor(
      * [SearchResult].
      */
     public fun providerResultCount(): Int {
-        return providers.size + previousResults.orEmpty().size
+        return providers.size + previousPages.sumOf { it.size }
     }
 
     /**
@@ -150,14 +171,13 @@ public class SearchResult internal constructor(
      * retrieved with additional requests.
      */
     public suspend fun hasNextResult(): Boolean {
-        return resultsFlow.toList()
-            .filterIsInstance<ProviderResult.Success>()
-            .any(ProviderResult.Success::hasMoreResults)
+        state.first { it.isFinished }
+        return hasNextResultSync() == true
     }
 
     private fun hasNextResultSync(): Boolean? {
         return if (isCompleted()) {
-            state.value.results
+            results.asSequence()
                 .filterIsInstance<ProviderResult.Success>()
                 .any(ProviderResult.Success::hasMoreResults)
         } else {
@@ -173,12 +193,13 @@ public class SearchResult internal constructor(
      * @return null if [hasNextResult] is false or the [SearchResult] container is cancelled.
      */
     public suspend fun nextResult(): SearchResult? {
-        val results = resultsFlow.toList()
+        val page = resultsFlow.toList()
         if (isCancelled()) return null
-        val nextProviders = results
+        val nextProviders = page.asSequence()
             .filterIsInstance<ProviderResult.Success>()
             .filter(ProviderResult.Success::hasMoreResults)
             .map(ProviderResult::providerName)
+            .toSet()
 
         if (nextProviders.isEmpty()) {
             return null
@@ -189,7 +210,8 @@ public class SearchResult internal constructor(
             query = query.copy(page = query.page + 1),
             providers = providers.filter { nextProviders.contains(it.name) },
             providerCache = providerCache,
-            previousResults = previousResults.orEmpty() + results,
+            previousPages = previousPages + listOf(page),
+            permits = permits,
             dispatcher = dispatcher,
         )
     }
@@ -204,7 +226,7 @@ public class SearchResult internal constructor(
     }
 
     private fun finish() {
-        state.update { current -> State(current.results, isFinished = true, isCancelled = true) }
+        state.update { current -> State(current.count, isFinished = true, isCancelled = true) }
     }
 
     override fun toString(): String {
@@ -214,7 +236,7 @@ public class SearchResult internal constructor(
             "hasNextResult=${hasNextResultSync() ?: "(pending)"}, " +
             "providers=${providers.joinToString { it.name }}, " +
             "query=$query, " +
-            "completed=${state.value.results.size})"
+            "completed=${state.value.count})"
     }
 
     private suspend fun search(provider: TorrentProvider): ProviderResult {

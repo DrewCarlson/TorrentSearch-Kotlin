@@ -6,6 +6,7 @@ import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.Category
 import torrentsearch.models.ProviderCapabilities
@@ -16,22 +17,13 @@ import torrentsearch.models.TorrentDescription
 import torrentsearch.models.TorrentQuery
 import kotlin.time.Instant
 
-internal class PirateBayProvider(
-    private val httpClient: HttpClient,
-    enabled: Boolean = true,
-    config: ProviderConfig = ProviderConfig(),
-) : BaseTorrentProvider(enabled, config) {
-
-    override val name: String = "PirateBay"
-    override val knownBaseUrls: List<String> = listOf("https://apibay.org")
-    override val searchPath: String = "/q.php"
-    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath)
+internal object PirateBaySite {
 
     /** The newest torrents of all categories, only covers the last hours. There's no other list by date. */
-    private val latestPath = "/precompiled/data_top100_recent.json"
+    val latestPath = "/precompiled/data_top100_recent.json"
 
     // HD and UHD have categories of their own. Those ending in 00 contain all others of the group.
-    override val categories: Map<Category, String> = mapOf(
+    private val categories: Map<Category, String> = mapOf(
         Category.ALL to "",
         Category.AUDIO to "100",
         Category.MUSIC to "101,104",
@@ -47,23 +39,40 @@ internal class PirateBayProvider(
         Category.OTHER to "600",
     )
 
-    override val searchParams: Map<SearchParam, String> = mapOf(
+    private val searchParams: Map<SearchParam, String> = mapOf(
         SearchParam.QUERY to "q",
         SearchParam.IMDB_ID to "q",
         SearchParam.CATEGORY to "cat",
     )
 
-    override val resultsPerPage: Int = 100
-
-    override val capabilities: ProviderCapabilities = ProviderCapabilities(
-        searchParams = searchParams.keys + setOf(
-            SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR, SearchParam.LIMIT,
+    val definition = ProviderDefinition(
+        name = "PirateBay",
+        displayName = "The Pirate Bay",
+        addresses = listOf("https://apibay.org"),
+        capabilities = ProviderCapabilities(
+            searchParams = searchParams.keys + setOf(
+                SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR, SearchParam.LIMIT,
+            ),
+            categories = categories.keys,
+            latestCategories = categories.keys,
+            hasSearchPages = false,
+            hasLatestPages = false,
         ),
-        categories = categories.keys,
-        latestCategories = categories.keys,
-        hasSearchPages = false,
-        hasLatestPages = false,
+        searchPath = "/q.php",
+        searchParams = searchParams,
+        categories = categories,
+        aliases = setOf("thepiratebay"),
+        enabledByDefault = true,
+        factory = { client, enabled, config -> PirateBayProvider(client, enabled, config) },
     )
+}
+
+internal class PirateBayProvider(
+    private val httpClient: HttpClient,
+    enabled: Boolean = true,
+    config: ProviderConfig = ProviderConfig(),
+) : SiteProvider(PirateBaySite.definition, enabled, config) {
+    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath)
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         requireCategory(query.category)?.let { return it }
@@ -82,7 +91,7 @@ internal class PirateBayProvider(
     override suspend fun latest(category: Category, page: Int): ProviderResult {
         requireCategory(category)?.let { return it }
         if (page > 1) return emptyPage(page)
-        val result = load(limit = -1) { url.takeFrom(baseUrl + latestPath) }
+        val result = load(limit = -1) { url.takeFrom(baseUrl + PirateBaySite.latestPath) }
         if (category == Category.ALL || result !is ProviderResult.Success) return result
         val wanted = categories.getValue(category).split(',')
         val torrents = result.torrents.filter { torrent ->

@@ -8,11 +8,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Semaphore
 import torrentsearch.models.*
 
 internal const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
-
-private val DEFAULT_PROVIDERS = setOf("PirateBay", "yts", "eztv", "1337x")
 
 /**
  *
@@ -37,6 +36,7 @@ public class TorrentSearch public constructor(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     providerConfigs: Map<String, ProviderConfig> = emptyMap(),
 ) {
+    private val requests = Semaphore(8)
     private val disposed = MutableStateFlow(false)
     private val http = httpClient.config {
         install(HttpCookies) {
@@ -44,17 +44,24 @@ public class TorrentSearch public constructor(
         }
     }
 
-    private val providersMap = BuiltInProviders.names.map { name ->
-        val config = providerConfigs.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
-        BuiltInProviders.create(
-            name = name,
-            httpClient = http,
-            config = config.withUserAgent(userAgent),
-            enabled = enableDefaultProviders && name in DEFAULT_PROVIDERS,
-        )
-    }.plus(providers).associateBy { it.name }
+    private val providersMap = buildMap<String, Lazy<TorrentProvider>> {
+        val custom = providers.associateBy { it.name.lowercase() }
+        val configs = providerConfigs.mapKeys { BuiltInProviders.find(it.key)?.id ?: it.key.lowercase() }
+        for (site in BuiltInProviders.definitions) {
+            if (site.id in custom) continue
+            val enabled = enableDefaultProviders && site.enabledByDefault
+            fun create() = site.create(http, configs[site.id].withUserAgent(userAgent), enabled)
+            put(site.id, if (enabled) lazyOf(create()) else lazy { create() })
+        }
+        for ((id, provider) in custom) put(id, lazyOf(provider))
+    }
 
-    private val providers = providersMap.values.toList()
+    private fun provider(name: String): TorrentProvider? =
+        (providersMap[name.lowercase()] ?: BuiltInProviders.find(name)?.let { providersMap[it.id] })?.value
+
+    private fun enabled(): List<TorrentProvider> = providersMap.values.mapNotNull {
+        if (it.isInitialized()) it.value.takeIf(TorrentProvider::isEnabled) else null
+    }
 
     /**
      * Search all enabled providers with the [TorrentQuery].
@@ -63,19 +70,15 @@ public class TorrentSearch public constructor(
         checkIsNotDisposed()
         // The copy checks the values, and the caller can't change it anymore.
         val query = TorrentQuery().apply(buildQuery).copy()
-        val selectedProviders = providers.filter { provider ->
-            provider.isEnabled && (
-                query.category == null ||
-                    query.category == Category.ALL ||
-                    provider.categories.containsKey(query.category)
-                )
+        val selectedProviders = enabled().filter { provider ->
+            query.category == null || query.category == Category.ALL || provider.categories.containsKey(query.category)
         }
         return SearchResult(
             parentScope = http,
             providers = selectedProviders,
             providerCache = providerCache,
             query = query,
-            previousResults = null,
+            permits = requests,
             dispatcher = dispatcher,
         )
     }
@@ -90,10 +93,11 @@ public class TorrentSearch public constructor(
      * @see TorrentDescription.isResolved to determine if a torrent needs additional resolution.
      */
     public suspend fun resolve(torrents: List<TorrentDescription>): ResolveResultSet {
-        val torrentsByProvider = torrents.groupBy { it.provider }
+        checkIsNotDisposed()
+        val torrentsByProvider = torrents.groupBy { it.provider.lowercase() }
         val results = torrentsByProvider.mapNotNull { (providerName, torrentsList) ->
             try {
-                providersMap[providerName]?.resolve(torrentsList)
+                provider(providerName)?.resolve(torrentsList)
             } catch (e: Throwable) {
                 currentCoroutineContext().ensureActive()
                 ResolveResult.Error.UnknownError(
@@ -112,7 +116,7 @@ public class TorrentSearch public constructor(
      */
     public fun enabledProviders(): List<TorrentProvider> {
         checkIsNotDisposed()
-        return providers.filter(TorrentProvider::isEnabled).toList()
+        return enabled()
     }
 
     /**
@@ -120,7 +124,7 @@ public class TorrentSearch public constructor(
      */
     public fun providers(): List<TorrentProvider> {
         checkIsNotDisposed()
-        return providers.toList()
+        return providersMap.values.map { it.value }
     }
 
     /**
@@ -133,7 +137,7 @@ public class TorrentSearch public constructor(
         cookies: List<String> = emptyList(),
     ) {
         checkIsNotDisposed()
-        providers.singleOrNull { it.name.equals(name, ignoreCase = true) }
+        provider(name)
             ?.enable(username, password, cookies)
     }
 
@@ -143,7 +147,7 @@ public class TorrentSearch public constructor(
      */
     public fun enableProvider(name: String, apiKey: String?) {
         checkIsNotDisposed()
-        providers.singleOrNull { it.name.equals(name, ignoreCase = true) }?.enable(apiKey = apiKey)
+        provider(name)?.enable(apiKey = apiKey)
     }
 
     /**
@@ -151,7 +155,7 @@ public class TorrentSearch public constructor(
      */
     public fun disableProvider(name: String) {
         checkIsNotDisposed()
-        providers.singleOrNull { it.name.equals(name, ignoreCase = true) }?.disable()
+        provider(name)?.disable()
     }
 
     /**

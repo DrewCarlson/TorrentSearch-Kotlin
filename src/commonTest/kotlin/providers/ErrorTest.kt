@@ -136,7 +136,7 @@ class ErrorTest {
     fun keysAreNotInMessages() = runTest {
         val server = TestServer { request -> throw IllegalStateException("Timeout of ${request.url}") }
         val error = assertIs<ProviderResult.Error.NetworkError>(
-            NzbGeekProvider(server.client, config = config).search(query),
+            nzbGeek.create(server.client, config = config).search(query),
         )
         assertEquals("test-key", server.urls.single().parameters["apikey"])
         assertFalse("test-key" in error.toString())

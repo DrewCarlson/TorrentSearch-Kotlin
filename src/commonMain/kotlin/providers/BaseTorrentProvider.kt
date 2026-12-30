@@ -73,6 +73,7 @@ public abstract class BaseTorrentProvider(
     protected var apiKey: String? = config.apiKey?.trim()?.ifEmpty { null }
         private set
 
+    @Volatile
     final override var isEnabled: Boolean = enabledByDefault
         private set
 

@@ -1,31 +1,45 @@
 package torrentsearch.providers
 
+import torrentsearch.ProviderDefinition
 import torrentsearch.models.Category
 import torrentsearch.models.ProviderCapabilities
+import torrentsearch.models.ProviderConfig
 import torrentsearch.models.ProviderResult
 import torrentsearch.models.SearchParam
 import torrentsearch.models.TorrentDescription
 import torrentsearch.models.TorrentQuery
 import kotlin.time.Duration
 
-internal class LibreProvider(
-    enabled: Boolean = true,
-) : BaseTorrentProvider(enabled) {
-    override val name: String = "libre"
-    override val baseUrl: String = ""
-    override val searchPath: String = ""
-    override val categories: Map<Category, String> = mapOf(
+internal object LibreSite {
+    private val categories: Map<Category, String> = mapOf(
         Category.ALL to "",
         Category.VIDEO to "",
         Category.MOVIES to "",
     )
-    override val searchParams: Map<SearchParam, String> = emptyMap()
-    override val capabilities: ProviderCapabilities = ProviderCapabilities(
-        searchParams = setOf(SearchParam.QUERY, SearchParam.IMDB_ID, SearchParam.TMDB_ID),
-        categories = categories.keys,
-        hasSearchPages = false,
-        minimumDelay = Duration.ZERO,
+    private val searchParams: Map<SearchParam, String> = emptyMap()
+
+    val definition = ProviderDefinition(
+        name = "libre",
+        displayName = "Libre",
+        addresses = emptyList<String>(),
+        capabilities = ProviderCapabilities(
+            searchParams = setOf(SearchParam.QUERY, SearchParam.IMDB_ID, SearchParam.TMDB_ID),
+            categories = categories.keys,
+            hasSearchPages = false,
+            minimumDelay = Duration.ZERO,
+        ),
+        searchPath = "",
+        searchParams = searchParams,
+        categories = categories,
+        isSample = true,
+        factory = { _, enabled, _ -> LibreProvider(enabled) },
     )
+}
+
+internal class LibreProvider(
+    enabled: Boolean = true,
+) : SiteProvider(LibreSite.definition, enabled, ProviderConfig()) {
+    override val baseUrl: String = ""
 
     private val torrents = listOf(
         TorrentDescription(

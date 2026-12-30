@@ -1,51 +1,55 @@
 package torrentsearch
 
 import io.ktor.client.HttpClient
+import io.ktor.http.Url
 import torrentsearch.models.ProviderConfig
 import torrentsearch.providers.*
 
-/**
- * The providers that come with the library, for using a single one without
- * [TorrentSearch].
- *
- * ```kotlin
- * val provider = BuiltInProviders.create("nyaa", httpClient)
- * val result = provider.search(TorrentQuery { content = "big buck bunny" })
- * ```
- */
 public object BuiltInProviders {
-
-    private val constructors: Map<String, (HttpClient, Boolean, ProviderConfig) -> TorrentProvider> = mapOf(
-        "PirateBay" to ::PirateBayProvider,
-        "yts" to ::YtsProvider,
-        "eztv" to ::EztvProvider,
-        "1337x" to ::X1337Provider,
-        "nyaa" to ::NyaaProvider,
-        "libre" to { _, enabled, _ -> LibreProvider(enabled) },
-        "nzbgeek" to ::NzbGeekProvider,
+    public val definitions: List<ProviderDefinition> = listOf(
+        PirateBaySite.definition,
+        YtsSite.definition,
+        EztvSite.definition,
+        X1337Site.definition,
+        NyaaSite.definition,
+        LibreSite.definition,
+        nzbGeek,
     )
 
-    /** The [TorrentProvider.name]s of all built-in providers. */
-    public val names: List<String> = constructors.keys.toList()
+    public val names: List<String> = definitions.map { it.name }
 
-    /**
-     * Create the provider [name], ignoring its case.
-     *
-     * No plugins are required in the [httpClient], and it's never closed. The
-     * provider can be used at once, [TorrentProvider.isEnabled] only matters
-     * within [TorrentSearch].
-     *
-     * @throws IllegalArgumentException when there is no such provider or the
-     * [ProviderConfig.baseUrl] isn't an address.
-     */
+    private val byName = buildMap<String, ProviderDefinition> {
+        for (definition in definitions) {
+            for (key in definition.aliases + definition.name + definition.displayName) {
+                val previous = put(key.lowercase(), definition)
+                check(previous == null || previous === definition) { "Duplicate provider name: $key" }
+            }
+        }
+    }
+
+    private val byHost by lazy {
+        buildMap<String, ProviderDefinition?> {
+            for (site in definitions) {
+                for (host in site.addresses.map { Url(it).host } + site.legacyHosts) {
+                    val key = host.lowercase().trimEnd('.')
+                    val previous = if (containsKey(key)) get(key) else site
+                    put(key, if (previous === site) site else null)
+                }
+            }
+        }
+    }
+
+    /** Matches an exact known host. Ambiguous hosts have no match. */
+    public fun findByHost(host: String): ProviderDefinition? = byHost[host.lowercase().trimEnd('.')]
+
+    public fun find(name: String): ProviderDefinition? = byName[name.lowercase()]
+
+    /** The caller owns the client. No client plugins are required. */
     public fun create(
         name: String,
         httpClient: HttpClient,
         config: ProviderConfig = ProviderConfig(),
         enabled: Boolean = true,
-    ): TorrentProvider {
-        val constructor = constructors.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
-        return requireNotNull(constructor) { "There is no built-in provider named $name" }
-            .invoke(httpClient, enabled, config)
-    }
+    ): TorrentProvider = requireNotNull(find(name)) { "There is no built-in provider named $name" }
+        .create(httpClient, config, enabled)
 }

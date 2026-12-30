@@ -3,6 +3,7 @@ package torrentsearch
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import torrentsearch.models.*
@@ -42,6 +43,49 @@ class TorrentSearchTests {
 
     private fun searchWith(vararg providers: TorrentProvider, cache: TorrentProviderCache? = null) =
         TorrentSearch(server.client, enableDefaultProviders = false, providers = providers.toList(), providerCache = cache)
+
+    @Test
+    fun searchesSharePermitsAndReplayEveryResult() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var started = 0
+        val providers = List(40) { index ->
+            FakeProvider("site$index") {
+                started++
+                gate.await()
+            }
+        }
+        val search = TorrentSearch(server.client, false, providers, dispatcher = StandardTestDispatcher(testScheduler))
+        val first = search.search { content = "a" }
+        val second = search.search { content = "b" }
+        testScheduler.runCurrent()
+        assertEquals(8, started)
+        first.cancel()
+        testScheduler.runCurrent()
+        assertEquals(16, started)
+        gate.complete(Unit)
+        val results = second.providerResults().toList()
+        assertEquals(providers.map { it.name }.toSet(), results.map { it.providerName }.toSet())
+        assertEquals(40, results.size)
+        assertEquals(results, second.currentProviderResults())
+        assertEquals(results, second.providerResults().toList())
+        assertEquals(40, second.mergedTorrents().size)
+        assertTrue(first.isCancelled())
+        search.dispose()
+    }
+
+    @Test
+    fun aliasesSelectTheConfiguredProvider() {
+        val search = TorrentSearch(
+            server.client,
+            enableDefaultProviders = false,
+            providerConfigs = mapOf("nyaasi" to ProviderConfig(baseUrl = "https://mirror.example")),
+        )
+        search.enableProvider("NyaaSi")
+        assertEquals("https://mirror.example", search.enabledProviders().single().baseUrl)
+        search.disableProvider("nyaa")
+        assertTrue(search.enabledProviders().isEmpty())
+        search.dispose()
+    }
 
     @Test
     fun testSearch() = runTest {

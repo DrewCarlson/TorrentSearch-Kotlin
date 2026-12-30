@@ -33,7 +33,7 @@ class NzbGeekProviderTest {
 
     @Test
     fun readsAllFields() = runTest {
-        val provider = NzbGeekProvider(serverWith(feed(item)).client, config = config)
+        val provider = nzbGeek.create(serverWith(feed(item)).client, config = config)
         val result = provider.search(TorrentQuery("example")).success().torrents.single()
         assertEquals(Protocol.USENET, provider.protocol)
         assertEquals(Protocol.USENET, result.protocol)
@@ -64,7 +64,7 @@ class NzbGeekProviderTest {
     @Test
     fun missingValuesAreNull() = runTest {
         val small = "<item><title>A</title><link>https://api.nzbgeek.info/api?t=get&amp;id=1</link></item>"
-        val result = NzbGeekProvider(serverWith(feed(small)).client, config = config)
+        val result = nzbGeek.create(serverWith(feed(small)).client, config = config)
             .search(TorrentQuery("a")).success().torrents.single()
         assertEquals("https://api.nzbgeek.info/api?t=get&id=1", result.nzbUrl)
         listOf(result.size, result.publishedAt, result.grabs, result.category, result.season, result.hasPassword, result.id)
@@ -73,7 +73,7 @@ class NzbGeekProviderTest {
 
     private suspend fun requestFor(query: TorrentQuery): Url {
         val server = serverWith(feed())
-        NzbGeekProvider(server.client, config = config).search(query).success()
+        nzbGeek.create(server.client, config = config).search(query).success()
         return server.urls.single()
     }
 
@@ -112,7 +112,7 @@ class NzbGeekProviderTest {
         assertEquals("25", url.parameters["limit"])
         assertEquals("50", url.parameters["offset"])
 
-        val provider = NzbGeekProvider(serverWith(feed(item, total = 101)).client, config = config)
+        val provider = nzbGeek.create(serverWith(feed(item, total = 101)).client, config = config)
         assertTrue(provider.latest(Category.MOVIES, page = 1).success().hasMoreResults)
         assertFalse(provider.latest(Category.MOVIES, page = 2).success().hasMoreResults)
     }
@@ -120,7 +120,7 @@ class NzbGeekProviderTest {
     @Test
     fun latestHasNoText() = runTest {
         val server = serverWith(feed(item))
-        NzbGeekProvider(server.client, config = config).latest(Category.ANIME).success()
+        nzbGeek.create(server.client, config = config).latest(Category.ANIME).success()
         val parameters = server.urls.single().parameters
         assertNull(parameters["q"])
         assertEquals("5070", parameters["cat"])
@@ -130,7 +130,7 @@ class NzbGeekProviderTest {
     fun errorsWithStatus200AreFound() = runTest {
         suspend fun errorOf(code: Int, text: String): ProviderResult {
             val server = serverWith("""<?xml version="1.0"?><error code="$code" description="$text"/>""")
-            return NzbGeekProvider(server.client, config = config).search(TorrentQuery("a"))
+            return nzbGeek.create(server.client, config = config).search(TorrentQuery("a"))
         }
         assertIs<ProviderResult.Error.LoginRefused>(errorOf(100, "Incorrect user credentials"))
         assertIs<ProviderResult.Error.LoginRefused>(errorOf(102, "Empty API Key"))
@@ -144,7 +144,7 @@ class NzbGeekProviderTest {
     @Test
     fun keyIsRequired() = runTest {
         val server = serverWith(feed(item))
-        val provider = NzbGeekProvider(server.client)
+        val provider = nzbGeek.create(server.client)
         assertIs<ProviderResult.Error.LoginRefused>(provider.search(TorrentQuery("a")))
         assertTrue(server.requests.isEmpty())
         provider.enable("later-key")
@@ -154,7 +154,7 @@ class NzbGeekProviderTest {
 
     @Test
     fun nothingToSearchForIsRefused() = runTest {
-        val provider = NzbGeekProvider(serverWith(feed()).client, config = config)
+        val provider = nzbGeek.create(serverWith(feed()).client, config = config)
         assertIs<ProviderResult.Error.InvalidQueryError>(provider.search(TorrentQuery()))
         assertIs<ProviderResult.Error.InvalidQueryError>(provider.search(TorrentQuery(season = 1)))
         // The site only knows the imdb.com ids of movies.

@@ -70,6 +70,10 @@ public class TorrentDescription internal constructor(
     public val minimumSeedMinutes: Int? = null,
     /** True when the content can't be unpacked without a password. */
     public val hasPassword: Boolean? = null,
+    /** Multiplier applied to credited upload bytes. */
+    public val uploadFactor: Double? = null,
+    /** Multiplier applied to charged download bytes, zero for freeleech. */
+    public val downloadFactor: Double? = null,
 ) {
 
     /** False when [torrentsearch.TorrentProvider.resolve] is required to get a download link. */
@@ -80,13 +84,11 @@ public class TorrentDescription internal constructor(
     public val peers: Int
         get() = leechers ?: 0
 
-    /** Leaves out the parameters of [nzbUrl], since they contain the key of the user's account. */
-    override fun toString(): String {
-        return "TorrentDescription(provider=$provider, title=$title, protocol=$protocol, size=$size, " +
+    /** Download and details URLs can contain credentials, including in their paths. */
+    override fun toString(): String =
+        "TorrentDescription(provider=$provider, title=$title, protocol=$protocol, size=$size, " +
             "seeds=$seeds, leechers=$leechers, grabs=$grabs, publishedAt=$publishedAt, category=$category, " +
-            "hash=$hash, magnetUrl=$magnetUrl, torrentUrl=$torrentUrl, " +
-            "nzbUrl=${nzbUrl?.substringBefore('?')}, infoUrl=$infoUrl, imdbId=$imdbId)"
-    }
+            "hash=$hash, isResolved=$isResolved, imdbId=$imdbId)"
 
     /** To change some of the properties, the others stay. */
     public fun toBuilder(): Builder = Builder(provider, title).also {
@@ -116,6 +118,8 @@ public class TorrentDescription internal constructor(
         it.minimumRatio = minimumRatio
         it.minimumSeedMinutes = minimumSeedMinutes
         it.hasPassword = hasPassword
+        it.uploadFactor = uploadFactor
+        it.downloadFactor = downloadFactor
     }
 
     /** The properties are described in [TorrentDescription]. */
@@ -149,6 +153,8 @@ public class TorrentDescription internal constructor(
         public var minimumRatio: Double? = null
         public var minimumSeedMinutes: Int? = null
         public var hasPassword: Boolean? = null
+        public var uploadFactor: Double? = null
+        public var downloadFactor: Double? = null
 
         public fun build(): TorrentDescription = TorrentDescription(
             provider = provider,
@@ -179,6 +185,8 @@ public class TorrentDescription internal constructor(
             minimumRatio = minimumRatio,
             minimumSeedMinutes = minimumSeedMinutes,
             hasPassword = hasPassword,
+            uploadFactor = uploadFactor,
+            downloadFactor = downloadFactor,
         )
     }
 }

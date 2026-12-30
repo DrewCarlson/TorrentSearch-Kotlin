@@ -5,23 +5,17 @@ import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
 import ktsoup.KtSoupParser
+import torrentsearch.DownloadType
+import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.*
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-internal class NyaaProvider(
-    private val httpClient: HttpClient,
-    enabled: Boolean = true,
-    config: ProviderConfig = ProviderConfig(),
-) : BaseTorrentProvider(enabled, config) {
-    override val name: String = "nyaa"
-
-    override val knownBaseUrls: List<String> = listOf("https://nyaa.si", "https://nyaa.land")
-    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first())
-    override val searchPath: String = "/"
+internal object NyaaSite {
 
     // The site is about anime, movies and shows aren't separated.
-    override val categories: Map<Category, String> = mapOf(
+    private val categories: Map<Category, String> = mapOf(
         Category.ALL to "0_0",
         Category.AUDIO to "2_0",
         Category.MOVIES to "1_0",
@@ -36,20 +30,40 @@ internal class NyaaProvider(
         Category.OTHER to "5_0",
     )
 
-    override val searchParams: Map<SearchParam, String> = mapOf(
+    private val searchParams: Map<SearchParam, String> = mapOf(
         SearchParam.CATEGORY to "c",
         SearchParam.QUERY to "q",
         SearchParam.PAGE to "p",
     )
 
-    override val resultsPerPage: Int = 75
-
-    override val capabilities: ProviderCapabilities = ProviderCapabilities(
-        searchParams = searchParams.keys +
-            setOf(SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR),
-        categories = categories.keys,
-        latestCategories = categories.keys,
+    val definition = ProviderDefinition(
+        name = "nyaa",
+        displayName = "Nyaa",
+        addresses = listOf("https://nyaa.si", "https://nyaa.land"),
+        downloads = setOf(DownloadType.MAGNET, DownloadType.TORRENT_FILE),
+        capabilities = ProviderCapabilities(
+            searchParams = searchParams.keys +
+                setOf(SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR),
+            categories = categories.keys,
+            latestCategories = categories.keys,
+            minimumDelay = 3.seconds,
+        ),
+        searchPath = "/",
+        searchParams = searchParams,
+        categories = categories,
+        resultsPerPage = 75,
+        aliases = setOf("nyaasi"),
+        sharedLatest = true,
+        factory = { client, enabled, config -> NyaaProvider(client, enabled, config) },
     )
+}
+
+internal class NyaaProvider(
+    private val httpClient: HttpClient,
+    enabled: Boolean = true,
+    config: ProviderConfig = ProviderConfig(),
+) : SiteProvider(NyaaSite.definition, enabled, config) {
+    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first())
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         requireCategory(query.category)?.let { return it }

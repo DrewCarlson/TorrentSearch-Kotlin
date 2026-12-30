@@ -7,6 +7,7 @@ import io.ktor.http.takeFrom
 import kotlinx.coroutines.delay
 import ktsoup.KtSoupElement
 import ktsoup.KtSoupParser
+import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.*
 import kotlin.time.Clock
@@ -14,26 +15,11 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-internal class X1337Provider(
-    private val httpClient: HttpClient,
-    enabled: Boolean = true,
-    config: ProviderConfig = ProviderConfig(),
-) : BaseTorrentProvider(enabled, config) {
-    override val name: String = "1337x"
+internal object X1337Site {
+    val categorySearchPath = "category-search"
+    val latestPath = "cat"
 
-    override val knownBaseUrls: List<String> = listOf(
-        "https://1337x.to",
-        "https://1337x.st",
-        "https://x1337x.ws",
-        "https://x1337x.eu",
-        "https://x1337x.cc",
-    )
-    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first())
-    override val searchPath: String = "search"
-    private val categorySearchPath = "category-search"
-    private val latestPath = "cat"
-
-    override val categories: Map<Category, String> = mapOf(
+    private val categories: Map<Category, String> = mapOf(
         Category.ALL to "",
         Category.TV to "TV",
         Category.MOVIES to "Movies",
@@ -47,19 +33,43 @@ internal class X1337Provider(
     )
 
     /** Everything is a part of the path. */
-    override val searchParams: Map<SearchParam, String> = emptyMap()
+    private val searchParams: Map<SearchParam, String> = emptyMap()
 
-    override val capabilities: ProviderCapabilities = ProviderCapabilities(
-        searchParams = setOf(
-            SearchParam.QUERY, SearchParam.CATEGORY, SearchParam.PAGE,
-            SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR,
+    val definition = ProviderDefinition(
+        name = "1337x",
+        displayName = "1337x",
+        addresses = listOf(
+            "https://1337x.to",
+            "https://1337x.st",
+            "https://x1337x.ws",
+            "https://x1337x.eu",
+            "https://x1337x.cc",
         ),
-        categories = categories.keys,
-        // The site has no list with everything.
-        latestCategories = categories.keys - Category.ALL,
-        requiresResolution = true,
-        minimumDelay = 3.seconds,
+        capabilities = ProviderCapabilities(
+            searchParams = setOf(
+                SearchParam.QUERY, SearchParam.CATEGORY, SearchParam.PAGE,
+                SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE, SearchParam.YEAR,
+            ),
+            categories = categories.keys,
+            // The site has no list with everything.
+            latestCategories = categories.keys - Category.ALL,
+            requiresResolution = true,
+            minimumDelay = 3.seconds,
+        ),
+        searchPath = "search",
+        searchParams = searchParams,
+        categories = categories,
+        enabledByDefault = true,
+        factory = { client, enabled, config -> X1337Provider(client, enabled, config) },
     )
+}
+
+internal class X1337Provider(
+    private val httpClient: HttpClient,
+    enabled: Boolean = true,
+    config: ProviderConfig = ProviderConfig(),
+) : SiteProvider(X1337Site.definition, enabled, config) {
+    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first())
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         requireCategory(query.category)?.let { return it }
@@ -70,7 +80,7 @@ internal class X1337Provider(
         return if (category == null) {
             load(null, query.page, searchPath, text)
         } else {
-            load(category, query.page, categorySearchPath, text, categories.getValue(category))
+            load(category, query.page, X1337Site.categorySearchPath, text, categories.getValue(category))
         }
     }
 
@@ -78,7 +88,7 @@ internal class X1337Provider(
         if (category !in capabilities.latestCategories) {
             return ProviderResult.Error.InvalidQueryError(name, "$name has no list of the newest entries in $category")
         }
-        return load(category, page, latestPath, categories.getValue(category))
+        return load(category, page, X1337Site.latestPath, categories.getValue(category))
     }
 
     /** Stops at the first problem of the site, as all other requests would have the same one. */

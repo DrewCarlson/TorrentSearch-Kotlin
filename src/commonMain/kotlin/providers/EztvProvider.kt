@@ -5,6 +5,7 @@ import io.ktor.client.request.parameter
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
+import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.Category
 import torrentsearch.models.ProviderCapabilities
@@ -15,39 +16,48 @@ import torrentsearch.models.TorrentDescription
 import torrentsearch.models.TorrentQuery
 import kotlin.time.Instant
 
-internal class EztvProvider(
-    private val httpClient: HttpClient,
-    enabled: Boolean = true,
-    config: ProviderConfig = ProviderConfig(),
-) : BaseTorrentProvider(enabled, config) {
-
-    override val name: String = "eztv"
-    override val knownBaseUrls: List<String> = listOf(
-        "https://eztvx.to",
-        "https://eztv.wf",
-        "https://eztv.tf",
-        "https://eztv.yt",
-        "https://eztv1.xyz",
-    )
-    override val searchPath: String = "/api/get-torrents"
-    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath, "/api")
-    override val categories: Map<Category, String> = mapOf(
+internal object EztvSite {
+    private val categories: Map<Category, String> = mapOf(
         Category.ALL to "",
         Category.VIDEO to "",
         Category.TV to "",
     )
-    override val searchParams: Map<SearchParam, String> = mapOf(
+    private val searchParams: Map<SearchParam, String> = mapOf(
         SearchParam.IMDB_ID to "imdb_id",
         SearchParam.PAGE to "page",
         SearchParam.LIMIT to "limit",
     )
-    override val resultsPerPage: Int = 100
 
-    override val capabilities: ProviderCapabilities = ProviderCapabilities(
-        searchParams = searchParams.keys + setOf(SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE),
-        categories = categories.keys,
-        latestCategories = categories.keys,
+    val definition = ProviderDefinition(
+        name = "eztv",
+        displayName = "EZTV",
+        addresses = listOf(
+            "https://eztvx.to",
+            "https://eztv.wf",
+            "https://eztv.tf",
+            "https://eztv.yt",
+            "https://eztv1.xyz",
+        ),
+        capabilities = ProviderCapabilities(
+            searchParams = searchParams.keys + setOf(SearchParam.SEASON, SearchParam.EPISODE, SearchParam.AIR_DATE),
+            categories = categories.keys,
+            latestCategories = categories.keys,
+        ),
+        searchPath = "/api/get-torrents",
+        searchParams = searchParams,
+        categories = categories,
+        enabledByDefault = true,
+        preferImdb = true,
+        factory = { client, enabled, config -> EztvProvider(client, enabled, config) },
     )
+}
+
+internal class EztvProvider(
+    private val httpClient: HttpClient,
+    enabled: Boolean = true,
+    config: ProviderConfig = ProviderConfig(),
+) : SiteProvider(EztvSite.definition, enabled, config) {
+    override val baseUrl: String = cleanBaseUrl(config.baseUrl ?: knownBaseUrls.first(), searchPath, "/api")
 
     override suspend fun search(query: TorrentQuery): ProviderResult {
         requireCategory(query.category)?.let { return it }
@@ -105,7 +115,7 @@ internal class EztvProvider(
     }
 
     private suspend fun load(imdbId: String?, page: Int, limit: Int): ProviderResult {
-        val pageSize = if (limit > -1) limit.coerceIn(1, resultsPerPage) else resultsPerPage
+        val pageSize = pageSize(limit)
         val (body, error) = httpGet(httpClient) {
             url.takeFrom(baseUrl + searchPath)
             parameter(searchParams.getValue(SearchParam.PAGE), page)
