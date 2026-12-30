@@ -123,6 +123,38 @@ class TrackerLoginTest {
     }
 
     @Test
+    fun expiredFormSessionSignsInOnTheNextSearch() = runTest {
+        var logins = 0
+        var searches = 0
+        val server = TestServer { request ->
+            when (request.url.encodedPath) {
+                "/login.php" -> respond("""<form action="takelogin.php"></form>""")
+
+                "/takelogin.php" -> {
+                    logins++
+                    respond("ok", headers = headersOf(HttpHeaders.SetCookie, "sid=session$logins; Path=/"))
+                }
+
+                else -> {
+                    searches++
+                    if (searches == 2) {
+                        respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "/users/login"))
+                    } else {
+                        respond("No torrents found")
+                    }
+                }
+            }
+        }
+        val provider = site.create(server.client, credentials)
+        provider.latest().success()
+        assertIs<ProviderResult.Error.LoginRefused>(provider.latest())
+        assertEquals(1, logins)
+        provider.latest().success()
+        assertEquals(2, logins)
+        assertEquals("sid=session2", server.requests.last().headers[HttpHeaders.Cookie])
+    }
+
+    @Test
     fun tokenIsRefreshedOnceOnPreconditionFailure() = runTest {
         val definition = apiTracker(
             "test",

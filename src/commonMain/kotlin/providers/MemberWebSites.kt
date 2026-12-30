@@ -33,6 +33,31 @@ private val mvGroupLogin = LoginForm(
     useAction = true,
 )
 
+private fun mvGroup(id: String, displayName: String, path: String) = member(
+    id, displayName, listOf("https://forums.mvgroup.org"),
+    memberSearch(
+        path,
+        "filter",
+        fields = mapOf("seed" to "0", "orderby" to "added", "order" to "DESC"),
+    ),
+    WebListing(
+        "tr",
+        "td.singleindent a[href^='/index.php?showtopic=']",
+        file = "td a.torrentlink",
+        stats = ListingStats(
+            null,
+            "td:nth-of-type(4)",
+            "td:nth-of-type(5)",
+            "td:nth-of-type(6)",
+            "td:nth-of-type(3)",
+        ),
+    ),
+    access = ProviderAccess.SEMI_PRIVATE,
+    login = mvGroupLogin,
+    categories = mapOf(DOCUMENTARIES to ""),
+    serviceId = "mvgroup",
+)
+
 private val torrentDetailsSearch = memberSearch(
     "/torrents-search.php",
     "search",
@@ -1191,58 +1216,8 @@ internal val memberWebSites = listOf(
         ratio = 1.0,
         seedMinutes = 5760,
     ),
-    member(
-        "mvgroupforum", "MVGroup Forum", listOf("https://forums.mvgroup.org"),
-        memberSearch(
-            "/forumtracker.php",
-            "filter",
-            fields = mapOf("seed" to "0", "orderby" to "added", "order" to "DESC"),
-        ),
-        WebListing(
-            "tr",
-            "td.singleindent a[href^='/index.php?showtopic=']",
-            file = "td a.torrentlink",
-            stats = ListingStats(
-                null,
-                "td:nth-of-type(4)",
-                "td:nth-of-type(5)",
-                "td:nth-of-type(6)",
-                "td:nth-of-type(3)",
-            ),
-        ),
-        setOf(TORRENT_FILE),
-        access = ProviderAccess.SEMI_PRIVATE,
-        login = mvGroupLogin,
-        categories = mapOf(OTHER to ""),
-        legacyHosts = setOf("forums.mvgroup.org"),
-        serviceId = "mvgroup",
-    ),
-    member(
-        "mvgroupmain", "MVGroup Main", listOf("https://forums.mvgroup.org"),
-        memberSearch(
-            "/maintracker.php",
-            "filter",
-            fields = mapOf("seed" to "0", "orderby" to "added", "order" to "DESC"),
-        ),
-        WebListing(
-            "tr",
-            "td.singleindent a[href^='/index.php?showtopic=']",
-            file = "td a.torrentlink",
-            stats = ListingStats(
-                null,
-                "td:nth-of-type(4)",
-                "td:nth-of-type(5)",
-                "td:nth-of-type(6)",
-                "td:nth-of-type(3)",
-            ),
-        ),
-        setOf(TORRENT_FILE),
-        access = ProviderAccess.SEMI_PRIVATE,
-        login = mvGroupLogin,
-        categories = mapOf(OTHER to ""),
-        legacyHosts = setOf("forums.mvgroup.org"),
-        serviceId = "mvgroup",
-    ),
+    mvGroup("mvgroupforum", "MVGroup Forum", "/forumtracker.php"),
+    mvGroup("mvgroupmain", "MVGroup Main", "/maintracker.php"),
     member(
         "ncore", "nCore", listOf("https://ncore.pro"),
         memberSearch(

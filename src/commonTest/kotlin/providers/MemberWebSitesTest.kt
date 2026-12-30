@@ -8,6 +8,7 @@ import io.ktor.http.parseQueryString
 import kotlinx.coroutines.test.runTest
 import torrentsearch.BuiltInProviders
 import torrentsearch.TestServer
+import torrentsearch.models.Category
 import torrentsearch.models.ProviderConfig
 import torrentsearch.models.ProviderCredentials
 import torrentsearch.models.ResolveResult
@@ -39,6 +40,7 @@ class MemberWebSitesTest {
         detail: String? = null,
         hashOnly: Boolean = false,
         post: Boolean = false,
+        expectedCategory: Category? = null,
     ) = runTest {
         val server = TestServer { request ->
             when {
@@ -49,7 +51,7 @@ class MemberWebSitesTest {
             }
         }
         val provider = BuiltInProviders.create(name, server.client, config)
-        val result = provider.search(TorrentQuery("Example")).success()
+        val result = provider.search(TorrentQuery("Example", category = Category.ALL)).success()
         when (name) {
             "torrentdd" -> assertEquals(listOf("/browse.php", "/browse18.php"), server.urls.map { it.encodedPath })
             "totheglory2fa" -> assertEquals(listOf("M", "G"), server.urls.map { it.parameters["c"] })
@@ -66,6 +68,7 @@ class MemberWebSitesTest {
         assertContains(request.headers[HttpHeaders.Cookie].orEmpty(), "sid=user")
         val item = result.torrents.single()
         assertEquals("Example", item.title)
+        if (expectedCategory != null) assertEquals(expectedCategory, item.category)
         assertEquals(detail == null, item.isResolved)
         val ready = if (detail == null) item else provider.resolve(listOf(item)).torrents.single()
         if (hashOnly) {
@@ -789,6 +792,7 @@ class MemberWebSitesTest {
         table(
             """<td class='singleindent'><a href='/index.php?showtopic=7' title='Example'>Example</a></td><td><a class='torrentlink' href='download.php?id=7' title='Get'>Get</a></td>""",
         ),
+        expectedCategory = Category.DOCUMENTARIES,
     )
 
     @Test fun siteMvgroupmain() = checkSite(
@@ -798,6 +802,7 @@ class MemberWebSitesTest {
         table(
             """<td class='singleindent'><a href='/index.php?showtopic=7' title='Example'>Example</a></td><td><a class='torrentlink' href='download.php?id=7' title='Get'>Get</a></td>""",
         ),
+        expectedCategory = Category.DOCUMENTARIES,
     )
 
     @Test fun siteNcore() = checkSite(

@@ -209,7 +209,6 @@ internal val webSites = listOf(
             matchWords = true,
         ),
         setOf(MAGNET),
-        categories = mapOf(OTHER to ""),
         legacyHosts = setOf(
             "www.btmulu.asia",
             "www.btmulu.digital",
@@ -234,7 +233,6 @@ internal val webSites = listOf(
             matchWords = true,
         ),
         setOf(MAGNET),
-        categories = mapOf(OTHER to ""),
         detail = Detail(),
     ),
     discovery(
@@ -335,7 +333,6 @@ internal val webSites = listOf(
             attributeTitle = true,
         ),
         setOf(MAGNET),
-        categories = mapOf(OTHER to ""),
     ),
     discovery(
         "freejavtorrent",
@@ -499,7 +496,6 @@ internal val webSites = listOf(
             attributeTitle = true,
         ),
         setOf(MAGNET),
-        categories = mapOf(OTHER to ""),
         detail = Detail(hashApi = "/api/json_info"),
     ),
     discovery(
@@ -755,7 +751,9 @@ internal val webSites = listOf(
         contentCategories = setOf(ANIME),
     ),
     discovery(
-        "torrentby", "torrent.by", listOf("https://torrent.by"),
+        "torrentby",
+        "torrent.by",
+        listOf("https://torrent.by"),
         Endpoint("/search/", "search", route = { if (latest) "/today/" else "/search/" }) {
             if (!it.latest) append("search", it.text)
             if (!it.latest) append("category", "0")
@@ -767,7 +765,6 @@ internal val webSites = listOf(
             stats = ListingStats("td:nth-child(5)", "font[color='green']", "font[color='red']"),
         ),
         setOf(MAGNET, TORRENT_FILE),
-        categories = mapOf(OTHER to ""),
         language = "ru-RU",
         legacyHosts = setOf("torrent.by"),
     ),
@@ -877,11 +874,12 @@ internal val webSites = listOf(
             stats = ListingStats("td.size", null, null, null, "td.date"),
         ),
         setOf(MAGNET),
-        categories = mapOf(OTHER to ""),
         legacyHosts = setOf("www.torrentkitty.se"),
     ),
     discovery(
-        "torrentproject2", "TorrentProject2", listOf("https://torrentproject.cc"),
+        "torrentproject2",
+        "TorrentProject2",
+        listOf("https://torrentproject.cc"),
         Endpoint("/", "t", route = { if (latest) "/browse" else "/" }) {
             if (!it.latest) {
                 append("t", it.text)
@@ -894,7 +892,6 @@ internal val webSites = listOf(
             stats = ListingStats("span:nth-child(5)", "span:nth-child(2)", "span:nth-child(3)"),
         ),
         setOf(MAGNET, TORRENT_FILE),
-        categories = mapOf(OTHER to ""),
         legacyHosts = setOf(
             "torrentproject2.se",
             "torrentproject2.com",

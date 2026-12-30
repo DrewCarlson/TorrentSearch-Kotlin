@@ -41,7 +41,7 @@ class WebSitesTest {
         var calls = 0
         val server = TestServer { respond(if (calls++ == 0) html else checkNotNull(detail)) }
         val provider = BuiltInProviders.create(name, server.client, config)
-        val result = provider.search(TorrentQuery("Example")).success()
+        val result = provider.search(TorrentQuery("Example", category = Category.ALL)).success()
         val url = server.urls.single()
         assertContains(url.toString(), route)
         assertEquals(detail != null, result.requiresResolution)

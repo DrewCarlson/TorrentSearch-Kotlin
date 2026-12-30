@@ -45,6 +45,32 @@ class ProviderRegistryTest {
     private fun site(id: String) = assertNotNull(BuiltInProviders.find(id), id)
 
     @Test
+    fun generalIndexesAndDocumentarySitesAcceptUnfilteredSearches() {
+        val general = listOf(
+            "btdirectory",
+            "damagnet",
+            "filemood",
+            "magnetdownload",
+            "torrentby",
+            "torrentkitty",
+            "torrentproject2",
+        )
+        val query = TorrentQuery("Example", category = ALL)
+        for (id in general) {
+            val definition = site(id)
+            assertEquals(setOf(ALL), definition.contentCategories, id)
+            assertEquals(setOf(ALL), definition.capabilities.categories, id)
+            assertTrue(definition.canSearch(query), id)
+        }
+        for (id in listOf("mvgroupforum", "mvgroupmain")) {
+            val definition = site(id)
+            assertEquals(setOf(DOCUMENTARIES), definition.contentCategories, id)
+            assertTrue(definition.canSearch(query, cookies), id)
+            assertEquals(CategoryFiltering.NONE, definition.categoryFiltering(DOCUMENTARIES), id)
+        }
+    }
+
+    @Test
     fun contentHintsDoNotAddRequestFilters() {
         val specialists = mapOf(
             setOf(ANIME) to "dmhy tokyotosho bangumi-moe animelayer bakabt animetorrentsro shakaw",
