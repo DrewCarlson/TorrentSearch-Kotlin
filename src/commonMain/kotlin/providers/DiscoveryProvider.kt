@@ -4,7 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.http.*
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import ktsoup.KtSoupParser
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
@@ -44,6 +43,8 @@ internal class Detail(
     val parameter: String? = null,
     val hashText: Boolean = false,
     val hashApi: String? = null,
+    val intermediate: String? = null,
+    val titlePrefix: String? = null,
 )
 
 internal fun interface Results {
@@ -214,7 +215,10 @@ internal class DiscoveryProvider(
         if (detail == null || details == null) return@resolveDownloads null to unexpected()
         if (options.login != null) ensureLogin(client, options.login)?.let { return@resolveDownloads null to it }
         val (body, error) = httpGet(client) {
-            if (detail.hashApi == null) url.takeFrom(details)
+            if (detail.intermediate != null) {
+                val id = details.encodedPath.substringAfterLast('-').removeSuffix(".html")
+                url.takeFrom(baseUrl + detail.intermediate + id.encodeURLParameter())
+            } else if (detail.hashApi == null) url.takeFrom(details)
             else {
                 url.takeFrom(baseUrl + detail.hashApi)
                 url.parameters.append("hashes", details.segments.last())
@@ -223,10 +227,15 @@ internal class DiscoveryProvider(
         if (body == null) return@resolveDownloads null to error
         val raw = when {
             detail.hashApi != null -> hexHash.find(body)?.value
-            detail.hashText -> KtSoupParser.parse(body).use { doc ->
+            detail.hashText -> parseHtml(body).use { doc ->
                 doc.querySelectorAll(checkNotNull(detail.selector)).firstNotNullOfOrNull { hexHash.find(it.textContent())?.value }
             }
-            else -> KtSoupParser.parse(body).use { doc ->
+            detail.titlePrefix != null -> parseHtml(body).use { doc ->
+                doc.querySelectorAll("a[title]").firstOrNull {
+                    it.attr("title")?.startsWith(detail.titlePrefix) == true
+                }?.attr("href")
+            }
+            else -> parseHtml(body).use { doc ->
                 doc.querySelector(detail.selector ?: "a[href^='magnet:?']")?.attr("href")
                     ?: if (detail.selector == null) embeddedMagnet.find(body)?.value else null
             }

@@ -2,7 +2,6 @@ package torrentsearch.providers
 
 import io.ktor.http.parseQueryString
 import ktsoup.KtSoupElement
-import ktsoup.KtSoupParser
 import torrentsearch.internal.*
 import torrentsearch.models.TorrentDescription
 
@@ -60,14 +59,17 @@ internal class WebListing(
     private val detailTitle: Boolean = false,
 ) : Results {
     override fun DiscoveryProvider.parse(body: String, request: Lookup): List<TorrentDescription>? =
-        KtSoupParser.parse(body).use { doc ->
+        parseHtml(body).use { doc ->
             val rows = doc.querySelectorAll(row)
             val matches = buildList {
                 for (i in rows.indices step if (paired) 2 else 1) {
                     val item = rows[i]
                     val second = if (paired) rows.getOrNull(i + 1) else null
                     val label = item.querySelector(title) ?: continue
-                    val name = if (attributeTitle) label.titleOrText() else label.textContent().trim()
+                    val name = if (attributeTitle) {
+                        label.attr("title")?.takeIf { it.isNotBlank() }
+                            ?: label.querySelector(info)?.titleOrText() ?: label.textContent().trim()
+                    } else label.textContent().trim()
                     val href = if (detailTitle) item.querySelectorAll("a").firstOrNull {
                         it.querySelector(title) != null
                     }?.attr("href") else item.href(info) ?: second?.href(info)

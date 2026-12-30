@@ -4,7 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.cookies
 import io.ktor.http.*
 import kotlinx.coroutines.sync.withLock
-import ktsoup.KtSoupParser
+import torrentsearch.internal.parseHtml
 import torrentsearch.models.ProviderResult
 
 internal class LoginForm(
@@ -53,7 +53,7 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
         if (form.page != null) {
             val (html, error) = loginPage(client, form.page)
             if (html == null) return@withLock error
-            val found = KtSoupParser.parse(html).use { doc ->
+            val found = parseHtml(html).use { doc ->
                 val element = doc.querySelector(form.selector) ?: return@use false
                 if (form.useAction) {
                     val action = element.attr("action")?.trim().orEmpty()

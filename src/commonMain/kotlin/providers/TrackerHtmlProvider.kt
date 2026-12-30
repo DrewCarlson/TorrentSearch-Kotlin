@@ -5,7 +5,6 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.parameter
 import io.ktor.http.*
 import ktsoup.KtSoupElement
-import ktsoup.KtSoupParser
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.*
@@ -52,7 +51,7 @@ internal class TrackerHtmlProvider(
             ensureLogin(client, options.login)?.let { return@resolveDownloads null to it }
             val (body, error) = httpGet(client) { url.takeFrom(details) }
             if (body == null) return@resolveDownloads null to error
-            KtSoupParser.parse(body).use { doc ->
+            parseHtml(body).use { doc ->
                 if (doc.querySelector("input[type=password]") != null) return@use null to login()
                 val file = doc.querySelectorAll("a[href*='download.php?id=']").firstNotNullOfOrNull { link ->
                     fileLink(link.attr("href"))?.takeIf { it.parameters["id"] == item.id }
@@ -98,7 +97,7 @@ internal class TrackerHtmlProvider(
             if (xbtt) xbttParams(ids) else nexusParams(ids, area)
         }
         if (body == null) return error!!
-        return KtSoupParser.parse(body).use { document ->
+        return parseHtml(body).use { document ->
             if (document.querySelector("input[type=password], form[action*=takelogin]") != null) return@use login()
             val candidates = document.querySelectorAll(rows)
             var filtered = false

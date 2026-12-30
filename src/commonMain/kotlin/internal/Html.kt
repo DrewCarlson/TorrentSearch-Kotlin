@@ -1,9 +1,26 @@
 package torrentsearch.internal
 
 import io.ktor.http.Url
+import io.ktor.util.PlatformUtils
+import ktsoup.KtSoupDocument
 import ktsoup.KtSoupElement
+import ktsoup.KtSoupParser
 import torrentsearch.providers.sameOrigin
 import kotlin.time.Instant
+
+internal fun parseHtml(html: String): KtSoupDocument {
+    // KtSoup 0.7.0 passes the character count as the UTF-8 byte count on Native.
+    if (!PlatformUtils.IS_NATIVE || html.all { it.code < 128 }) return KtSoupParser.parse(html)
+    val bytes = html.encodeToByteArray()
+    var offset = 0
+    return KtSoupParser.parseChunked(minOf(bytes.size, 32768)) { buffer ->
+        if (offset == bytes.size) return@parseChunked -1
+        val count = minOf(buffer.size, bytes.size - offset)
+        bytes.copyInto(buffer, startIndex = offset, endIndex = offset + count)
+        offset += count
+        count
+    }
+}
 
 internal fun KtSoupElement.text(selector: String): String? =
     querySelector(selector)?.textContent()?.trim()?.ifEmpty { null }

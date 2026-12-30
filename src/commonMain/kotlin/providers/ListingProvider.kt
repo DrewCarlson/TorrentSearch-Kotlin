@@ -3,7 +3,6 @@ package torrentsearch.providers
 import io.ktor.client.HttpClient
 import io.ktor.http.*
 import ktsoup.KtSoupElement
-import ktsoup.KtSoupParser
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
@@ -112,7 +111,7 @@ internal class ListingProvider(
             else emptyMap()
         val (html, error) = browse(fields, headers)
         if (html == null) return error!!
-        return KtSoupParser.parse(html).use { doc ->
+        return parseHtml(html).use { doc ->
             val matches = doc.querySelectorAll(listing.row).mapNotNull { parse(it, query.category) }
             if (matches.isEmpty()) {
                 if (doc.querySelector("input[type=password]") != null) return@use login()
@@ -203,7 +202,7 @@ internal class ListingProvider(
             } else details
             val (body, error) = httpGet(client) { url.takeFrom(target) }
             if (body == null) return@resolveDownloads null to error
-            val result = KtSoupParser.parse(body).use { doc ->
+            val result = parseHtml(body).use { doc ->
                 doc.querySelectorAll(downloadSelector).firstNotNullOfOrNull { link ->
                     val href = link.attr("href") ?: return@firstNotNullOfOrNull null
                     val url = file(href.replace("index.php?page=downloadcheck&id=", "download.php?id="))

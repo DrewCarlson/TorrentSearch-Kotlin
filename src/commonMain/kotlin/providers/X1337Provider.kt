@@ -5,7 +5,6 @@ import io.ktor.http.appendPathSegments
 import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.takeFrom
 import ktsoup.KtSoupElement
-import ktsoup.KtSoupParser
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
@@ -106,7 +105,7 @@ internal class X1337Provider(
         }
 
     private fun parseDetails(torrent: TorrentDescription, html: String): TorrentDescription? {
-        return KtSoupParser.parse(html).use { document ->
+        return parseHtml(html).use { document ->
             val magnetUrl = document.querySelector("a[href^=\"magnet:\"]")?.attr("href") ?: return@use null
             val hash = findInfoHash(magnetUrl) ?: return@use null
             val details = document.querySelectorAll("ul.list li").mapNotNull { item ->
@@ -153,7 +152,7 @@ internal class X1337Provider(
     }
 
     private fun parseResultsList(html: String, category: Category?, page: Int): ProviderResult {
-        return KtSoupParser.parse(html).use { document ->
+        return parseHtml(html).use { document ->
             val rows = document.querySelectorAll("table.table-list tbody tr")
             val now = Clock.System.now()
             val torrents = rows.mapNotNull { extractRowDetails(it, category, now) }

@@ -16,6 +16,15 @@ class DiscoveryProviderTest {
     )
 
     @Test
+    fun readsLinksAfterMultipleChunksOfMultibyteText() = runTest {
+        val prefix = "世界".repeat(6000)
+        val server = serverWith("<p>$prefix</p><article><a href='/last'>最後</a></article>")
+        val item = site.create(server.client).latest().success().torrents.single()
+        assertEquals("最後", item.title)
+        assertEquals("https://site.example/last", item.infoUrl)
+    }
+
+    @Test
     fun resolvesSelectedPostsOnceAndKeepsOriginalMagnet() = runTest {
         val magnet = "magnet:?xt=urn:btih:$hash&tr=https://site.example/announce"
         val server = TestServer {

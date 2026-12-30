@@ -3,7 +3,6 @@ package torrentsearch.providers
 import io.ktor.client.HttpClient
 import io.ktor.http.*
 import ktsoup.KtSoupElement
-import ktsoup.KtSoupParser
 import torrentsearch.ProviderDefinition
 import torrentsearch.internal.*
 import torrentsearch.models.*
@@ -54,7 +53,7 @@ internal class BrowseProvider(
             }
         }
         if (body == null) return error!!
-        return KtSoupParser.parse(body).use { doc ->
+        return parseHtml(body).use { doc ->
             if (doc.querySelector("input[type=password]") != null) return@use login()
             val selector = when {
                 !tsue -> "table#torrent_table tr.torrent"
