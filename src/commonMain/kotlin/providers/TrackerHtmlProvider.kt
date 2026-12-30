@@ -184,6 +184,7 @@ internal class TrackerHtmlProvider(
             Layout.INFO -> origin.localLink(row.href("a[href*='cat[]']"))?.parameters?.get("cat[]")?.toIntOrNull()
             else -> origin.localLink(row.href("a[href*='cat=']"))?.parameters?.get("cat")?.toIntOrNull()
         }
+        val hitAndRun = options.hitAndRun?.takeIf { row.querySelector("img.hitandrun, img[title='H&R']") != null }
         val stats = row.readStats(options.layout, xbtt)
         val (down, up) = row.multipliers(xbtt)
         return TorrentDescription(
@@ -201,8 +202,8 @@ internal class TrackerHtmlProvider(
             grabs = if (stats.grabs == "Never") 0 else parseCount(stats.grabs),
             fileCount = parseCount(stats.files),
             publishedAt = trackerTime(stats.date, if (xbtt) "Z" else "+08:00"),
-            minimumRatio = options.minimumRatio,
-            minimumSeedMinutes = options.seedMinutes,
+            minimumRatio = hitAndRun?.minimumRatio ?: options.minimumRatio,
+            minimumSeedMinutes = hitAndRun?.seedMinutes ?: options.seedMinutes,
             downloadFactor = down,
             uploadFactor = up,
         )

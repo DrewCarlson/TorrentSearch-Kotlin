@@ -253,7 +253,7 @@ internal val memberWebSites = listOf(
         setOf(MAGNET),
         access = ProviderAccess.SEMI_PRIVATE,
         language = "zh-CN",
-        auth = MemberAuth(hashOnly = true),
+        auth = visitorAccount,
     ),
     member(
         "devil-torrents", "Devil-Torrents", listOf("https://devil-torrents.pl"),
@@ -895,7 +895,7 @@ internal val memberWebSites = listOf(
         setOf(MAGNET),
         access = ProviderAccess.SEMI_PRIVATE,
         language = "zh-CN",
-        auth = MemberAuth(hashOnly = true),
+        auth = visitorAccount,
     ),
     member(
         "mojblink", "MOJBLiNK", listOf("https://www.mojblink.si"),
@@ -1214,7 +1214,11 @@ internal val memberWebSites = listOf(
     ),
     member(
         "sktorrent", "Sk-CzTorrent", listOf("https://sktorrent.eu"),
-        memberSearch("/torrent/torrents.php", "search", fields = mapOf("active" to "0")),
+        Endpoint("/torrent/torrents.php", "search", "category") {
+            append("search", it.text)
+            if (it.category.isNotEmpty()) append("category", it.category.replace(',', ';') + ";")
+            append("active", "0")
+        },
         WebListing(
             "tr", "a[href^='details.php?id=']",
             file = "a[href^='download.php?id=']",
@@ -1222,6 +1226,11 @@ internal val memberWebSites = listOf(
             stats = ListingStats("td:nth-child(3)", "td:nth-child(5)", "td:nth-child(6)", "td:nth-child(7)", "td:nth-child(3)"),
         ),
         setOf(TORRENT_FILE),
+        categories = mapOf(
+            MOVIES to "1,5,15,31,14,20,3,29,19,28,43", TV to "16,42,44", DOCUMENTARIES to "17",
+            GAMES to "18,30,37,59,60,63", AUDIO to "2,22,24,45,26", APPS to "21,27",
+            XXX to "9", BOOKS to "23", OTHER to "25,58",
+        ),
         access = ProviderAccess.SEMI_PRIVATE,
         language = "cs-CZ",
         login = LoginForm(
@@ -1446,13 +1455,24 @@ internal val memberWebSites = listOf(
     ),
     member(
         "torrenting", "Torrenting", listOf("https://torrenting.com"),
-        memberSearch("/t", "q", fields = mapOf("qf" to "ti"), imdb = true, imdbFields = mapOf("qf" to "adv")),
+        Endpoint("/t", "q", category = "#", imdb = true, tmdb = "q") { request ->
+            val tmdb = request.tmdbId
+            val title = request.query.searchText()
+            append("q", listOfNotNull(request.text.takeIf { request.imdb }, tmdb?.toString(), title).joinToString(" "))
+            append("qf", if (request.imdb || tmdb != null) "adv" else "ti")
+            if (request.category.isNotEmpty()) request.category.split(',').forEach { append(it, "") }
+        },
         WebListing(
             "tr", "a[href^='/t/']",
             file = "a[href^='/download.php/']",
             stats = ListingStats("td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(1)", null, "td.al div.sub"),
         ),
         setOf(TORRENT_FILE),
+        categories = mapOf(
+            MOVIES to "25,96,11,5,103,3,21,22,13,44,48,1", TV to "24,104,32,7,34,31,33,26,2,46,14,82",
+            GAMES to "10,4,18,8,9", AUDIO to "17,27,23,41,45,16", ANIME to "29", AUDIOBOOKS to "42,105",
+            BOOKS to "20,102", DOCUMENTARIES to "30", OTHER to "95,47", APPS to "43,28,12", XXX to "19,6,15",
+        ),
         ratio = 1.0,
         seedMinutes = 4320,
     ),

@@ -4,7 +4,7 @@ import torrentsearch.ChallengeSolver
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-public enum class CredentialField { API_KEY, PASSKEY, COOKIES, USERNAME, PASSWORD, PIN, CSRF_TOKEN }
+public enum class CredentialField { API_KEY, PASSKEY, COOKIES, USERNAME, PASSWORD, PIN, CSRF_TOKEN, CHALLENGE_SOLVER }
 
 public class ProviderCredentials(
     public val passkey: String? = null,

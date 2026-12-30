@@ -29,6 +29,8 @@ internal class SearchRoute(
     val post: Boolean = false,
     val charset: LegacyCharset? = null,
     val imdb: String? = null,
+    val tmdb: String? = null,
+    val tvdb: String? = null,
     val shortImdb: Boolean = false,
     val imdbFields: Map<String, String> = emptyMap(),
     val pageSize: Int = 50,
@@ -37,7 +39,10 @@ internal class SearchRoute(
     val csrf: Boolean = false,
     val cookie: String? = null,
 ) {
-    fun parameters(text: String, ids: List<Int>, page: Int, byImdb: Boolean): Parameters = parameters {
+    fun parameters(text: String, ids: List<Int>, request: TorrentQuery, byImdb: Boolean): Parameters = parameters {
+        val page = request.page
+        if (tmdb != null) request.tmdbId?.takeIf { it > 0 }?.let { append(tmdb, it.toString()) }
+        if (tvdb != null) request.tvdbId?.takeIf { it > 0 }?.let { append(tvdb, it.toString()) }
         fields.forEach { (key, value) -> append(key, value) }
         if (byImdb) imdbFields.forEach { (key, value) -> set(key, value) }
         val key = if (byImdb) imdb ?: query else query
@@ -102,6 +107,9 @@ internal fun classic(
         put(PAGE, route.paging.key)
         if (route.filter != CategoryFilter.NONE) put(CATEGORY, route.filter.key)
         route.imdb?.let { put(IMDB_ID, it) }
+        route.tmdb?.let { put(TMDB_ID, it) }
+        route.tvdb?.let { put(TVDB_ID, it) }
+        if (xmlApi) put(TMDB_ID, "tmdbid")
     }
     val mapping = mapOf(Category.ALL to "") + categories
     val options = TrackerOptions(login = login, minimumRatio = ratio, seedMinutes = minutes)
@@ -118,6 +126,7 @@ internal fun classic(
         },
         downloadOnly = if (feed == Feed.RAR_PASSKEY) setOf(PASSKEY) else emptySet(),
         apiSearchPath = if (xmlApi) "/api.php" else null,
+        apiOnlyIds = if (xmlApi) setOf(TMDB_ID) else emptySet(),
         localCategories = when (route.filter) {
             CategoryFilter.SINGLE, CategoryFilter.CAT -> categories.filterValues { ',' in it }.keys
             CategoryFilter.NONE -> if (categories.size > 1) categories.keys else emptySet()

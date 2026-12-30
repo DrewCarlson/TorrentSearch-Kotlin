@@ -1,10 +1,46 @@
 package torrentsearch.providers
 
+import torrentsearch.ProviderDefinition
+import torrentsearch.models.Category
 import torrentsearch.models.Category.*
 
-internal val nexusJsonSites = listOf(
-    tracker(
-        TrackerFormat.NEXUS_JSON, "13city", "13City",
+private val twoStepLogin = LoginForm(fields = loginFields + ("secret" to ""), twoStep = true)
+
+private fun MutableList<ProviderDefinition>.nexus(
+    name: String,
+    display: String,
+    addresses: List<String>,
+    categories: Map<Category, List<Int>>,
+    legacyHosts: Set<String> = emptySet(),
+    minimumRatio: Double? = null,
+    seedMinutes: Int? = null,
+    login: LoginForm? = null,
+    imdbArea: Int? = 4,
+    doubanArea: Int? = if (imdbArea != null) 1 else null,
+    layout: Layout = Layout.STANDARD,
+    special: Set<Int> = emptySet(),
+    htmlRatio: Double? = minimumRatio,
+    htmlMinutes: Int? = seedMinutes,
+    hitAndRun: HitAndRun? = null,
+) {
+    add(tracker(
+        TrackerFormat.NEXUS_JSON, name, display, addresses, categories,
+        TrackerOptions(minimumRatio = minimumRatio, seedMinutes = seedMinutes),
+        legacyHosts = legacyHosts,
+    ))
+    add(tracker(
+        TrackerFormat.NEXUS_HTML, "$name-html", "$display (HTML)", addresses, categories,
+        TrackerOptions(
+            login = login, imdbArea = imdbArea, doubanArea = doubanArea, layout = layout, special = special,
+            minimumRatio = htmlRatio, seedMinutes = htmlMinutes, hitAndRun = hitAndRun,
+        ),
+        legacyHosts = legacyHosts, serviceId = name,
+    ))
+}
+
+internal val pairedNexusSites = buildList {
+    nexus(
+        "13city", "13City",
         addresses = listOf("https://13city.org"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -16,10 +52,11 @@ internal val nexusJsonSites = listOf(
             AUDIOBOOKS to listOf(409),
             DOCUMENTARIES to listOf(413),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 1440),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "1ptbar", "1ptbar",
+        minimumRatio = 2.0,
+        seedMinutes = 1440,
+    )
+    nexus(
+        "1ptbar", "1ptbar",
         addresses = listOf("https://1ptba.com"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -34,10 +71,11 @@ internal val nexusJsonSites = listOf(
             OTHER to listOf(409),
             XXX to listOf(610, 611, 612, 613, 614, 615, 616, 617, 618, 619, 620, 621, 622, 623, 624, 625),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "alingpt", "alingPT",
+        special = (610..625).toSet(),
+        layout = Layout.TRAILING,
+    )
+    nexus(
+        "alingpt", "alingPT",
         addresses = listOf("https://pt.aling.de"),
         categories = mapOf(
             ANIME to listOf(405),
@@ -45,10 +83,11 @@ internal val nexusJsonSites = listOf(
             MOVIES to listOf(401),
             DOCUMENTARIES to listOf(404),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "baozipt", "baoziPT",
+        minimumRatio = 2.0,
+        seedMinutes = 2880,
+    )
+    nexus(
+        "baozipt", "baoziPT",
         addresses = listOf("https://p.t-baozi.cc"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -59,10 +98,11 @@ internal val nexusJsonSites = listOf(
             AUDIO to listOf(408),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 1440),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "crabpt", "CrabPT (蟹黄堡)",
+        minimumRatio = 2.0,
+        seedMinutes = 1440,
+    )
+    nexus(
+        "crabpt", "CrabPT (蟹黄堡)",
         addresses = listOf("https://crabpt.vip"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -77,10 +117,13 @@ internal val nexusJsonSites = listOf(
             AUDIOBOOKS to listOf(411),
             BOOKS to listOf(410),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 1440),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "cyanbug", "cyanbug (大青虫)",
+        minimumRatio = 1.0,
+        seedMinutes = 1440,
+        login = twoStepLogin,
+        special = setOf(410, 411, 412, 414, 415),
+    )
+    nexus(
+        "cyanbug", "cyanbug (大青虫)",
         addresses = listOf("https://cyanbug.net"),
         categories = mapOf(
             OTHER to listOf(409),
@@ -91,10 +134,11 @@ internal val nexusJsonSites = listOf(
             ANIME to listOf(405),
             MOVIES to listOf(401),
         ),
-        options = TrackerOptions(seedMinutes = 4320),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "daxiangjiao", "DaXiangJiao (大香蕉)",
+        seedMinutes = 4320,
+        login = twoStepLogin,
+    )
+    nexus(
+        "daxiangjiao", "DaXiangJiao (大香蕉)",
         addresses = listOf("https://pt.daxiangjiao.org"),
         categories = mapOf(
             MOVIES to listOf(401, 410),
@@ -104,10 +148,12 @@ internal val nexusJsonSites = listOf(
             AUDIO to listOf(408),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(seedMinutes = 1440),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "depthstudio", "Depth Studio",
+        seedMinutes = 1440,
+        imdbArea = null,
+        special = setOf(410, 411, 412),
+    )
+    nexus(
+        "depthstudio", "Depth Studio",
         addresses = listOf("https://dstudio.me"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -118,10 +164,10 @@ internal val nexusJsonSites = listOf(
             AUDIO to listOf(408),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(seedMinutes = 2880),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "discfan", "DiscFan",
+        seedMinutes = 2880,
+    )
+    nexus(
+        "discfan", "DiscFan",
         addresses = listOf("https://discfan.net"),
         categories = mapOf(
             MOVIES to listOf(401, 402, 403, 404, 405, 406, 410),
@@ -130,10 +176,14 @@ internal val nexusJsonSites = listOf(
             DOCUMENTARIES to listOf(413),
             ANIME to listOf(419),
         ),
-        options = TrackerOptions(minimumRatio = 0.9, seedMinutes = 1440),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "freefarm", "Free Farm (自由农场)",
+        minimumRatio = 0.9,
+        seedMinutes = 1440,
+        login = standardLogin,
+        htmlMinutes = null,
+        doubanArea = null,
+    )
+    nexus(
+        "freefarm", "Free Farm (自由农场)",
         addresses = listOf("https://pt.0ff.cc"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -146,10 +196,12 @@ internal val nexusJsonSites = listOf(
             APPS to listOf(416),
             GAMES to listOf(417),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "hdbao", "HDBao",
+        special = (413..426).toSet(),
+        htmlMinutes = 4320,
+        hitAndRun = HitAndRun(10080),
+    )
+    nexus(
+        "hdbao", "HDBao",
         addresses = listOf("https://hdbao.cc"),
         categories = mapOf(
             TV to listOf(402, 403, 405, 407),
@@ -160,10 +212,10 @@ internal val nexusJsonSites = listOf(
             BOOKS to listOf(410),
             OTHER to listOf(411),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "hdvideo", "HDVideo",
+        imdbArea = null,
+    )
+    nexus(
+        "hdvideo", "HDVideo",
         addresses = listOf("https://hdvideo.top"),
         categories = mapOf(
             AUDIO to listOf(406),
@@ -173,10 +225,12 @@ internal val nexusJsonSites = listOf(
             ANIME to listOf(405),
             MOVIES to listOf(401),
         ),
-        options = TrackerOptions(seedMinutes = 1440),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "kufei", "Kufei (库非)",
+        seedMinutes = 1440,
+        login = twoStepLogin,
+        layout = Layout.SIXTH,
+    )
+    nexus(
+        "kufei", "Kufei (库非)",
         addresses = listOf("https://kufei.org"),
         categories = mapOf(
             GAMES to listOf(410),
@@ -191,10 +245,10 @@ internal val nexusJsonSites = listOf(
             DOCUMENTARIES to listOf(404),
             MOVIES to listOf(401),
         ),
-        options = TrackerOptions(minimumRatio = 1.0),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "lajidui", "lajidui",
+        minimumRatio = 1.0,
+    )
+    nexus(
+        "lajidui", "lajidui",
         addresses = listOf("https://pt.lajidui.top"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -209,10 +263,11 @@ internal val nexusJsonSites = listOf(
             APPS to listOf(414),
             AUDIOBOOKS to listOf(416),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "lemonhd-net", "LemonHD.net",
+        minimumRatio = 2.0,
+        seedMinutes = 2880,
+    )
+    nexus(
+        "lemonhd-net", "LemonHD.net",
         addresses = listOf("https://lemonhd.net"),
         categories = mapOf(
             MOVIES to listOf(401, 408),
@@ -223,10 +278,11 @@ internal val nexusJsonSites = listOf(
             TV to listOf(406, 407),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(minimumRatio = 1.0),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "longpt", "LongPT",
+        minimumRatio = 1.0,
+        login = standardLogin,
+    )
+    nexus(
+        "longpt", "LongPT",
         addresses = listOf("https://longpt.org"),
         categories = mapOf(
             MUSIC to listOf(406, 408),
@@ -237,27 +293,31 @@ internal val nexusJsonSites = listOf(
             DOCUMENTARIES to listOf(404),
             MOVIES to listOf(401),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "musopia", "Musopia (音乐乌托邦)",
+        login = LoginForm(fields = mapOf("secret" to ""), twoStep = true),
+    )
+    nexus(
+        "musopia", "Musopia (音乐乌托邦)",
         addresses = listOf("https://www.musopia.vip"),
         categories = mapOf(
             MUSIC to listOf(406, 407, 408),
             AUDIO to listOf(409),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 8640),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "nicept", "NicePT",
+        minimumRatio = 1.0,
+        seedMinutes = 8640,
+        imdbArea = null,
+    )
+    nexus(
+        "nicept", "NicePT",
         addresses = listOf("https://www.nicept.net"),
         categories = mapOf(
             XXX to listOf(401, 402, 403, 404, 500, 501, 503, 504),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 4320),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "oshenpt", "OshenPT",
+        minimumRatio = 1.0,
+        seedMinutes = 4320,
+        imdbArea = null,
+    )
+    nexus(
+        "oshenpt", "OshenPT",
         addresses = listOf("https://www.oshen.win"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -269,10 +329,11 @@ internal val nexusJsonSites = listOf(
             AUDIO to listOf(408),
             GAMES to listOf(410),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "phoenixpt", "PhoenixPT (凤凰PT)",
+        login = LoginForm(fields = loginFields, twoStep = true),
+        imdbArea = 1,
+    )
+    nexus(
+        "phoenixpt", "PhoenixPT (凤凰PT)",
         addresses = listOf("https://pt.521.best"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -284,10 +345,11 @@ internal val nexusJsonSites = listOf(
             AUDIO to listOf(406),
             XXX to listOf(408),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "ptcafe", "PTCafe (咖啡)",
+        minimumRatio = 2.0,
+        seedMinutes = 2880,
+    )
+    nexus(
+        "ptcafe", "PTCafe (咖啡)",
         addresses = listOf("https://ptcafe.club"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -298,10 +360,11 @@ internal val nexusJsonSites = listOf(
             AUDIO to listOf(408),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(minimumRatio = 0.8),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "ptgtk", "PT GTK",
+        minimumRatio = 0.8,
+        login = twoStepLogin,
+    )
+    nexus(
+        "ptgtk", "PT GTK",
         addresses = listOf("https://pt.gtkpw.xyz"),
         legacyHosts = setOf("pt.gtk.pw"),
         categories = mapOf(
@@ -314,10 +377,10 @@ internal val nexusJsonSites = listOf(
             AUDIO to listOf(408, 411),
             BOOKS to listOf(410),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "ptsbao", "PTSBAO",
+        login = twoStepLogin,
+    )
+    nexus(
+        "ptsbao", "PTSBAO",
         addresses = listOf("https://ptsbao.club"),
         categories = mapOf(
             OTHER to listOf(409, 424),
@@ -327,10 +390,10 @@ internal val nexusJsonSites = listOf(
             ANIME to listOf(405),
             TV to listOf(402, 403),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "ptskit", "PTSKIT",
+        doubanArea = null,
+    )
+    nexus(
+        "ptskit", "PTSKIT",
         addresses = listOf("https://www.ptskit.org"),
         categories = mapOf(
             TV to listOf(401, 402, 403, 405, 409),
@@ -340,10 +403,12 @@ internal val nexusJsonSites = listOf(
             OTHER to listOf(406),
             XXX to listOf(410, 411, 412, 413, 414, 415, 416),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 1440),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "ptzone", "PTzone",
+        minimumRatio = 1.0,
+        seedMinutes = 1440,
+        special = (410..416).toSet(),
+    )
+    nexus(
+        "ptzone", "PTzone",
         addresses = listOf("https://ptzone.xyz"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -355,10 +420,9 @@ internal val nexusJsonSites = listOf(
             APPS to listOf(410),
             GAMES to listOf(411),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "railgunpt", "RailgunPT",
+    )
+    nexus(
+        "railgunpt", "RailgunPT",
         addresses = listOf("https://bilibili.download"),
         categories = mapOf(
             AUDIO to listOf(408),
@@ -373,10 +437,11 @@ internal val nexusJsonSites = listOf(
             APPS to listOf(410),
             MOVIES to listOf(401),
         ),
-        options = TrackerOptions(minimumRatio = 1.0),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "soulvoice", "SoulVoice (聆音Club)",
+        minimumRatio = 1.0,
+        login = twoStepLogin,
+    )
+    nexus(
+        "soulvoice", "SoulVoice (聆音Club)",
         addresses = listOf("https://pt.soulvoice.club"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -387,10 +452,13 @@ internal val nexusJsonSites = listOf(
             OTHER to listOf(407, 409),
             AUDIO to listOf(408),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 4320),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "ultrahd", "UltraHD",
+        minimumRatio = 2.0,
+        seedMinutes = 4320,
+        login = twoStepLogin,
+        layout = Layout.TRAILING,
+    )
+    nexus(
+        "ultrahd", "UltraHD",
         addresses = listOf("https://ultrahd.net"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -400,10 +468,12 @@ internal val nexusJsonSites = listOf(
             MUSIC to listOf(416),
             OTHER to listOf(417),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "vc-lib", "VC-Lib",
+        htmlRatio = 2.0,
+        htmlMinutes = 10080,
+        hitAndRun = HitAndRun(20160, 3.0),
+    )
+    nexus(
+        "vc-lib", "VC-Lib",
         addresses = listOf("https://pt.vclib.online"),
         categories = mapOf(
             OTHER to listOf(403, 405, 408),
@@ -412,10 +482,13 @@ internal val nexusJsonSites = listOf(
             MUSIC to listOf(402),
             AUDIO to listOf(401, 404),
         ),
-        options = TrackerOptions(minimumRatio = 0.8, seedMinutes = 1440),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "xdy", "XDY (修道院)",
+        minimumRatio = 0.8,
+        seedMinutes = 1440,
+        imdbArea = null,
+        htmlMinutes = null,
+    )
+    nexus(
+        "xdy", "XDY (修道院)",
         addresses = listOf("https://xdypt.vip"),
         categories = mapOf(
             MOVIES to listOf(401),
@@ -427,10 +500,10 @@ internal val nexusJsonSites = listOf(
             OTHER to listOf(409),
             GAMES to listOf(410),
         ),
-        options = TrackerOptions(seedMinutes = 1440),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "xloli", "xloli",
+        seedMinutes = 1440,
+    )
+    nexus(
+        "xloli", "xloli",
         addresses = listOf("https://mua.xloli.cc"),
         legacyHosts = setOf("share.ilolicon.com"),
         categories = mapOf(
@@ -445,10 +518,10 @@ internal val nexusJsonSites = listOf(
             OTHER to listOf(411),
             XXX to listOf(418, 419, 420, 422, 423, 424, 425, 426, 427, 428, 429),
         ),
-        options = TrackerOptions(),
-    ),
-    tracker(
-        TrackerFormat.NEXUS_JSON, "zmpt", "ZmPT (织梦)",
+        special = setOf(418, 419, 420, 422, 423, 424, 425, 426, 427, 428, 429),
+    )
+    nexus(
+        "zmpt", "ZmPT (织梦)",
         addresses = listOf("https://zmpt.cc"),
         categories = mapOf(
             OTHER to listOf(409),
@@ -462,6 +535,8 @@ internal val nexusJsonSites = listOf(
             APPS to listOf(425),
             GAMES to listOf(426),
         ),
-        options = TrackerOptions(),
-    ),
-)
+        htmlRatio = 0.4,
+        htmlMinutes = 1440,
+        hitAndRun = HitAndRun(4320, 1.0),
+    )
+}

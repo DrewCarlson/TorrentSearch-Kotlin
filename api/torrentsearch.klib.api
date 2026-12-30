@@ -44,6 +44,7 @@ final enum class torrentsearch.models/Category : kotlin/Enum<torrentsearch.model
 
 final enum class torrentsearch.models/CredentialField : kotlin/Enum<torrentsearch.models/CredentialField> { // torrentsearch.models/CredentialField|null[0]
     enum entry API_KEY // torrentsearch.models/CredentialField.API_KEY|null[0]
+    enum entry CHALLENGE_SOLVER // torrentsearch.models/CredentialField.CHALLENGE_SOLVER|null[0]
     enum entry COOKIES // torrentsearch.models/CredentialField.COOKIES|null[0]
     enum entry CSRF_TOKEN // torrentsearch.models/CredentialField.CSRF_TOKEN|null[0]
     enum entry PASSKEY // torrentsearch.models/CredentialField.PASSKEY|null[0]
@@ -72,6 +73,7 @@ final enum class torrentsearch.models/Protocol : kotlin/Enum<torrentsearch.model
 final enum class torrentsearch.models/SearchParam : kotlin/Enum<torrentsearch.models/SearchParam> { // torrentsearch.models/SearchParam|null[0]
     enum entry AIR_DATE // torrentsearch.models/SearchParam.AIR_DATE|null[0]
     enum entry CATEGORY // torrentsearch.models/SearchParam.CATEGORY|null[0]
+    enum entry DOUBAN_ID // torrentsearch.models/SearchParam.DOUBAN_ID|null[0]
     enum entry EPISODE // torrentsearch.models/SearchParam.EPISODE|null[0]
     enum entry IMDB_ID // torrentsearch.models/SearchParam.IMDB_ID|null[0]
     enum entry LIMIT // torrentsearch.models/SearchParam.LIMIT|null[0]
@@ -546,6 +548,9 @@ final class torrentsearch.models/TorrentQuery { // torrentsearch.models/TorrentQ
     final var content // torrentsearch.models/TorrentQuery.content|{}content[0]
         final fun <get-content>(): kotlin/String? // torrentsearch.models/TorrentQuery.content.<get-content>|<get-content>(){}[0]
         final fun <set-content>(kotlin/String?) // torrentsearch.models/TorrentQuery.content.<set-content>|<set-content>(kotlin.String?){}[0]
+    final var doubanId // torrentsearch.models/TorrentQuery.doubanId|{}doubanId[0]
+        final fun <get-doubanId>(): kotlin/Int? // torrentsearch.models/TorrentQuery.doubanId.<get-doubanId>|<get-doubanId>(){}[0]
+        final fun <set-doubanId>(kotlin/Int?) // torrentsearch.models/TorrentQuery.doubanId.<set-doubanId>|<set-doubanId>(kotlin.Int?){}[0]
     final var episode // torrentsearch.models/TorrentQuery.episode|{}episode[0]
         final fun <get-episode>(): kotlin/Int? // torrentsearch.models/TorrentQuery.episode.<get-episode>|<get-episode>(){}[0]
         final fun <set-episode>(kotlin/Int?) // torrentsearch.models/TorrentQuery.episode.<set-episode>|<set-episode>(kotlin.Int?){}[0]
@@ -673,6 +678,7 @@ final class torrentsearch/ProviderDefinition { // torrentsearch/ProviderDefiniti
 
     final fun authenticationFor(torrentsearch.models/ProviderConfig, kotlin/Boolean = ...): torrentsearch/ProviderAuthentication? // torrentsearch/ProviderDefinition.authenticationFor|authenticationFor(torrentsearch.models.ProviderConfig;kotlin.Boolean){}[0]
     final fun canSearch(torrentsearch.models/TorrentQuery): kotlin/Boolean // torrentsearch/ProviderDefinition.canSearch|canSearch(torrentsearch.models.TorrentQuery){}[0]
+    final fun canSearch(torrentsearch.models/TorrentQuery, torrentsearch.models/ProviderConfig): kotlin/Boolean // torrentsearch/ProviderDefinition.canSearch|canSearch(torrentsearch.models.TorrentQuery;torrentsearch.models.ProviderConfig){}[0]
     final fun categoryFiltering(torrentsearch.models/Category, kotlin/Boolean = ...): torrentsearch/CategoryFiltering // torrentsearch/ProviderDefinition.categoryFiltering|categoryFiltering(torrentsearch.models.Category;kotlin.Boolean){}[0]
     final fun create(io.ktor.client/HttpClient, torrentsearch.models/ProviderConfig = ..., kotlin/Boolean = ...): torrentsearch/TorrentProvider // torrentsearch/ProviderDefinition.create|create(io.ktor.client.HttpClient;torrentsearch.models.ProviderConfig;kotlin.Boolean){}[0]
     final fun supportedIds(torrentsearch/SearchMode): kotlin.collections/Set<torrentsearch.models/SearchParam> // torrentsearch/ProviderDefinition.supportedIds|supportedIds(torrentsearch.SearchMode){}[0]

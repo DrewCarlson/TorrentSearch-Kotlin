@@ -24,7 +24,7 @@ internal val nexusHtmlSites = listOf(
         options = TrackerOptions(
             minimumRatio = 1.0,
             seedMinutes = 4320,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
             special = setOf(413, 416, 412, 418, 415, 417),
         ),
     ),
@@ -42,7 +42,7 @@ internal val nexusHtmlSites = listOf(
             APPS to listOf(411),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 2880, imdbArea = 2, searchArea = 2),
+        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 2880, imdbArea = 2, doubanArea = 2, searchArea = 2),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "azusa", "Azusa (梓喵)",
@@ -75,7 +75,7 @@ internal val nexusHtmlSites = listOf(
         options = TrackerOptions(
             minimumRatio = 1.0,
             seedMinutes = 1440,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
             layout = Layout.TRAILING,
             deriveDownload = true,
         ),
@@ -92,7 +92,7 @@ internal val nexusHtmlSites = listOf(
             MOVIES to listOf(401),
             ANIME to listOf(405),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, imdbArea = 4, layout = Layout.CARDS),
+        options = TrackerOptions(minimumRatio = 1.0, imdbArea = 4, doubanArea = 1, layout = Layout.CARDS),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "cangbaoge", "cangbaoge (CBG)",
@@ -105,7 +105,7 @@ internal val nexusHtmlSites = listOf(
             AUDIO to listOf(409),
             BOOKS to listOf(410),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "dubhe", "dubhe (天枢)",
@@ -120,7 +120,7 @@ internal val nexusHtmlSites = listOf(
             OTHER to listOf(409, 411),
             BOOKS to listOf(410),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 1440, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 1440, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "ggpt", "GGPT",
@@ -162,7 +162,7 @@ internal val nexusHtmlSites = listOf(
             GAMES to listOf(410),
             OTHER to listOf(409, 411),
         ),
-        options = TrackerOptions(minimumRatio = 1.5, seedMinutes = 2880, imdbArea = 1),
+        options = TrackerOptions(minimumRatio = 1.5, seedMinutes = 2880, imdbArea = 1, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "hdhome", "HDHome",
@@ -195,7 +195,7 @@ internal val nexusHtmlSites = listOf(
             GAMES to listOf(412),
             BOOKS to listOf(413),
         ),
-        options = TrackerOptions(seedMinutes = 2880, imdbArea = 4),
+        options = TrackerOptions(seedMinutes = 2880, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "hdtime", "HDtime",
@@ -212,7 +212,7 @@ internal val nexusHtmlSites = listOf(
             BOOKS to listOf(411),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(minimumRatio = 0.81, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 0.81, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "kamept", "KamePT",
@@ -234,7 +234,7 @@ internal val nexusHtmlSites = listOf(
             AUDIO to listOf(308, 408),
             OTHER to listOf(300, 309, 409),
         ),
-        options = TrackerOptions(imdbArea = 4, layout = Layout.STAFF),
+        options = TrackerOptions(imdbArea = 4, doubanArea = 1, layout = Layout.STAFF),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "lp-bits", "LP-Bits 2.0",
@@ -258,7 +258,7 @@ internal val nexusHtmlSites = listOf(
             OTHER to listOf(409),
             DOCUMENTARIES to listOf(411),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 1440, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 1440, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "march", "March",
@@ -272,7 +272,7 @@ internal val nexusHtmlSites = listOf(
             AUDIO to listOf(408),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "muxuege", "Muxuege",
@@ -290,7 +290,7 @@ internal val nexusHtmlSites = listOf(
             BOOKS to listOf(412),
             GAMES to listOf(411),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "nanyangpt", "NanyangPT (南洋)",
@@ -306,7 +306,7 @@ internal val nexusHtmlSites = listOf(
             APPS to listOf(409),
             GAMES to listOf(410),
         ),
-        options = TrackerOptions(imdbArea = 4),
+        options = TrackerOptions(imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "novahd", "NovaHD",
@@ -320,7 +320,7 @@ internal val nexusHtmlSites = listOf(
             AUDIO to listOf(409),
             OTHER to listOf(410),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "okpt", "OKPT",
@@ -343,7 +343,7 @@ internal val nexusHtmlSites = listOf(
         options = TrackerOptions(
             minimumRatio = 1.0,
             seedMinutes = 4320,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
             special = setOf(411, 410, 415, 406, 437),
         ),
     ),
@@ -372,7 +372,7 @@ internal val nexusHtmlSites = listOf(
             MUSIC to listOf(414),
             AUDIO to listOf(416),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 2880, imdbArea = 4, categoryKey = "cat[]"),
+        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 2880, imdbArea = 4, doubanArea = 5, categoryKey = "cat[]"),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "panda", "Panda",
@@ -390,7 +390,7 @@ internal val nexusHtmlSites = listOf(
             AUDIOBOOKS to listOf(414),
             AUDIO to listOf(408),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, imdbArea = 4, special = setOf(410, 414, 406, 408)),
+        options = TrackerOptions(minimumRatio = 1.0, imdbArea = 4, doubanArea = 1, special = setOf(410, 414, 406, 408)),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "playletpt", "PlayletPT",
@@ -429,7 +429,7 @@ internal val nexusHtmlSites = listOf(
             APPS to listOf(410),
             OTHER to listOf(411, 412),
         ),
-        options = TrackerOptions(minimumRatio = 0.9, imdbArea = 4, layout = Layout.COMMENTS),
+        options = TrackerOptions(minimumRatio = 0.9, imdbArea = 4, doubanArea = 5, layout = Layout.COMMENTS),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "ptfans", "PTFans",
@@ -449,7 +449,7 @@ internal val nexusHtmlSites = listOf(
         ),
         options = TrackerOptions(
             seedMinutes = 2880,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
             special = setOf(420, 421, 422, 423, 424, 425, 426, 427, 428, 429),
         ),
     ),
@@ -496,7 +496,7 @@ internal val nexusHtmlSites = listOf(
             AUDIO to listOf(408),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(imdbArea = 4),
+        options = TrackerOptions(imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "siqi", "Siqi",
@@ -520,7 +520,7 @@ internal val nexusHtmlSites = listOf(
             OTHER to listOf(509),
             AUDIOBOOKS to listOf(510),
         ),
-        options = TrackerOptions(imdbArea = 4, layout = Layout.TRAILING, extra = mapOf("pick" to "0")),
+        options = TrackerOptions(imdbArea = 4, doubanArea = 5, layout = Layout.TRAILING, extra = mapOf("pick" to "0")),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "tangpt", "TangPT (躺平)",
@@ -533,7 +533,7 @@ internal val nexusHtmlSites = listOf(
             MUSIC to listOf(406, 409),
             OTHER to listOf(414),
         ),
-        options = TrackerOptions(imdbArea = 4),
+        options = TrackerOptions(imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "tjupt", "TJUPT (北洋园PT)",
@@ -551,7 +551,7 @@ internal val nexusHtmlSites = listOf(
         ),
         options = TrackerOptions(
             minimumRatio = 0.8,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
             layout = Layout.TRAILING,
             deriveDownload = true,
             extra = mapOf("picktype" to "0"),
@@ -571,7 +571,7 @@ internal val nexusHtmlSites = listOf(
             COMICS to listOf(632),
             AUDIOBOOKS to listOf(633),
         ),
-        options = TrackerOptions(minimumRatio = 0.8, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 0.8, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "ubits", "UBits",
@@ -585,7 +585,7 @@ internal val nexusHtmlSites = listOf(
             AUDIOBOOKS to listOf(415),
             OTHER to listOf(408),
         ),
-        options = TrackerOptions(imdbArea = 4),
+        options = TrackerOptions(imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "xingwan", "Xingwan (星湾)",
@@ -603,7 +603,7 @@ internal val nexusHtmlSites = listOf(
             BOOKS to listOf(413),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(imdbArea = 4),
+        options = TrackerOptions(imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "xingyung", "Xingyung (星陨阁)",
@@ -617,7 +617,7 @@ internal val nexusHtmlSites = listOf(
             ANIME to listOf(405),
             MOVIES to listOf(401),
         ),
-        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 2.0, seedMinutes = 2880, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "zrpt", "ZRPT (自然)",

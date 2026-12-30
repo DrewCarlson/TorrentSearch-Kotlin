@@ -196,6 +196,8 @@ internal val gazelleSites = listOf(
             AUDIO to listOf(2),
         ),
         api = ApiOptions(
+            imdb = true,
+            catalogueNumber = true,
             categoryNames = mapOf(
                 "Movies" to 1, "Music" to 2,
             ),

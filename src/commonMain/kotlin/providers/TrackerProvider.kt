@@ -28,6 +28,8 @@ internal enum class Layout {
     SIX_FROM_END, SIXTH, VIDEO, MEDIA, INFO, SLUG, DOWNLOAD_FORM,
 }
 
+internal class HitAndRun(val seedMinutes: Int, val minimumRatio: Double? = null)
+
 internal class TrackerOptions(
     val login: LoginForm? = null,
     val path: String? = null,
@@ -44,8 +46,10 @@ internal class TrackerOptions(
     val seedMinutes: Int? = null,
     val shortImdb: Boolean = false,
     val imdbArea: Int? = null,
+    val doubanArea: Int? = null,
     val searchArea: Int = 0,
     val special: Set<Int> = emptySet(),
+    val hitAndRun: HitAndRun? = null,
     val layout: Layout = Layout.STANDARD,
     val categoryKey: String? = null,
     val resolveDetails: Boolean = false,
@@ -65,6 +69,7 @@ internal fun tracker(
     legacyHosts: Set<String> = emptySet(),
     aliases: Set<String> = emptySet(),
     access: ProviderAccess = ProviderAccess.PRIVATE,
+    serviceId: String = name.lowercase(),
 ): ProviderDefinition {
     val json = format == TrackerFormat.NEXUS_JSON
     val params = buildMap {
@@ -72,6 +77,7 @@ internal fun tracker(
         if (options.filter) put(SearchParam.CATEGORY, options.categoryKey ?: format.categoryKey)
         put(SearchParam.PAGE, "page")
         if (json) put(SearchParam.LIMIT, "per_page")
+        if (options.doubanArea != null) put(SearchParam.DOUBAN_ID, getValue(SearchParam.QUERY))
         if (options.imdbArea != null) {
             put(SearchParam.IMDB_ID, if (format == TrackerFormat.LUMINANCE) "searchtext" else getValue(SearchParam.QUERY))
         }
@@ -83,6 +89,8 @@ internal fun tracker(
     return ProviderDefinition(
         name = name,
         displayName = displayName,
+        serviceId = serviceId,
+        optionalCredentials = if (options.login?.twoStep == true) setOf(CredentialField.PIN) else emptySet(),
         addresses = addresses,
         legacyHosts = legacyHosts,
         aliases = if (json) setOf("$name-api", "$displayName (API)") else aliases,
@@ -168,13 +176,18 @@ internal abstract class TrackerProvider(
     }
 
     final override suspend fun search(query: TorrentQuery): ProviderResult {
-        val imdb = if (SearchParam.IMDB_ID in searchParams) normalizeImdbId(query.imdbId) else null
+        val ids = definition.idSearchMode(query)?.let(definition::supportedIds).orEmpty()
+        val imdb = if (SearchParam.IMDB_ID in ids) normalizeImdbId(query.imdbId) else null
         if (imdb != null) {
             val value = if (options.shortImdb) imdb.removePrefix("tt") else imdb
             return load(query, value, options.imdbArea ?: 1)
         }
-        val hasId = (SearchParam.TMDB_ID in searchParams && (query.tmdbId ?: 0) > 0) ||
-            (SearchParam.TVDB_ID in searchParams && (query.tvdbId ?: 0) > 0)
+        val douban = query.doubanId
+        if (douban != null && douban > 0 && options.doubanArea != null) {
+            return load(query, douban.toString(), options.doubanArea)
+        }
+        val hasId = (SearchParam.TMDB_ID in ids && (query.tmdbId ?: 0) > 0) ||
+            (SearchParam.TVDB_ID in ids && (query.tvdbId ?: 0) > 0)
         val text = query.searchText() ?: if (hasId) "" else return invalid()
         return load(query, text, null)
     }

@@ -17,4 +17,5 @@ public enum class SearchParam {
     EPISODE,
     AIR_DATE,
     YEAR,
+    DOUBAN_ID,
 }

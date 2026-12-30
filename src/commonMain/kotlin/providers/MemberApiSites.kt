@@ -83,7 +83,7 @@ internal val memberApiSites = listOf(
             categories("categories[]", it.category)
             append("q", if (it.imdb) "" else it.text)
             if (it.imdb) append("imdb", it.text)
-            it.query.tmdbId?.let { value -> append("tmdb", value.toString()) }
+            it.tmdbId?.let { value -> append("tmdb", value.toString()) }
         },
         JsonListing(
             "data",
@@ -185,7 +185,7 @@ internal val memberApiSites = listOf(
             append("name", if (it.imdb) "" else it.text)
             it.query.season?.let { value -> append("show_season_number", value.toString()) }
             it.query.episode?.let { value -> append("show_episode_number", value.toString()) }
-            it.query.tmdbId?.let { value -> append("tmdb_id", value.toString()) }
+            it.tmdbId?.let { value -> append("tmdb_id", value.toString()) }
             if (it.imdb) append("imdb_id", it.text)
             append("order_by", "id")
             append("order_dir", "desc")
@@ -454,7 +454,7 @@ internal val memberApiSites = listOf(
             append("apikey", it.key)
             categories("cat", it.category)
             if (it.imdb) append("imdbid", it.text.removePrefix("tt"))
-            it.query.tmdbId?.let { value -> append("tmdbid", value.toString()) }
+            it.tmdbId?.let { value -> append("tmdbid", value.toString()) }
             it.query.season?.let { value -> append("season", value.toString()) }
             it.query.episode?.let { value -> append("ep", value.toString()) }
             append("sort", "added")
@@ -493,7 +493,7 @@ internal val memberApiSites = listOf(
             append("apikey", it.key)
             append("q", it.text)
             categories("cat", it.category)
-            it.query.tmdbId?.let { value -> append("tmdbid", value.toString()) }
+            it.tmdbId?.let { value -> append("tmdbid", value.toString()) }
             it.query.season?.let { value -> append("season", value.toString()) }
             it.query.episode?.let { value -> append("ep", value.toString()) }
             append("freeleech", "0")

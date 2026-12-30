@@ -21,6 +21,48 @@ private fun JsonElement?.entryCount(): Int = when (this) {
     else -> -1
 }
 
+private fun Lookup.beyondHdSearch() = buildJsonObject {
+    put("action", "search")
+    put("rsskey", passkey)
+    if (category.isNotEmpty()) putJsonArray("categories") { category.split(',').forEach { add(it.toInt()) } }
+    put("page", page)
+    when {
+        imdb -> put("imdb_id", text)
+        tmdbId != null -> put("tmdb_id", "movie/$tmdbId")
+        !latest -> put("search", text)
+    }
+}
+
+private fun Lookup.broadcastQuery() = buildJsonObject {
+    val tvdb = query.tvdbId?.takeIf { it > 0 }
+    when {
+        tvdb != null -> put("tvdb", tvdb.toString())
+        imdb -> put("imdb", text)
+        !latest -> put("search", text.replace(' ', '%'))
+    }
+    if (tvdb != null || imdb) {
+        val season = query.season
+        val episode = query.episode
+        val date = query.airDate
+        when {
+            date != null -> {
+                put("category", "Episode")
+                put("name", date.replace('-', '.') + "%")
+            }
+            season != null && episode != null -> {
+                val prefix = "S" + season.toString().padStart(2, '0') + "E"
+                val number = episode.toString().padStart(2, '0')
+                put("category", "Episode")
+                put("name", if (episode in 1..99) "$prefix%$number%" else "$prefix$number%")
+            }
+            season != null -> {
+                put("category", "Season")
+                put("name", "Season $season%")
+            }
+        }
+    }
+}
+
 private fun grouped(
     groups: String,
     torrents: String,
@@ -99,31 +141,26 @@ internal val customApiSites = listOf(
     ),
     member(
         "beyondhd", "BeyondHD", listOf("https://beyond-hd.me"),
-        Endpoint("/api/torrents/", "search", category = "categories", page = "page", fixedPageSize = true, imdbKey = "imdb_id", route = {
-            "/api/torrents/" + key.encodeURLPathPart()
-        }, json = {
-            buildJsonObject {
-                put("action", "search")
-                put("rsskey", passkey)
-                if (category.isNotEmpty()) putJsonArray("categories") { category.split(',').forEach { add(it.toInt()) } }
-                put("page", page)
-                if (!latest) put(if (imdb) "imdb_id" else "search", text)
-            }
-        }),
+        Endpoint(
+            "/api/torrents/", "search", category = "categories", page = "page", fixedPageSize = true,
+            imdbKey = "imdb_id", tmdb = "tmdb_id", movieOnlyTmdb = true,
+            route = { "/api/torrents/" + key.encodeURLPathPart() },
+            json = { beyondHdSearch() },
+        ),
         JsonListing("results", info = "url", date = "created_at"),
         auth = keyAndPass,
         categories = mapOf(MOVIES to "1", TV to "2"),
     ),
     member(
         "broadcasthenet", "BroadcasTheNet", listOf("https://api.broadcasthe.net"),
-        Endpoint("/", "search", page = "offset", json = {
+        Endpoint("/", "search", page = "offset", imdbKey = "imdb", tvdb = "tvdb", json = {
             buildJsonObject {
                 put("jsonrpc", "2.0")
                 put("id", 1)
                 put("method", "getTorrents")
                 putJsonArray("params") {
                     add(key)
-                    addJsonObject { if (!latest) put("search", text.replace(' ', '%')) }
+                    add(broadcastQuery())
                     add(limit)
                     add(offset)
                 }
@@ -193,14 +230,23 @@ internal val customApiSites = listOf(
     ),
     member(
         "hdbits", "HDBits", listOf("https://hdbits.org"),
-        Endpoint("/api/torrents", "search", category = "category", page = "page", json = {
+        Endpoint("/api/torrents", "search", "category", "page", imdbKey = "imdb", tvdb = "tvdb", json = {
             buildJsonObject {
                 put("username", user)
                 put("passkey", key)
                 put("page", page - 1)
                 if (category.isNotEmpty()) putJsonArray("category") { category.split(',').forEach { add(it.toInt()) } }
                 put("limit", limit)
-                if (!latest) put("search", text)
+                val tvdb = query.tvdbId?.takeIf { it > 0 }
+                if (imdb) putJsonObject("imdb") { put("id", text.removePrefix("tt").toLong()) }
+                if (tvdb != null) {
+                    putJsonObject("tvdb") {
+                        put("id", tvdb)
+                        query.season?.let { put("season", it) }
+                        query.episode?.let { put("episode", it.toString()) }
+                    }
+                    query.airDate?.let { put("search", it) }
+                } else if (!imdb && !latest) put("search", text)
             }
         }),
         JsonListing("data", date = "utadded") { _, id ->

@@ -36,6 +36,8 @@ public class TorrentQuery internal constructor(
     public var airDate: String? = null,
     /** The year a movie was released. */
     public var year: Int? = null,
+    /** The numeric movie.douban.com subject ID. */
+    public var doubanId: Int? = null,
 ) {
     public constructor() : this(content = null)
 
@@ -82,6 +84,7 @@ public class TorrentQuery internal constructor(
         episode = episode,
         airDate = airDate,
         year = year,
+        doubanId = doubanId,
     )
 
     private companion object {

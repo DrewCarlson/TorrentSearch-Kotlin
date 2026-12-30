@@ -32,6 +32,7 @@ public class ProviderAuthentication internal constructor(
                 USERNAME -> !account.username.isNullOrBlank()
                 PASSWORD -> !account.password.isNullOrEmpty()
                 PIN -> !account.pin.isNullOrBlank()
+                CHALLENGE_SOLVER -> config.challengeSolver != null
                 CSRF_TOKEN -> !account.csrfToken.isNullOrBlank()
             }
         }
@@ -40,8 +41,8 @@ public class ProviderAuthentication internal constructor(
 internal fun String.isSessionCookie(): Boolean =
     substringBefore('=').isNotBlank() && substringAfter('=', "").isNotBlank()
 
-private val movieIds = setOf(IMDB_ID, TMDB_ID)
-private val showIds = movieIds + TVDB_ID
+private val movieIds = setOf(IMDB_ID, TMDB_ID, DOUBAN_ID)
+internal val showIds = movieIds + TVDB_ID
 
 /** Describes a site without creating a client or opening a session. */
 public class ProviderDefinition internal constructor(
@@ -78,6 +79,7 @@ public class ProviderDefinition internal constructor(
     public val optionalCredentials: Set<CredentialField> = emptySet(),
     downloadOnly: Set<CredentialField> = emptySet(),
     apiSearchPath: String? = null,
+    private val apiOnlyIds: Set<SearchParam> = emptySet(),
     public val minimumQueryLength: Int = 1,
     private val movieCategories: Set<Category>? = null,
     private val movieSearch: Set<SearchParam> = capabilities.searchParams.intersect(movieIds),
@@ -129,7 +131,15 @@ public class ProviderDefinition internal constructor(
     }
 
     /** Checks query eligibility independently of account configuration. */
-    public fun canSearch(query: TorrentQuery): Boolean {
+    public fun canSearch(query: TorrentQuery): Boolean = canSearchWithIds(query, emptySet())
+
+    /** Checks query eligibility with the selected sign-in method. */
+    public fun canSearch(query: TorrentQuery, config: ProviderConfig): Boolean {
+        val auth = authenticationFor(config, searchOnly = true) ?: return false
+        return canSearchWithIds(query, if (API_KEY in auth.searchCredentials) emptySet() else apiOnlyIds)
+    }
+
+    private fun canSearchWithIds(query: TorrentQuery, excluded: Set<SearchParam>): Boolean {
         if (query.page < 1 || (query.page > 1 && !capabilities.hasSearchPages)) return false
         val category = query.category
         if (category != null && category !in capabilities.categories) return false
@@ -140,9 +150,10 @@ public class ProviderDefinition internal constructor(
             if (minimumQueryLength == 1 || (query.searchText()?.length ?: 0) >= minimumQueryLength) return true
         }
         val mode = idSearchMode(query) ?: return false
-        val ids = supportedIds(mode)
+        val ids = if (excluded.isEmpty()) supportedIds(mode) else supportedIds(mode) - excluded
         return IMDB_ID in ids && normalizeImdbId(query.imdbId) != null ||
-            TMDB_ID in ids && (query.tmdbId ?: 0) > 0 || TVDB_ID in ids && (query.tvdbId ?: 0) > 0
+            TMDB_ID in ids && (query.tmdbId ?: 0) > 0 || TVDB_ID in ids && (query.tvdbId ?: 0) > 0 ||
+            DOUBAN_ID in ids && (query.doubanId ?: 0) > 0
     }
 
     internal fun idSearchMode(query: TorrentQuery): SearchMode? {

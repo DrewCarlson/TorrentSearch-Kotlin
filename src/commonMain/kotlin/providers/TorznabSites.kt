@@ -33,6 +33,7 @@ internal val torznabSites = listOf(
         path = "/api/torznab",
         categories = mapOf(
             ALL to "",
+            MOVIES to "2020",
             ANIME to "5070",
         ),
         access = ProviderAccess.PUBLIC,
@@ -45,7 +46,6 @@ internal val torznabSites = listOf(
             key = KeyLocation.NONE,
             movieImdb = false,
             tvdb = false,
-            filterCategories = false,
         ),
     ),
     znabDefinition(

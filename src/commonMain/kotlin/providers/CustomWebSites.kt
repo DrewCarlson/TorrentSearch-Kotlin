@@ -1,5 +1,6 @@
 package torrentsearch.providers
 
+import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.json.*
 import torrentsearch.ProviderAccess
 import torrentsearch.internal.*
@@ -206,7 +207,17 @@ internal val customWebSites = listOf(
     ),
     member(
         "speedcd", "SpeedCD", listOf("https://speed.cd"),
-        Endpoint("/browse/", "q", route = { if (latest) "/browse/" else "/browse/q/$segment" }) {},
+        Endpoint("/browse/", "q", imdb = true, route = {
+            when {
+                latest -> "/browse/"
+                imdb -> {
+                    val suffix = query.airDate ?: query.season?.let { query.episodeText() }
+                    val term = if (suffix == null) text else "$text $suffix"
+                    "/browse/deep/q/" + term.encodeURLPathPart()
+                }
+                else -> "/browse/q/$segment"
+            }
+        }) {},
         WebListing(
             "tr", "a[href^='/t/']",
             file = "a[href^='/download/']",

@@ -27,6 +27,7 @@ class MemberWebSitesTest {
     ) = runTest {
         val server = TestServer { request ->
             when {
+                name == "torrentdd" && request.url.encodedPath == "/browse18.php" -> respond(html)
                 request.url.encodedPath == path || query == "path" -> respond(html)
                 request.url.parameters["action"] == "say_thanks" -> respond("ok")
                 else -> respond(checkNotNull(detail))
@@ -34,7 +35,12 @@ class MemberWebSitesTest {
         }
         val provider = BuiltInProviders.create(name, server.client, config)
         val result = provider.search(TorrentQuery("Example")).success()
-        val request = server.requests.single()
+        when (name) {
+            "torrentdd" -> assertEquals(listOf("/browse.php", "/browse18.php"), server.urls.map { it.encodedPath })
+            "totheglory2fa" -> assertEquals(listOf("M", "G"), server.urls.map { it.parameters["c"] })
+            else -> assertEquals(1, server.requests.size)
+        }
+        val request = server.requests.first()
         assertEquals(if (post) HttpMethod.Post else HttpMethod.Get, request.method)
         val fields = if (post) parseQueryString(request.body.toByteArray().decodeToString()) else request.url.parameters
         if (query == "path") assertContains(request.url.encodedPath, "Example")

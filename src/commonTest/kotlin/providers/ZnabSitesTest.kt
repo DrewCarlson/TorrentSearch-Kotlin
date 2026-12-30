@@ -118,7 +118,11 @@ class ZnabSitesTest {
 
     @Test fun testAnimetosho() = checkSite(
         "animetosho", "https://feed.animetosho.net/api/torznab", ANIME, 5070,
-        key = KeyLocation.NONE, requiresKey = false, filter = false,
+        key = KeyLocation.NONE, requiresKey = false,
+    )
+    @Test fun animeToshoMovies() = checkSite(
+        "animetosho", "https://feed.animetosho.net/api/torznab", MOVIES, 2020,
+        key = KeyLocation.NONE, requiresKey = false,
     )
 
     @Test fun testAnthelion() = checkSite(

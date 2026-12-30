@@ -4,6 +4,26 @@ import torrentsearch.DownloadType.*
 import torrentsearch.ProviderAccess
 import torrentsearch.models.Category.*
 
+private fun torrentDd(path: String, alternate: Endpoint? = null): Endpoint = Endpoint(
+    path, "search", "cate", alternate = alternate, alternateCategories = setOf(XXX),
+) {
+    append("search", it.text)
+    if (it.category.isNotEmpty()) append("cate", it.category)
+    append("sort", "added")
+    append("odb", "DESC")
+}
+
+private fun glory(section: String, alternate: Endpoint? = null): Endpoint = Endpoint(
+    "/browse.php", "search_field", "search_field", imdb = true,
+    alternate = alternate, alternateCategories = setOf(GAMES, APPS, BOOKS),
+) { request ->
+    append("search_field", buildString {
+        if (request.category.isNotEmpty()) request.category.split(',').forEach { append("分类:`$it` ") }
+        append(if (request.imdb) "imdb" + request.text.removePrefix("tt") else request.text)
+    })
+    append("c", section)
+}
+
 internal val memberBrowseSites = listOf(
     member(
         "0daykiev", "0day.kiev", listOf("https://tracker.0day.community"),
@@ -1019,12 +1039,17 @@ internal val memberBrowseSites = listOf(
     ),
     member(
         "torrentdd", "TorrentDD", listOf("https://www.torrentdd.com"),
-        memberSearch("/browse.php", "search", fields = mapOf("sort" to "added", "odb" to "DESC")),
+        torrentDd("/browse.php", torrentDd("/browse18.php")),
         WebListing(
             "tr", "a[href^='details.php?id=']",
             stats = ListingStats("td:nth-last-child(5)", "td:nth-last-child(3)", "td:nth-last-child(2)", "td:nth-last-child(4)", "div.mt-2 span:first-child"),
         ),
         setOf(TORRENT_FILE),
+        categories = mapOf(
+            MOVIES to "18,19,20,21,22", TV to "23,24,28,29,30,31,32,33", ANIME to "2", DOCUMENTARIES to "26",
+            GAMES to "3,4", BOOKS to "5,16,27", AUDIO to "6,7,13,14", APPS to "8,9,10,11,12",
+            OTHER to "1,15,17,25", XXX to "34,35,36,37,38",
+        ),
         language = "th-TH",
         detail = Detail(extract = ::buttonFile),
         ratio = 1.0,
@@ -1064,10 +1089,7 @@ internal val memberBrowseSites = listOf(
     ),
     member(
         "totheglory2fa", "ToTheGlory2FA", listOf("https://totheglory.im"),
-        Endpoint("/browse.php", "search_field", imdb = true) {
-            append("search_field", if (it.imdb) "imdb" + it.text.removePrefix("tt") else it.text)
-            append("c", "M")
-        },
+        glory("M", glory("G")),
         WebListing(
             "tr", "div.name_left > a > b",
             info = "div.name_left > a",
@@ -1075,6 +1097,17 @@ internal val memberBrowseSites = listOf(
             stats = ListingStats("td:nth-child(7)", "td:nth-child(9)", "td:nth-child(9)", "td:nth-child(8)", "td:nth-child(5)"),
         ),
         setOf(TORRENT_FILE),
+        categories = mapOf(
+            MOVIES to "电影DVDRip,电影720p,电影1080i/p,BluRay原盘,影视2160p,UHD原盘",
+            DOCUMENTARIES to "纪录片720p,纪录片1080i/p,纪录片BluRay原盘",
+            TV to "欧美剧720p,欧美剧1080i/p,高清日剧,大陆港台剧1080i/p,大陆港台剧720p,高清韩剧," +
+                "欧美剧包,日剧包,韩剧包,华语剧包,高清体育节目,韩国综艺,高清综艺,日本综艺",
+            AUDIO to "(电影原声&Game)OST,无损音乐FLAC&APE,MV&演唱会,补充音轨",
+            ANIME to "高清动漫,动漫原盘", OTHER to "MiniVideo,iPhone/iPad视频",
+            GAMES to "PC,MAC,XBOX360,XBOX1,XBLA,XBOX+to+XBOX360,PS2,PSP,PS4,PS3,PSV,WIIU,WII,SWITCH,NDS,NGC," +
+                "PS3兼容高清,PSP兼容高清&标清,XBOX360兼容高清,Game+Video,iPhone/iPad游戏",
+            APPS to "APPZ,iPhone/iPad软件", BOOKS to "Game+Ebook,Ebook,iPad书籍",
+        ),
         language = "zh-CN",
         login = LoginForm(
             "/login.php?returnto=", "/login.php?returnto=",
@@ -1192,6 +1225,12 @@ internal val memberBrowseSites = listOf(
             DOCUMENTARIES to "14",
             BOOKS to "17",
             TV to "12,11",
+        ),
+        login = LoginForm(
+            "/member.php?action=login", "/member.php",
+            fields = mapOf("action" to "do_login", "url" to "https://torrent.unionfansub.com/", "remember" to "yes"),
+            selector = "form[action='member.php']",
+            forum = "https://foro.unionfansub.com",
         ),
         legacyHosts = setOf("torrent.unionfansub.com"),
     ),

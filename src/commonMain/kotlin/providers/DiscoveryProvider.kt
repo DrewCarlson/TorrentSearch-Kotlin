@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
+import torrentsearch.showIds
 import torrentsearch.internal.*
 import torrentsearch.models.*
 import torrentsearch.models.SearchParam.*
@@ -28,6 +29,7 @@ internal class Lookup(
     val passkey: String,
     val user: String,
     val query: TorrentQuery,
+    val tmdbId: Int?,
 ) {
     var total: Int? = null
     val offset: Long get() = (page - 1L) * limit
@@ -51,6 +53,10 @@ internal class Endpoint(
     imdb: Boolean = false,
     val imdbKey: String? = if (imdb) query else null,
     val tmdb: String? = null,
+    val tvdb: String? = null,
+    val movieOnlyTmdb: Boolean = false,
+    val alternate: Endpoint? = null,
+    val alternateCategories: Set<Category> = emptySet(),
     val charset: LegacyCharset? = null,
     val referer: String? = null,
     val route: Lookup.() -> String = { path },
@@ -125,6 +131,7 @@ internal fun discovery(
         endpoint.key?.let { put(TOKEN, it) }
         endpoint.imdbKey?.let { put(IMDB_ID, it) }
         endpoint.tmdb?.let { put(TMDB_ID, it) }
+        endpoint.tvdb?.let { put(TVDB_ID, it) }
     }
     val credentials = when {
         login?.pinField != null -> accountFields + CredentialField.PIN
@@ -149,11 +156,16 @@ internal fun discovery(
         aliases = aliases, legacyHosts = legacyHosts, resultsPerPage = pageSize,
         serviceId = serviceId,
         minimumQueryLength = endpoint.minimumLength,
+        showSearch = params.keys.intersect(if (endpoint.movieOnlyTmdb) setOf(IMDB_ID) else showIds),
         optionalCredentials = if (endpoint.key != null && CredentialField.API_KEY !in credentials) {
             setOf(CredentialField.API_KEY)
         } else emptySet(),
         requiredCredentials = credentials,
-        alternativeCredentials = if (login == null) emptyList() else listOf(cookieFields),
+        alternativeCredentials = when {
+            login != null -> listOf(cookieFields)
+            auth?.visitorPage != null -> listOf(setOf(CredentialField.CHALLENGE_SOLVER))
+            else -> emptyList()
+        },
         requiresTrackerThanks = detail?.thanksPath != null,
         requiresThanksComment = detail?.comment == true,
         preferImdb = endpoint.imdbKey != null,
@@ -194,6 +206,10 @@ internal class DiscoveryProvider(
         if (query.page > 1 && endpoint.page == null) {
             return ProviderResult.Success(name, emptyList(), page = query.page, hasMoreResults = false)
         }
+        val visitorPage = auth?.visitorPage
+        if (visitorPage != null && !hasCookies && !solveChallenge(baseUrl + visitorPage, requireCookies = true)) {
+            return login()
+        }
         if (options.login != null || CredentialField.COOKIES in required) {
             ensureLogin(client, options.login)?.let { return it }
         }
@@ -203,6 +219,22 @@ internal class DiscoveryProvider(
             CredentialField.PASSWORD in required && options.login == null && password.isNullOrEmpty()
         ) return login()
         val limit = pageSize(query.limit)
+        val alternate = endpoint.alternate
+        if (alternate != null) {
+            val category = query.category
+            if (category in endpoint.alternateCategories) return fetchPage(query, text, area, limit, alternate)
+            val first = fetchPage(query, text, area, limit)
+            if (first !is ProviderResult.Success || (category != null && category != Category.ALL)) return first
+            val second = fetchPage(query, text, area, limit, alternate)
+            if (second !is ProviderResult.Success) return second
+            val items = (first.torrents + second.torrents)
+                .distinctBy { it.hash ?: it.id ?: it.preferredDownloadUrl() ?: it.infoUrl }
+                .sortedByDescending { it.publishedAt }
+            return ProviderResult.Success(
+                name, items.take(limit), pageSize = limit, totalTorrents = items.size,
+                requiresResolution = detail != null, hasMoreResults = false,
+            )
+        }
         if (!endpoint.fixedPageSize) return fetchPage(query, text, area, limit)
         if (limit == resultsPerPage) {
             continuation = null
@@ -242,10 +274,13 @@ internal class DiscoveryProvider(
 
     @Volatile private var continuation: ContinuationPage? = null
 
-    private suspend fun fetchPage(query: TorrentQuery, text: String, area: Int, limit: Int): ProviderResult {
+    private suspend fun fetchPage(
+        query: TorrentQuery, text: String, area: Int, limit: Int, endpoint: Endpoint = this.endpoint,
+    ): ProviderResult {
         val request = Lookup(
             text, query.page, limit, categories[query.category].orEmpty(), area != 0,
             apiKey.orEmpty(), passkey.orEmpty(), username.orEmpty(), query,
+            query.tmdbId?.takeIf { it > 0 && definition.idSearchMode(query)?.let(definition::supportedIds)?.contains(TMDB_ID) == true },
         )
         val target = baseUrl + endpoint.route(request)
         val json = endpoint.json?.invoke(request)

@@ -21,6 +21,7 @@ internal class ProviderSession(
     val userAgent: String,
 ) {
     val loginLock = Mutex()
+    val challengeLock = Mutex()
     @Volatile var formCookies: List<String> = emptyList()
     val tokens = TokenSession()
     private val client = MutableStateFlow<HttpClient?>(null)

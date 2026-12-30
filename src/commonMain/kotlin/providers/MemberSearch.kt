@@ -17,6 +17,7 @@ internal class MemberAuth(
     val downloadHeader: Boolean = false,
     val downloadReferer: String? = null,
     val hashOnly: Boolean = false,
+    val visitorPage: String? = null,
     val website: String? = null,
 ) {
     fun value(key: String): String = if (bearer) "Bearer $key" else key
@@ -26,6 +27,7 @@ internal val apiAccount = MemberAuth(setOf(API_KEY))
 internal val bearerAccount = MemberAuth(setOf(API_KEY), HttpHeaders.Authorization, bearer = true)
 internal val passkeyAccount = MemberAuth(setOf(PASSKEY))
 internal val cookieAccount = MemberAuth()
+internal val visitorAccount = MemberAuth(hashOnly = true, visitorPage = "/addon.php?r=document/view&page=visitor-test")
 internal val passwordLogin = LoginForm(null)
 
 internal fun ParametersBuilder.categories(key: String, ids: String) {

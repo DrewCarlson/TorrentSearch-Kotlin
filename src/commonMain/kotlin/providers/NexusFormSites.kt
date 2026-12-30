@@ -3,8 +3,8 @@ package torrentsearch.providers
 import torrentsearch.ProviderAccess
 import torrentsearch.models.Category.*
 
-private val loginFields = mapOf("logout" to "", "securelogin" to "", "ssl" to "true", "trackerssl" to "true")
-private val standardLogin = LoginForm(fields = loginFields)
+internal val loginFields = mapOf("logout" to "", "securelogin" to "", "ssl" to "true", "trackerssl" to "true")
+internal val standardLogin = LoginForm(fields = loginFields)
 private val secretLogin = LoginForm(fields = loginFields + ("secret" to ""))
 private val directLogin = LoginForm(page = null, fields = loginFields)
 
@@ -22,7 +22,7 @@ internal val nexusFormSites = listOf(
             AUDIO to listOf(408),
             XXX to listOf(411),
         ),
-        options = TrackerOptions(seedMinutes = 1440, login = secretLogin, imdbArea = 4),
+        options = TrackerOptions(seedMinutes = 1440, login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "btschool", "BTSCHOOL",
@@ -37,7 +37,7 @@ internal val nexusFormSites = listOf(
             AUDIO to listOf(409),
             OTHER to listOf(415),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, login = LoginForm(), imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 1.0, login = LoginForm(), imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "carpt", "CarPT",
@@ -50,7 +50,7 @@ internal val nexusFormSites = listOf(
             AUDIO to listOf(406),
             OTHER to listOf(407),
         ),
-        options = TrackerOptions(minimumRatio = 10.0, seedMinutes = 1440, login = secretLogin, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 10.0, seedMinutes = 1440, login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "ceskeforum", "CeskeForum",
@@ -106,7 +106,7 @@ internal val nexusFormSites = listOf(
             minimumRatio = 1.0,
             login = standardLogin,
             layout = Layout.VIDEO,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
         ),
     ),
     tracker(
@@ -126,6 +126,7 @@ internal val nexusFormSites = listOf(
             minimumRatio = 0.8,
             layout = Layout.TRAILING,
             resolveDetails = true,
+            imdbArea = 0, doubanArea = 0,
             includeDead = 1,
         ),
     ),
@@ -151,7 +152,7 @@ internal val nexusFormSites = listOf(
             queryKey = "iwannaseethis",
             shortImdb = true,
             layout = Layout.MEDIA,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
         ),
     ),
     tracker(
@@ -167,7 +168,7 @@ internal val nexusFormSites = listOf(
             AUDIO to listOf(408),
             OTHER to listOf(407),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 4320, login = secretLogin, imdbArea = 4),
+        options = TrackerOptions(minimumRatio = 1.0, seedMinutes = 4320, login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "hdfans", "HDFans",
@@ -189,7 +190,7 @@ internal val nexusFormSites = listOf(
             minimumRatio = 1.0,
             seedMinutes = 4320,
             login = secretLogin,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
             includeDead = 1,
         ),
     ),
@@ -224,7 +225,7 @@ internal val nexusFormSites = listOf(
             minimumRatio = 1.0,
             seedMinutes = 4320,
             login = LoginForm(fields = mapOf("ssl" to "true", "trackerssl" to "true")),
-            imdbArea = 1,
+            imdbArea = 1, doubanArea = 1,
         ),
     ),
     tracker(
@@ -243,7 +244,7 @@ internal val nexusFormSites = listOf(
             seedMinutes = 2880,
             login = secretLogin,
             layout = Layout.INFO,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
             categoryKey = "cat[]",
         ),
     ),
@@ -264,7 +265,7 @@ internal val nexusFormSites = listOf(
         ),
         options = TrackerOptions(
             login = standardLogin,
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
             searchMode = false,
             extra = mapOf("indate" to "0"),
         ),
@@ -332,7 +333,7 @@ internal val nexusFormSites = listOf(
             APPS to listOf(428),
             OTHER to listOf(409),
         ),
-        options = TrackerOptions(login = secretLogin, imdbArea = 4),
+        options = TrackerOptions(login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "ptlgs", "PTLGS",
@@ -345,7 +346,7 @@ internal val nexusFormSites = listOf(
             DOCUMENTARIES to listOf(404),
             MOVIES to listOf(401),
         ),
-        options = TrackerOptions(seedMinutes = 300, login = secretLogin, imdbArea = 4),
+        options = TrackerOptions(seedMinutes = 300, login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "pttime", "PTTime",
@@ -364,7 +365,7 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(
             login = LoginForm(page = null, fields = mapOf("loginmethod" to "username", "dutime" to "month", "ssl" to "true")),
             layout = Layout.SIXTH,
-            imdbArea = 3,
+            imdbArea = 3, doubanArea = 3,
             searchArea = 2,
             delaySeconds = 5,
             searchMode = false,
@@ -384,7 +385,7 @@ internal val nexusFormSites = listOf(
             APPS to listOf(410),
             GAMES to listOf(411),
         ),
-        options = TrackerOptions(minimumRatio = 1.0, login = standardLogin, imdbArea = 1),
+        options = TrackerOptions(minimumRatio = 1.0, login = standardLogin, imdbArea = 1, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "putao", "PuTao (葡萄)",
@@ -403,7 +404,7 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(
             minimumRatio = 0.7,
             login = LoginForm(fields = mapOf("checkcode" to "XxXx", "logout" to "")),
-            imdbArea = 4,
+            imdbArea = 4, doubanArea = 1,
             extra = mapOf("picktype" to "0"),
         ),
     ),
@@ -419,7 +420,7 @@ internal val nexusFormSites = listOf(
             ANIME to listOf(405),
             DOCUMENTARIES to listOf(404),
         ),
-        options = TrackerOptions(seedMinutes = 300, login = secretLogin, imdbArea = 4),
+        options = TrackerOptions(seedMinutes = 300, login = secretLogin, imdbArea = 4, doubanArea = 1),
     ),
     tracker(
         TrackerFormat.NEXUS_HTML, "sewerpt", "SewerPT",
@@ -434,7 +435,7 @@ internal val nexusFormSites = listOf(
         ),
         options = TrackerOptions(
             login = LoginForm(fields = mapOf("secret" to "", "ssl" to "true", "trackerssl" to "true")),
-            imdbArea = 1,
+            imdbArea = 1, doubanArea = 1,
         ),
     ),
     tracker(
@@ -510,7 +511,7 @@ internal val nexusFormSites = listOf(
         options = TrackerOptions(
             minimumRatio = 0.4,
             login = secretLogin,
-            imdbArea = 1,
+            imdbArea = 1, doubanArea = 1,
             special = setOf(427, 426, 428, 425, 424),
         ),
     ),

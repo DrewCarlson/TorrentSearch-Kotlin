@@ -201,7 +201,9 @@ class TrackerSitesTest {
 
     @Test
     fun definitionsDeclareCredentialsAndAliases() {
+        val nexusJsonSites = pairedNexusSites.filter { it.capabilities.requiresApiKey }
         assertEquals(32, nexusJsonSites.size)
+        assertEquals(64, pairedNexusSites.size)
         assertEquals(41, nexusHtmlSites.size)
         assertEquals(7, xbttSites.size)
         for (site in nexusJsonSites) {

@@ -17,7 +17,7 @@ public object BuiltInProviders {
         addAll(newznabSites)
         addAll(torznabSites)
         addAll(unit3dSites)
-        addAll(nexusJsonSites)
+        addAll(pairedNexusSites)
         addAll(xbttSites)
         addAll(nexusHtmlSites)
         addAll(nexusFormSites)

@@ -44,6 +44,8 @@ internal val unit3dHtmlSites = listOf(
             query = "search",
             filter = CategoryFilter.ARRAY,
             imdb = "imdb",
+            tmdb = "tmdb",
+            tvdb = "tvdb",
             fields = mapOf(
                 "sorting" to "created_at", "direction" to "desc", "qty" to "100",
                 "view" to "list",

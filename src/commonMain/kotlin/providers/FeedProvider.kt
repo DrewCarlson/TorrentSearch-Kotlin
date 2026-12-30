@@ -25,6 +25,9 @@ internal class FeedProvider(
 
     override suspend fun fetch(query: TorrentQuery, text: String, area: Int, ids: List<Int>): ProviderResult {
         if (xml) return xmlPage(query, text, area, ids)
+        if (xmlApi && text.isEmpty() && (query.tmdbId ?: 0) > 0) {
+            return ProviderResult.Error.InvalidQueryError(name, "TMDB search requires the XML API key")
+        }
         val headers = when (feed) {
             Feed.RAR_KEY -> mapOf("X-API-KEY" to (apiKey ?: return login()))
             Feed.RAR_PASSKEY -> mapOf(HttpHeaders.Authorization to "Bearer " + (apiKey ?: return login()))
@@ -33,7 +36,7 @@ internal class FeedProvider(
                 emptyMap()
             }
         }
-        val (body, error) = browse(route.parameters(text, ids, query.page, area != 0), headers)
+        val (body, error) = browse(route.parameters(text, ids, query, area != 0), headers)
         if (body == null) return error!!
         val root = parseJson(body)
         val obj = root as? JsonObject
@@ -89,6 +92,7 @@ internal class FeedProvider(
         val fields = parameters {
             append("apikey", checkNotNull(apiKey))
             append(if (area == 0) "q" else "imdbid", text)
+            query.tmdbId?.takeIf { it > 0 }?.let { append("tmdbid", it.toString()) }
             ids.forEach { append("c$it", "1") }
             append("page", query.page.toString())
             append("limit", "100")

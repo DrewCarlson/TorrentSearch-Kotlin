@@ -107,7 +107,7 @@ internal class ListingProvider(
 
     override suspend fun fetch(query: TorrentQuery, text: String, area: Int, ids: List<Int>): ProviderResult {
         authenticate()?.let { return it }
-        val fields = route.parameters(text, ids, query.page, area != 0)
+        val fields = route.parameters(text, ids, query, area != 0)
         val headers = if (route.csrf) {
             val token = config.credentials.csrfToken?.takeIf { it.isNotBlank() } ?: return login()
             mapOf("X-CSRF-Token" to token)

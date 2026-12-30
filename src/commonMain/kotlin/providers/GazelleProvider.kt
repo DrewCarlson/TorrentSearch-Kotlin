@@ -64,7 +64,7 @@ internal class GazelleProvider(
             val tmdb = query.tmdbId?.takeIf { it > 0 && api.tmdb }
             if (tmdb != null && !endpoint) parameter("tmdb", tmdb)
             if (endpoint && tmdb != null && area == 0) parameter("searchstr", tmdb)
-            else if (text.isNotEmpty()) parameter("searchstr", text)
+            else if (text.isNotEmpty()) parameter(if (area != 0 && api.catalogueNumber) "cataloguenumber" else "searchstr", text)
             options.extra.forEach { (key, value) -> parameter(key, value) }
         }
         if (body == null) return error!!

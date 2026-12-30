@@ -4,6 +4,7 @@ import io.ktor.http.Url
 import torrentsearch.DownloadType
 import torrentsearch.ProviderAccess
 import torrentsearch.ProviderDefinition
+import torrentsearch.showIds
 import torrentsearch.models.*
 import torrentsearch.models.CredentialField.*
 import torrentsearch.models.SearchParam.*
@@ -19,6 +20,7 @@ internal class ApiOptions(
     val format: ApiFormat = ApiFormat.GAZELLE,
     val auth: ApiAuth = ApiAuth.SESSION,
     val imdb: Boolean = false,
+    val catalogueNumber: Boolean = false,
     val tmdb: Boolean = false,
     val anime: Boolean = false,
     val flat: Boolean = false,
@@ -59,6 +61,7 @@ internal fun apiTracker(
         if (!gazelle || api.auth == ApiAuth.HEADER) put(LIMIT, if (speed) "itemsPerPage" else "limit")
         if (api.imdb) put(IMDB_ID, when {
             speed -> "imdbId"
+            api.catalogueNumber -> "cataloguenumber"
             gazelle -> "searchstr"
             else -> "imdb"
         })
@@ -108,6 +111,7 @@ internal fun apiTracker(
             minimumDelay = api.delayMillis.milliseconds,
         ),
         preferImdb = api.imdb,
+        showSearch = if (api.catalogueNumber) emptySet() else params.keys.intersect(showIds),
         factory = { client, enabled, config ->
             if (gazelle) GazelleProvider(this, enabled, config, options, categories, client, api)
             else TokenProvider(this, enabled, config, options, categories, client, api)

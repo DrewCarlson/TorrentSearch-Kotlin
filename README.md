@@ -22,7 +22,7 @@ TorrentSearch-Kotlin enables you to query multiple torrent & NZB providers in on
 | [Newznab](src/commonMain/kotlin/providers/NewznabSites.kt) | Usenet | 18 sites including NZBgeek | yes | no |
 | [Torznab and related feeds](src/commonMain/kotlin/providers/TorznabSites.kt) | Torrent | 27 sites plus AniBT's RSS feeds | yes | no |
 | [UNIT3D](src/commonMain/kotlin/providers/Unit3dSites.kt) | Torrent | 86 sites with tracker-specific categories | yes | no |
-| [NexusPHP JSON](src/commonMain/kotlin/providers/NexusJsonSites.kt) | Torrent | 32 sites, text and categories | yes | no |
+| [NexusPHP JSON and HTML](src/commonMain/kotlin/providers/NexusJsonSites.kt) | Torrent | 32 sites with separate API and HTML routes | yes | no |
 | [NexusPHP HTML](src/commonMain/kotlin/providers/NexusHtmlSites.kt) | Torrent | 41 sites, text and site-specific IMDb support | yes | no |
 | [NexusPHP variants](src/commonMain/kotlin/providers/NexusFormSites.kt) | Torrent | 29 sites with form or cookie login | yes | no |
 | [Gazelle](src/commonMain/kotlin/providers/GazelleSites.kt) | Torrent | 11 sites with grouped or flat results | yes | no |
@@ -60,7 +60,7 @@ and has no latest feed. showRSS searches its own feed locally. Use `showrss` or
 ```kotlin
 val torrentSearch = TorrentSearch()
 
-// Only the content string or imdbId/tmdbId/tvdbId is required
+// Supply a title or a media ID supported by the provider
 val result = torrentSearch.search {
     content = "big buck bunny"
 
@@ -68,6 +68,7 @@ val result = torrentSearch.search {
     imdbId = "tt..." // Optional: Find by IMDB id instead of content
     tmdbId = 534 // Optional: Find by TMDB id instead of content
     tvdbId = 874 // Optional: Find by TVDB id instead of content
+    doubanId = 123456 // Optional: Douban subject ID on supported NexusPHP routes
     season = 1 // Optional: Find a season of a show
     episode = 2 // Optional: Find a single episode of the season
     airDate = "2026-12-27" // Optional: Find an episode of a daily show
@@ -161,13 +162,17 @@ to `resolveByHost` prevents an incomplete login from silently selecting a public
 val site = requireNotNull(BuiltInProviders.find("13city"))
 val config = ProviderConfig(apiKey = token)
 val query = TorrentQuery { content = "Example" }
-val searchable = site.authenticationFor(config, searchOnly = true) != null && site.canSearch(query)
+val searchable = site.canSearch(query, config)
 val readyToDownload = site.authenticationFor(config) != null
 ```
 
 `canSearch(query)` checks the query separately from the account. Use
 `supportedIds(SearchMode.EPISODE)` to discover which IDs work without a title.
-The other modes are `MOVIE`, `SHOW` and `DAILY`. `categoryFiltering(category, latest)`
+The other modes are `MOVIE`, `SHOW` and `DAILY`. Pass a config to `canSearch(query, config)`
+to check credential-specific searches too. For example, Das Unerwartete accepts TMDB IDs
+through its XML API with an API key.
+
+`categoryFiltering(category, latest)`
 distinguishes server filtering, local filtering, an accepted category with no filter,
 and an unsupported category. For example, The Pirate Bay filters latest results locally.
 
@@ -182,11 +187,19 @@ search.enableProvider("animetosho")
 
 Use `ProviderDefinition.requiredCredentials` to determine which settings to request.
 NexusPHP JSON uses an API token for search and a separate passkey for download.
+For the 32 paired sites, both the original ID and its `-api` alias select JSON.
+Select the `-html` route explicitly for cookies or a supported form login. For example,
+`13city-html` accepts a session cookie. Use `BuiltInProviders.routesFor("13city")` to list both routes.
+A failed API request never switches to HTML. Where `PIN` is optional, supply a current
+two-factor code in `ProviderCredentials.pin` if required by the login page.
 Resolve selected results with `provider.resolve(selected)` before requesting files.
 A single AniDub result can resolve to several files with distinct download IDs.
 Check `alternativeCredentials` for other accepted combinations. Form-based trackers can also
 use a signed-in session via `ProviderConfig.cookies`. Supply cookies when a site asks for a
 CAPTCHA or two-factor code. XBTT TCG requires cookies.
+Union Fansub accepts cookies or a forum login on its default tracker address.
+Comicat and MioBT accept existing cookies or a caller-supplied `ChallengeSolver` that
+opens the visitor check and returns the resulting session cookies.
 
 For AvistaZ, pass the tracker PID as `ProviderCredentials.passkey` alongside the username and password.
 For SpeedApp, use the account email as `username`. Both families also accept an existing bearer

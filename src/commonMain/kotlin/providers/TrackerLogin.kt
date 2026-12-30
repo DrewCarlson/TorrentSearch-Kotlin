@@ -18,6 +18,8 @@ internal class LoginForm(
     val initialCookie: String? = null,
     val useAction: Boolean = false,
     val pinField: String? = null,
+    val forum: String? = null,
+    val twoStep: Boolean = false,
     val securityToken: Boolean = false,
 )
 
@@ -42,6 +44,7 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
     val password = account.password
     fun refused() = ProviderResult.Error.LoginRefused(name, "Sign in to $name or supply session cookies")
     if (form == null || username.isNullOrBlank() || password.isNullOrEmpty()) return refused()
+    if (form.forum != null && baseUrl != knownBaseUrls.first()) return refused()
     return account.loginLock.withLock {
         if (account.formCookies.isNotEmpty()) return@withLock null
         val fields = form.fields.toMutableMap()
@@ -52,7 +55,7 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
             fields[form.pinField] = loginPin?.takeIf { it.isNotBlank() } ?: return@withLock refused()
         }
         if (form.page != null) {
-            val (html, error) = loginPage(client, form.page)
+            val (html, error) = if (form.forum != null) forumLogin(client, form) else loginPage(client, form.page)
             if (html == null) return@withLock error
             val found = parseHtml(html).use { doc ->
                 val element = doc.querySelector(form.selector) ?: return@use false
@@ -76,9 +79,11 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
                     }
                 }
                 val challenge = element.querySelector(
-                    "img[alt=CAPTCHA], img.captcha, img[src*='captcha'], input[name=imagestring], input[name=two_step_code][required]",
+                    "img[alt=CAPTCHA], img.captcha, img[src*='captcha'], input[name=imagestring]",
                 )
                 if (challenge != null) return@use false
+                if (element.querySelector("input[name=two_step_code][required]") != null &&
+                    (!form.twoStep || loginPin.isNullOrBlank())) return@use false
                 for (input in element.querySelectorAll("input[type=hidden][name]")) {
                     val key = input.attr("name") ?: continue
                     fields[key] = input.attr("value").orEmpty()
@@ -90,12 +95,13 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
                 fields["securitytoken"] = scriptKey.find(html)?.groupValues?.get(1) ?: return@withLock refused()
             }
         }
+        if (form.twoStep) fields["two_step_code"] = loginPin.orEmpty()
         fields[userField] = username
         fields[passwordField] = password
         if (account !== currentSession) return@withLock refused()
-        val (body, error) = submitLogin(client, form, parameters {
-            fields.forEach { (key, value) -> append(key, value) }
-        }, target)
+        val data = parameters { fields.forEach { (key, value) -> append(key, value) } }
+        val (body, error) = if (form.forum != null) forumLogin(client, form, data)
+            else submitLogin(client, form, data, target)
         val redirected = error is ProviderResult.Error.RequestError && error.httpStatusCode?.value in listOf(302, 303)
         if (error != null && !redirected) return@withLock error
         if (body != null && ("-ERROR-" in body || body.contains("bad credentials", true))) return@withLock refused()

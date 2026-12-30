@@ -19,10 +19,12 @@ import io.ktor.http.Parameters
 import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLQueryComponent
+import io.ktor.http.takeFrom
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
@@ -183,20 +185,28 @@ public abstract class BaseTorrentProvider(
         if (error !is ProviderResult.Error.Blocked || error.reason != BlockReason.CHALLENGE) {
             return body to error
         }
-        val solver = config.challengeSolver ?: return null to error
-        val solution = try {
-            // The key stays here, a solver opens the address somewhere else.
-            val public = access == ProviderAccess.PUBLIC && apiKey == null && passkey == null &&
-                session.tokens.value == null && username == null
-            val address = if (public) url ?: baseUrl else baseUrl
-            solver.solve(ChallengeRequest(name, address, session.userAgent))
-        } catch (e: Throwable) {
-            currentCoroutineContext().ensureActive()
-            null
-        } ?: return null to error
-        session = ProviderSession(username, password, session.cookies + solution.cookies, solution.userAgent ?: session.userAgent)
+        val public = access == ProviderAccess.PUBLIC && apiKey == null && passkey == null &&
+            session.tokens.value == null && username == null
+        if (!solveChallenge(if (public) url ?: baseUrl else baseUrl)) return null to error
         val (secondBody, secondError) = request(httpClient, HttpMethod.Get, block)
         return secondBody to secondError
+    }
+
+    internal suspend fun solveChallenge(address: String, requireCookies: Boolean = false): Boolean {
+        val solver = config.challengeSolver ?: return false
+        val account = session
+        return account.challengeLock.withLock {
+            if (account !== session) return@withLock requireCookies && hasCookies
+            val solution = try {
+                solver.solve(ChallengeRequest(name, address, account.userAgent))
+            } catch (e: Throwable) {
+                currentCoroutineContext().ensureActive()
+                null
+            } ?: return@withLock false
+            if (account !== session || requireCookies && solution.cookies.none { it.isSessionCookie() }) return@withLock false
+            session = ProviderSession(username, password, account.cookies + solution.cookies, solution.userAgent ?: account.userAgent)
+            true
+        }
     }
 
     protected suspend fun httpPostForm(
@@ -248,14 +258,30 @@ public abstract class BaseTorrentProvider(
         return if (rejected) fetch(tokens.get(token, refresh)) else result
     }
 
+    internal suspend fun forumLogin(
+        client: HttpClient, form: LoginForm, fields: Parameters? = null,
+    ): Pair<String?, ProviderResult.Error?> {
+        val forum = checkNotNull(form.forum)
+        val method = if (fields == null) HttpMethod.Get else HttpMethod.Post
+        val (body, error) = request(client, method, {
+            url.takeFrom(forum + if (fields == null) checkNotNull(form.page) else form.submit)
+            if (fields != null) {
+                headers[HttpHeaders.Referrer] = forum + form.page
+                setBody(FormDataContent(fields))
+            }
+        }, Url(forum))
+        return body to error
+    }
+
     private suspend fun request(
         httpClient: HttpClient,
         verb: HttpMethod,
         block: HttpRequestBuilder.() -> Unit,
+        loginOrigin: Url? = null,
     ): Triple<String?, ProviderResult.Error?, String?> {
         pacer.await(capabilities.minimumDelay)
         val session = session
-        val scoped = verb == HttpMethod.Post || access != ProviderAccess.PUBLIC ||
+        val scoped = loginOrigin != null || verb == HttpMethod.Post || access != ProviderAccess.PUBLIC ||
             apiKey != null || passkey != null || hasCookies || session.username != null || session.tokens.value != null
         return try {
             val client = if (scoped) session.scopedClient(httpClient) else httpClient
@@ -265,12 +291,12 @@ public abstract class BaseTorrentProvider(
                     client.prepareRequest {
                         expectSuccess = false
                         headers[HttpHeaders.UserAgent] = session.userAgent
-                        if (session.cookies.isNotEmpty()) {
+                        if (loginOrigin == null && session.cookies.isNotEmpty()) {
                             headers[HttpHeaders.Cookie] = session.cookies.joinToString("; ")
                         }
                         block()
                         method = verb
-                        if (scoped) require(url.build().sameOrigin(origin)) { "Request outside provider origin" }
+                        if (scoped) require(url.build().sameOrigin(loginOrigin ?: origin)) { "Request outside provider origin" }
                     }.execute { response ->
                         val body = readBody(response)
                         val error = if (body == null) {

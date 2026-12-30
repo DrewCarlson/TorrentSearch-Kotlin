@@ -45,7 +45,7 @@ class PrivateSitesTest {
             "nethd" -> """<div><a href="example-torrent-7.html" title="Example">Example</a></div>"""
             else -> details + file
         }
-        val extra = if (name == "pttime" || name == "nethd") "<td></td>" else ""
+        val extra = if (name == "pttime" || name == "nethd" || name == "hdvideo-html") "<td></td>" else ""
         val end = if (name == "chdbits" || name == "haitang") "<td></td>" else ""
         return when (name) {
             "hdc" -> """
@@ -111,7 +111,12 @@ class PrivateSitesTest {
             assertContains(fields.entries().flatMap { it.value }, "secret")
             if (tsue) assertEquals("1234", fields["securitytoken"])
         }
-        val request = server.requests.last()
+        if (name == "daxiangjiao-html") {
+            assertEquals(listOf("/torrents.php", "/special.php"), server.urls.map { it.encodedPath })
+            assertEquals("1", server.urls.last().parameters["cat410"])
+            assertNull(server.urls.last().parameters["cat401"])
+        }
+        val request = if (name == "daxiangjiao-html") server.requests.first() else server.requests.last()
         assertEquals(host, request.url.host)
         assertEquals("sid=active", request.headers[HttpHeaders.Cookie])
         val params = if (name == "magico") parseQueryString(request.body.toByteArray().decodeToString())
@@ -315,6 +320,39 @@ class PrivateSitesTest {
     @Test fun siteBtschool() = html("btschool", "pt.btschool.club", MOVIES, 405, "nexus", "/takelogin.php")
     @Test fun siteCarpt() = html("carpt", "carpt.net", MOVIES, 401, "nexus", "/takelogin.php")
     @Test fun siteCeskeforum() = html("ceskeforum", "t.ceskeforum.com", MOVIES, 401, "nexus", "/takelogin.php")
+    @Test fun site13cityHtml() = html("13city-html", "13city.org", MOVIES, 401, "nexus", null)
+    @Test fun site1ptbarHtml() = html("1ptbar-html", "1ptba.com", MOVIES, 401, "nexus", null)
+    @Test fun siteAlingptHtml() = html("alingpt-html", "pt.aling.de", ANIME, 405, "nexus", null)
+    @Test fun siteBaoziptHtml() = html("baozipt-html", "p.t-baozi.cc", MOVIES, 401, "nexus", null)
+    @Test fun siteCrabptHtml() = html("crabpt-html", "crabpt.vip", MOVIES, 401, "nexus", "/takelogin.php")
+    @Test fun siteCyanbugHtml() = html("cyanbug-html", "cyanbug.net", OTHER, 409, "nexus", "/takelogin.php")
+    @Test fun siteDaxiangjiaoHtml() = html("daxiangjiao-html", "pt.daxiangjiao.org", MOVIES, 401, "nexus", null)
+    @Test fun siteDepthstudioHtml() = html("depthstudio-html", "dstudio.me", MOVIES, 401, "nexus", null)
+    @Test fun siteDiscfanHtml() = html("discfan-html", "discfan.net", MOVIES, 401, "nexus", "/takelogin.php")
+    @Test fun siteFreefarmHtml() = html("freefarm-html", "pt.0ff.cc", MOVIES, 401, "nexus", null)
+    @Test fun siteHdbaoHtml() = html("hdbao-html", "hdbao.cc", TV, 402, "nexus", null)
+    @Test fun siteHdvideoHtml() = html("hdvideo-html", "hdvideo.top", AUDIO, 406, "nexus", "/takelogin.php")
+    @Test fun siteKufeiHtml() = html("kufei-html", "kufei.org", GAMES, 410, "nexus", null)
+    @Test fun siteLajiduiHtml() = html("lajidui-html", "pt.lajidui.top", MOVIES, 401, "nexus", null)
+    @Test fun siteLemonhdnetHtml() = html("lemonhd-net-html", "lemonhd.net", MOVIES, 401, "nexus", "/takelogin.php")
+    @Test fun siteLongptHtml() = html("longpt-html", "longpt.org", MUSIC, 406, "nexus", "/takelogin.php")
+    @Test fun siteMusopiaHtml() = html("musopia-html", "www.musopia.vip", MUSIC, 406, "nexus", null)
+    @Test fun siteNiceptHtml() = html("nicept-html", "www.nicept.net", XXX, 401, "nexus", null)
+    @Test fun siteOshenptHtml() = html("oshenpt-html", "www.oshen.win", MOVIES, 401, "nexus", "/takelogin.php")
+    @Test fun sitePhoenixptHtml() = html("phoenixpt-html", "pt.521.best", MOVIES, 401, "nexus", null)
+    @Test fun sitePtcafeHtml() = html("ptcafe-html", "ptcafe.club", MOVIES, 401, "nexus", "/takelogin.php")
+    @Test fun sitePtgtkHtml() = html("ptgtk-html", "pt.gtkpw.xyz", MOVIES, 401, "nexus", "/takelogin.php")
+    @Test fun sitePtsbaoHtml() = html("ptsbao-html", "ptsbao.club", OTHER, 409, "nexus", null)
+    @Test fun sitePtskitHtml() = html("ptskit-html", "www.ptskit.org", TV, 401, "nexus", null)
+    @Test fun sitePtzoneHtml() = html("ptzone-html", "ptzone.xyz", MOVIES, 401, "nexus", null)
+    @Test fun siteRailgunptHtml() = html("railgunpt-html", "bilibili.download", AUDIO, 408, "nexus", "/takelogin.php")
+    @Test fun siteSoulvoiceHtml() = html("soulvoice-html", "pt.soulvoice.club", MOVIES, 401, "nexus", "/takelogin.php")
+    @Test fun siteUltrahdHtml() = html("ultrahd-html", "ultrahd.net", MOVIES, 401, "nexus", null)
+    @Test fun siteVclibHtml() = html("vc-lib-html", "pt.vclib.online", OTHER, 403, "nexus", null)
+    @Test fun siteXdyHtml() = html("xdy-html", "xdypt.vip", MOVIES, 401, "nexus", null)
+    @Test fun siteXloliHtml() = html("xloli-html", "mua.xloli.cc", MOVIES, 401, "nexus", null)
+    @Test fun siteZmptHtml() = html("zmpt-html", "zmpt.cc", OTHER, 409, "nexus", null)
+
     @Test fun siteChdbits() = html("chdbits", "ptchdbits.co", MOVIES, 401, "nexus", "/takelogin.php")
     @Test fun siteHaidan() = html("haidan", "www.haidan.cc", DOCUMENTARIES, 404, "nexus", "/takelogin.php")
     @Test fun siteHdarea() = html("hdarea", "hdarea.club", MOVIES, 300, "nexus", null)

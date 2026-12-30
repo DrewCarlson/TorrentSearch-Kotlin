@@ -48,7 +48,7 @@ private val DIGITS = Regex("""\d+""")
 /** Reads ids like "tt0080339", "0080339" or "80339". Null for the values that sites use for "unknown". */
 internal fun normalizeImdbId(id: String?): String? {
     val digits = id?.trim()?.removePrefix("tt")?.trimStart('0')?.ifEmpty { null } ?: return null
-    return if (DIGITS.matches(digits)) "tt${digits.padStart(7, '0')}" else null
+    return if (digits.length <= 18 && DIGITS.matches(digits)) "tt${digits.padStart(7, '0')}" else null
 }
 
 internal fun String.takeIfWebAddress(): String? =
