@@ -133,14 +133,17 @@ internal abstract class TrackerProvider(
         }
     }
 
+    internal val loginPin: String? get() = config.credentials.pin
+
     internal suspend fun loginPage(client: HttpClient, path: String) = httpGet(client) {
         url.takeFrom(baseUrl + path)
     }
 
-    internal suspend fun submitLogin(client: HttpClient, form: LoginForm, fields: Parameters) =
+    internal suspend fun submitLogin(client: HttpClient, form: LoginForm, fields: Parameters, target: String) =
         httpPostForm(client, fields) {
-            url.takeFrom(baseUrl + form.submit)
+            url.takeFrom(target)
             headers[HttpHeaders.Referrer] = baseUrl + (form.page ?: form.submit)
+            form.initialCookie?.let { headers[HttpHeaders.Cookie] = it }
             if (form.securityToken) headers["X-Requested-With"] = "XMLHttpRequest"
         }
 

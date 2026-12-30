@@ -4,13 +4,20 @@ import torrentsearch.ChallengeSolver
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-public enum class CredentialField { API_KEY, PASSKEY, COOKIES, USERNAME, PASSWORD }
+public enum class CredentialField { API_KEY, PASSKEY, COOKIES, USERNAME, PASSWORD, PIN, CSRF_TOKEN }
 
 public class ProviderCredentials(
     public val passkey: String? = null,
     public val username: String? = null,
     public val password: String? = null,
+    public val pin: String? = null,
+    public val csrfToken: String? = null,
 ) {
+    public constructor() : this(pin = null, csrfToken = null)
+
+    public constructor(passkey: String? = null, username: String? = null, password: String? = null) :
+        this(passkey, username, password, null)
+
     override fun toString(): String = "ProviderCredentials(redacted)"
 }
 
@@ -34,8 +41,20 @@ public class ProviderConfig(
     public val timeout: Duration = 30.seconds,
     /** Asked when the site wants to check the browser first. */
     public val challengeSolver: ChallengeSolver? = null,
+    /** Permit a tracker to record thanks when resolving a selected download. */
+    public val allowTrackerThanks: Boolean,
 ) {
     public constructor() : this(ProviderCredentials())
+
+    public constructor(
+        credentials: ProviderCredentials,
+        baseUrl: String? = null,
+        apiKey: String? = null,
+        cookies: List<String> = emptyList(),
+        userAgent: String? = null,
+        timeout: Duration = 30.seconds,
+        challengeSolver: ChallengeSolver? = null,
+    ) : this(credentials, baseUrl, apiKey, cookies, userAgent, timeout, challengeSolver, false)
 
     public constructor(
         baseUrl: String? = null,

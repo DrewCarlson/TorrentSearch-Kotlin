@@ -1,0 +1,168 @@
+package torrentsearch.providers
+
+import io.ktor.client.HttpClient
+import io.ktor.http.*
+import torrentsearch.DownloadType
+import torrentsearch.ProviderAccess
+import torrentsearch.ProviderDefinition
+import torrentsearch.models.*
+import torrentsearch.models.CredentialField.*
+import torrentsearch.models.SearchParam.*
+import kotlin.time.Duration.Companion.seconds
+
+internal enum class CategoryFilter(val key: String) {
+    NONE(""), CHECKBOX("c"), PREFIX("cat"), GAZELLE("filter_cat"), ARRAY("categories[]"),
+    FORUM("f[]"), FORUM_LIST("f"), PHPBB("fid[]"), XBT("category"), SINGLE("category"),
+    CAT("cat"), CATS("cats"), SUBCATEGORY("scat"),
+}
+
+internal enum class Paging(val key: String) {
+    ZERO("page"), ONE("page"), START("start"), INDEX("index"), XBT("pages"), SHORT("p"),
+}
+
+internal class SearchRoute(
+    val path: String,
+    val query: String,
+    val filter: CategoryFilter,
+    val paging: Paging = Paging.ZERO,
+    val fields: Map<String, String> = emptyMap(),
+    val post: Boolean = false,
+    val charset: LegacyCharset? = null,
+    val imdb: String? = null,
+    val imdbFields: Map<String, String> = emptyMap(),
+    val pageSize: Int = 50,
+    val delay: Int = 2,
+    val ajax: Boolean = false,
+    val csrf: Boolean = false,
+    val cookie: String? = null,
+) {
+    fun parameters(text: String, ids: List<Int>, page: Int, byImdb: Boolean): Parameters = parameters {
+        fields.forEach { (key, value) -> append(key, value) }
+        if (byImdb) imdbFields.forEach { (key, value) -> set(key, value) }
+        val key = if (byImdb) imdb ?: query else query
+        set(key, if (key == "imdb") text.removePrefix("tt") else text)
+        if (key != query) set(query, "")
+        val index = when (paging) {
+            Paging.START, Paging.INDEX -> (page - 1L) * pageSize
+            Paging.ONE -> page.toLong()
+            else -> page - 1L
+        }
+        set(paging.key, index.toString())
+        val cat = filter.key
+        when (filter) {
+            CategoryFilter.NONE -> Unit
+            CategoryFilter.FORUM, CategoryFilter.PHPBB, CategoryFilter.ARRAY -> {
+                if (ids.isNotEmpty()) {
+                    remove(cat)
+                    ids.forEach { append(cat, it.toString()) }
+                }
+            }
+            CategoryFilter.CHECKBOX, CategoryFilter.PREFIX -> ids.forEach { set("$cat$it", "1") }
+            CategoryFilter.GAZELLE -> ids.forEach { set("$cat[$it]", "1") }
+            CategoryFilter.XBT -> if (ids.isNotEmpty()) set(cat, ids.joinToString(";", postfix = ";"))
+            CategoryFilter.SINGLE, CategoryFilter.CAT -> ids.singleOrNull()?.let { set(cat, it.toString()) }
+            else -> if (ids.isNotEmpty()) set(cat, ids.joinToString(","))
+        }
+    }
+}
+
+internal enum class Feed { HTML, THX, THX_ITEMS, RAR_COOKIE, RAR_KEY, RAR_PASSKEY }
+
+internal fun classic(
+    name: String,
+    displayName: String,
+    addresses: List<String>,
+    language: String,
+    categories: Map<Category, String>,
+    route: SearchRoute,
+    layout: Listing? = null,
+    feed: Feed = Feed.HTML,
+    login: LoginForm? = null,
+    access: ProviderAccess = ProviderAccess.PRIVATE,
+    aliases: Set<String> = emptySet(),
+    legacyHosts: Set<String> = emptySet(),
+    ratio: Double? = null,
+    minutes: Int? = null,
+    xmlApi: Boolean = false,
+): ProviderDefinition {
+    val api = feed == Feed.RAR_KEY || feed == Feed.RAR_PASSKEY
+    val public = access == ProviderAccess.PUBLIC
+    val required = when {
+        public -> emptySet()
+        feed == Feed.RAR_KEY -> setOf(API_KEY)
+        feed == Feed.RAR_PASSKEY -> setOf(API_KEY, PASSKEY)
+        route.csrf -> cookieFields + CSRF_TOKEN
+        login == null -> cookieFields
+        login.pinField != null -> accountFields + PIN
+        else -> accountFields
+    }
+    val params = buildMap {
+        put(QUERY, route.query)
+        put(PAGE, route.paging.key)
+        if (route.filter != CategoryFilter.NONE) put(CATEGORY, route.filter.key)
+        route.imdb?.let { put(IMDB_ID, it) }
+    }
+    val mapping = mapOf(Category.ALL to "") + categories
+    val options = TrackerOptions(login = login, minimumRatio = ratio, seedMinutes = minutes)
+    return ProviderDefinition(
+        name = name, displayName = displayName, addresses = addresses, languages = setOf(language),
+        access = access, aliases = aliases, legacyHosts = legacyHosts,
+        downloads = setOf(DownloadType.TORRENT_FILE),
+        searchPath = route.path, searchParams = params, categories = mapping,
+        resultsPerPage = route.pageSize, requiredCredentials = required,
+        alternativeCredentials = buildList {
+            if (login != null || public && layout?.optionalCookies == true) add(cookieFields)
+            if (public && login != null) add(accountFields)
+            if (xmlApi) add(setOf(API_KEY))
+        },
+        requiresTrackerThanks = layout?.thanks != null,
+        capabilities = ProviderCapabilities(
+            searchParams = params.keys + setOf(SEASON, EPISODE, YEAR, AIR_DATE),
+            categories = mapping.keys, latestCategories = mapping.keys,
+            requiresApiKey = api, minimumDelay = route.delay.seconds,
+            requiresResolution = layout?.deferred == true || feed == Feed.RAR_PASSKEY,
+        ),
+        preferImdb = route.imdb != null,
+        factory = { client, enabled, config ->
+            val ids = categories.mapValues { (_, value) -> value.split(',').mapNotNull(String::toIntOrNull) }
+            if (layout != null) ListingProvider(this, enabled, config, options, ids, client, route, layout)
+            else FeedProvider(this, enabled, config, options, ids, client, route, feed, xmlApi)
+        },
+    )
+}
+
+internal abstract class ClassicProvider(
+    definition: ProviderDefinition,
+    enabled: Boolean,
+    config: ProviderConfig,
+    options: TrackerOptions,
+    categories: Map<Category, List<Int>>,
+    protected val client: HttpClient,
+    protected val route: SearchRoute,
+) : TrackerProvider(definition, enabled, config, options, categories) {
+    protected val origin = Url(baseUrl)
+    override val pageCharset = route.charset
+
+    protected suspend fun browse(
+        fields: Parameters,
+        headers: Map<String, String> = emptyMap(),
+        path: String = searchPath,
+    ): Pair<String?, ProviderResult.Error?> {
+        if (route.post) return httpPostForm(client, fields) {
+            url.takeFrom(baseUrl + path)
+            this.headers[HttpHeaders.Referrer] = baseUrl + path
+            if (route.ajax) this.headers["X-Requested-With"] = "XMLHttpRequest"
+        }
+        return httpGet(client) {
+            url.takeFrom(baseUrl + path)
+            val charset = pageCharset
+            if (charset == null) url.parameters.appendAll(fields)
+            else fields.forEach { key, values ->
+                for (value in values) url.encodedParameters.append(key.encodeURLParameter(), charset.encode(value))
+            }
+            if (route.ajax) this.headers["X-Requested-With"] = "XMLHttpRequest"
+            route.cookie?.let { this.headers.append(HttpHeaders.Cookie, it) }
+            headers.forEach { (key, value) -> this.headers[key] = value }
+        }
+    }
+}

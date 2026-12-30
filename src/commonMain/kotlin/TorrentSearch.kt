@@ -170,6 +170,7 @@ private fun ProviderConfig?.withUserAgent(default: String): ProviderConfig {
     val config = this ?: ProviderConfig()
     return ProviderConfig(
         credentials = config.credentials,
+        allowTrackerThanks = config.allowTrackerThanks,
         baseUrl = config.baseUrl,
         apiKey = config.apiKey,
         cookies = config.cookies,

@@ -14,6 +14,9 @@ internal class LoginForm(
     val password: String = "password",
     val fields: Map<String, String> = emptyMap(),
     val selector: String = "form[action*='takelogin.php']",
+    val initialCookie: String? = null,
+    val useAction: Boolean = false,
+    val pinField: String? = null,
     val securityToken: Boolean = false,
 )
 
@@ -41,13 +44,38 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
     return account.loginLock.withLock {
         if (account.formCookies.isNotEmpty()) return@withLock null
         val fields = form.fields.toMutableMap()
+        var target = baseUrl + form.submit
+        var userField = form.user
+        var passwordField = form.password
+        if (form.pinField != null) {
+            fields[form.pinField] = loginPin?.takeIf { it.isNotEmpty() } ?: return@withLock refused()
+        }
         if (form.page != null) {
             val (html, error) = loginPage(client, form.page)
             if (html == null) return@withLock error
             val found = KtSoupParser.parse(html).use { doc ->
                 val element = doc.querySelector(form.selector) ?: return@use false
+                if (form.useAction) {
+                    val action = element.attr("action")?.trim().orEmpty()
+                    if (action.isNotEmpty()) {
+                        val location = when {
+                            action.startsWith("//") || '\\' in action -> return@use false
+                            action.startsWith('/') -> baseUrl + action
+                            action.startsWith('?') -> baseUrl + form.page.substringBefore('?') + action
+                            ':' in action.substringBefore('/') -> action
+                            else -> baseUrl + form.page.substringBefore('?').substringBeforeLast('/') + "/" + action.removePrefix("./")
+                        }
+                        val url = runCatching { Url(location) }.getOrNull() ?: return@use false
+                        if (!url.sameOrigin(Url(baseUrl))) return@use false
+                        target = url.toString()
+                    }
+                    if (userField.startsWith("input[")) {
+                        userField = element.querySelector(form.user)?.attr("name") ?: return@use false
+                        passwordField = element.querySelector(form.password)?.attr("name") ?: return@use false
+                    }
+                }
                 val challenge = element.querySelector(
-                    "img[alt=CAPTCHA], input[name=imagestring], input[name=two_step_code][required]",
+                    "img[alt=CAPTCHA], img.captcha, img[src*='captcha'], input[name=imagestring], input[name=two_step_code][required]",
                 )
                 if (challenge != null) return@use false
                 for (input in element.querySelectorAll("input[type=hidden][name]")) {
@@ -61,16 +89,16 @@ internal suspend fun TrackerProvider.ensureLogin(client: HttpClient, form: Login
                 fields["securitytoken"] = scriptKey.find(html)?.groupValues?.get(1) ?: return@withLock refused()
             }
         }
-        fields[form.user] = username
-        fields[form.password] = password
+        fields[userField] = username
+        fields[passwordField] = password
         if (account !== currentSession) return@withLock refused()
         val (body, error) = submitLogin(client, form, parameters {
             fields.forEach { (key, value) -> append(key, value) }
-        })
+        }, target)
         val redirected = error is ProviderResult.Error.RequestError && error.httpStatusCode?.value in listOf(302, 303)
         if (error != null && !redirected) return@withLock error
         if (body != null && ("-ERROR-" in body || body.contains("bad credentials", true))) return@withLock refused()
-        val cookies = account.scopedClient(client).cookies(Url("$baseUrl/"))
+        val cookies = account.scopedClient(client).cookies(Url(baseUrl + searchPath))
         if (cookies.isEmpty()) return@withLock refused()
         account.formCookies = cookies.map { it.name + "=" + it.value }
         null

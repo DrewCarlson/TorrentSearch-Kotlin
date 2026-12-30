@@ -65,6 +65,7 @@ public final class torrentsearch/ProviderDefinition {
 	public final fun getPreferImdb ()Z
 	public final fun getProtocol ()Ltorrentsearch/models/Protocol;
 	public final fun getRequiredCredentials ()Ljava/util/Set;
+	public final fun getRequiresTrackerThanks ()Z
 	public final fun getResultsPerPage ()I
 	public final fun getSearchParams ()Ljava/util/Map;
 	public final fun getSearchPath ()Ljava/lang/String;
@@ -171,8 +172,10 @@ public final class torrentsearch/models/Category : java/lang/Enum {
 public final class torrentsearch/models/CredentialField : java/lang/Enum {
 	public static final field API_KEY Ltorrentsearch/models/CredentialField;
 	public static final field COOKIES Ltorrentsearch/models/CredentialField;
+	public static final field CSRF_TOKEN Ltorrentsearch/models/CredentialField;
 	public static final field PASSKEY Ltorrentsearch/models/CredentialField;
 	public static final field PASSWORD Ltorrentsearch/models/CredentialField;
+	public static final field PIN Ltorrentsearch/models/CredentialField;
 	public static final field USERNAME Ltorrentsearch/models/CredentialField;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Ltorrentsearch/models/CredentialField;
@@ -217,6 +220,9 @@ public final class torrentsearch/models/ProviderConfig {
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ltorrentsearch/models/ProviderCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;JLtorrentsearch/ChallengeSolver;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAllowTrackerThanks ()Z
 	public final fun getApiKey ()Ljava/lang/String;
 	public final fun getBaseUrl ()Ljava/lang/String;
 	public final fun getChallengeSolver ()Ltorrentsearch/ChallengeSolver;
@@ -231,8 +237,12 @@ public final class torrentsearch/models/ProviderCredentials {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCsrfToken ()Ljava/lang/String;
 	public final fun getPasskey ()Ljava/lang/String;
 	public final fun getPassword ()Ljava/lang/String;
+	public final fun getPin ()Ljava/lang/String;
 	public final fun getUsername ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }

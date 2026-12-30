@@ -45,8 +45,10 @@ final enum class torrentsearch.models/Category : kotlin/Enum<torrentsearch.model
 final enum class torrentsearch.models/CredentialField : kotlin/Enum<torrentsearch.models/CredentialField> { // torrentsearch.models/CredentialField|null[0]
     enum entry API_KEY // torrentsearch.models/CredentialField.API_KEY|null[0]
     enum entry COOKIES // torrentsearch.models/CredentialField.COOKIES|null[0]
+    enum entry CSRF_TOKEN // torrentsearch.models/CredentialField.CSRF_TOKEN|null[0]
     enum entry PASSKEY // torrentsearch.models/CredentialField.PASSKEY|null[0]
     enum entry PASSWORD // torrentsearch.models/CredentialField.PASSWORD|null[0]
+    enum entry PIN // torrentsearch.models/CredentialField.PIN|null[0]
     enum entry USERNAME // torrentsearch.models/CredentialField.USERNAME|null[0]
 
     final val entries // torrentsearch.models/CredentialField.entries|#static{}entries[0]
@@ -236,7 +238,10 @@ final class torrentsearch.models/ProviderConfig { // torrentsearch.models/Provid
     constructor <init>() // torrentsearch.models/ProviderConfig.<init>|<init>(){}[0]
     constructor <init>(kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String? = ..., kotlin.time/Duration = ..., torrentsearch/ChallengeSolver? = ...) // torrentsearch.models/ProviderConfig.<init>|<init>(kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.time.Duration;torrentsearch.ChallengeSolver?){}[0]
     constructor <init>(torrentsearch.models/ProviderCredentials, kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String? = ..., kotlin.time/Duration = ..., torrentsearch/ChallengeSolver? = ...) // torrentsearch.models/ProviderConfig.<init>|<init>(torrentsearch.models.ProviderCredentials;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.time.Duration;torrentsearch.ChallengeSolver?){}[0]
+    constructor <init>(torrentsearch.models/ProviderCredentials, kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String? = ..., kotlin.time/Duration = ..., torrentsearch/ChallengeSolver? = ..., kotlin/Boolean) // torrentsearch.models/ProviderConfig.<init>|<init>(torrentsearch.models.ProviderCredentials;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.time.Duration;torrentsearch.ChallengeSolver?;kotlin.Boolean){}[0]
 
+    final val allowTrackerThanks // torrentsearch.models/ProviderConfig.allowTrackerThanks|{}allowTrackerThanks[0]
+        final fun <get-allowTrackerThanks>(): kotlin/Boolean // torrentsearch.models/ProviderConfig.allowTrackerThanks.<get-allowTrackerThanks>|<get-allowTrackerThanks>(){}[0]
     final val apiKey // torrentsearch.models/ProviderConfig.apiKey|{}apiKey[0]
         final fun <get-apiKey>(): kotlin/String? // torrentsearch.models/ProviderConfig.apiKey.<get-apiKey>|<get-apiKey>(){}[0]
     final val baseUrl // torrentsearch.models/ProviderConfig.baseUrl|{}baseUrl[0]
@@ -256,12 +261,18 @@ final class torrentsearch.models/ProviderConfig { // torrentsearch.models/Provid
 }
 
 final class torrentsearch.models/ProviderCredentials { // torrentsearch.models/ProviderCredentials|null[0]
+    constructor <init>() // torrentsearch.models/ProviderCredentials.<init>|<init>(){}[0]
     constructor <init>(kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...) // torrentsearch.models/ProviderCredentials.<init>|<init>(kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+    constructor <init>(kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...) // torrentsearch.models/ProviderCredentials.<init>|<init>(kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
 
+    final val csrfToken // torrentsearch.models/ProviderCredentials.csrfToken|{}csrfToken[0]
+        final fun <get-csrfToken>(): kotlin/String? // torrentsearch.models/ProviderCredentials.csrfToken.<get-csrfToken>|<get-csrfToken>(){}[0]
     final val passkey // torrentsearch.models/ProviderCredentials.passkey|{}passkey[0]
         final fun <get-passkey>(): kotlin/String? // torrentsearch.models/ProviderCredentials.passkey.<get-passkey>|<get-passkey>(){}[0]
     final val password // torrentsearch.models/ProviderCredentials.password|{}password[0]
         final fun <get-password>(): kotlin/String? // torrentsearch.models/ProviderCredentials.password.<get-password>|<get-password>(){}[0]
+    final val pin // torrentsearch.models/ProviderCredentials.pin|{}pin[0]
+        final fun <get-pin>(): kotlin/String? // torrentsearch.models/ProviderCredentials.pin.<get-pin>|<get-pin>(){}[0]
     final val username // torrentsearch.models/ProviderCredentials.username|{}username[0]
         final fun <get-username>(): kotlin/String? // torrentsearch.models/ProviderCredentials.username.<get-username>|<get-username>(){}[0]
 
@@ -595,6 +606,8 @@ final class torrentsearch/ProviderDefinition { // torrentsearch/ProviderDefiniti
         final fun <get-protocol>(): torrentsearch.models/Protocol // torrentsearch/ProviderDefinition.protocol.<get-protocol>|<get-protocol>(){}[0]
     final val requiredCredentials // torrentsearch/ProviderDefinition.requiredCredentials|{}requiredCredentials[0]
         final fun <get-requiredCredentials>(): kotlin.collections/Set<torrentsearch.models/CredentialField> // torrentsearch/ProviderDefinition.requiredCredentials.<get-requiredCredentials>|<get-requiredCredentials>(){}[0]
+    final val requiresTrackerThanks // torrentsearch/ProviderDefinition.requiresTrackerThanks|{}requiresTrackerThanks[0]
+        final fun <get-requiresTrackerThanks>(): kotlin/Boolean // torrentsearch/ProviderDefinition.requiresTrackerThanks.<get-requiresTrackerThanks>|<get-requiresTrackerThanks>(){}[0]
     final val resultsPerPage // torrentsearch/ProviderDefinition.resultsPerPage|{}resultsPerPage[0]
         final fun <get-resultsPerPage>(): kotlin/Int // torrentsearch/ProviderDefinition.resultsPerPage.<get-resultsPerPage>|<get-resultsPerPage>(){}[0]
     final val searchParams // torrentsearch/ProviderDefinition.searchParams|{}searchParams[0]

@@ -20,6 +20,7 @@ public class ProviderDefinition internal constructor(
         if (capabilities.requiresApiKey) setOf(CredentialField.API_KEY) else emptySet(),
     /** Accepted alternatives to the primary credentials, for example a signed-in session. */
     public val alternativeCredentials: List<Set<CredentialField>> = emptyList(),
+    public val requiresTrackerThanks: Boolean = false,
     public val resultsPerPage: Int = 100,
     public val protocol: Protocol = Protocol.TORRENT,
     public val access: ProviderAccess = ProviderAccess.UNKNOWN,

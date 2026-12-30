@@ -103,5 +103,5 @@ internal fun decodePage(bytes: ByteArray, charset: String?): String = when (char
     "iso-8859-1", "latin1" -> buildString(bytes.size) {
         for (byte in bytes) append((byte.toInt() and 255).toChar())
     }
-    else -> bytes.decodeToString()
+    else -> LegacyCharset.find(charset)?.decode(bytes) ?: bytes.decodeToString()
 }

@@ -72,6 +72,7 @@ public abstract class BaseTorrentProvider(
     protected val config: ProviderConfig = ProviderConfig(),
 ) : TorrentProvider {
 
+    internal open val pageCharset: LegacyCharset? get() = null
     private val pacer = RequestPacer()
     private val origin by lazy { Url(baseUrl) }
 
@@ -203,7 +204,12 @@ public abstract class BaseTorrentProvider(
         block: HttpRequestBuilder.() -> Unit,
     ): Pair<String?, ProviderResult.Error?> = post(httpClient) {
         block()
-        setBody(FormDataContent(fields))
+        val charset = pageCharset
+        if (charset == null) setBody(FormDataContent(fields))
+        else {
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody(charset.form(fields).encodeToByteArray())
+        }
     }
 
     protected suspend fun httpPostJson(
@@ -290,7 +296,7 @@ public abstract class BaseTorrentProvider(
         if (bytes.size > MAX_PAGE_SIZE) return null
         val type = response.headers[HttpHeaders.ContentType]
         val charset = type?.let { ContentType.parse(it).parameter("charset") }
-        return decodePage(bytes, charset)
+        return decodePage(bytes, charset ?: pageCharset?.label)
     }
 
     private fun findError(status: HttpStatusCode, headers: Headers, body: String): ProviderResult.Error? {
@@ -330,7 +336,15 @@ public abstract class BaseTorrentProvider(
 
     /** Hides the key of the account in messages. */
     protected fun hideSecrets(text: String): String {
-        return session.redact(text, apiKey, passkey, session.tokens.value)
+        var message = session.redact(text, apiKey, passkey, session.tokens.value)
+        config.credentials.csrfToken?.takeIf { it.isNotBlank() }?.let { message = message.replace(it, "***") }
+        config.credentials.pin?.takeIf { it.isNotBlank() }?.let { message = message.replace(it, "***") }
+        pageCharset?.let { charset ->
+            for (secret in listOfNotNull(username, password)) {
+                if (secret.isNotEmpty()) message = message.replace(charset.encode(secret), "***")
+            }
+        }
+        return message
     }
 }
 
