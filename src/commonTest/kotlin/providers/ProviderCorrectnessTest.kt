@@ -250,10 +250,11 @@ class ProviderCorrectnessTest {
             if (request.url.encodedPath == "/story/7") {
                 respond(
                     """
-                <div id="tabs"><div class="torrent_c">
-                <div id="torrent_bad"></div><div id="torrent_7_info"></div>
-                <div id="torrent_8_info"></div><div id="torrent_7_info"></div>
-                </div></div>""",
+                <div id="tabs">
+                <ul><li><a href="#bd1080"> Дубляж 1080p </a></li></ul>
+                <div class="torrent_c" id="tv720"><div id="torrent_bad"></div><div id="torrent_7_info"></div></div>
+                <div class="torrent_c" id="bd1080"><div id="torrent_8_info"></div><div id="torrent_7_info"></div></div>
+                </div>""",
                 )
             } else {
                 respond("""<div class="searchitem"><h3><a href="/story/7">Film</a></h3></div>""")
@@ -264,6 +265,9 @@ class ProviderCorrectnessTest {
         assertEquals(1, server.requests.size)
         val variants = site.resolve(items + items).torrents
         assertEquals(listOf("7", "8", "7", "8"), variants.map { it.id })
+        val titles = listOf("Film [HDTV 720p]", "Film [Дубляж 1080p]")
+        assertEquals(titles + titles, variants.map { it.title })
+        assertEquals("Film", items.single().title)
         for (item in variants) {
             assertEquals(
                 "https://tr.anidub.com/engine/download.php?id=${item.id}",
@@ -274,7 +278,27 @@ class ProviderCorrectnessTest {
         val pinned = items.single().reference(TorrentQuery("Film")).selectVariant(variants[1])
         val restored = Json.decodeFromString<ReleaseReference>(Json.encodeToString(pinned))
         val fresh = BuiltInProviders.create("anidub", server.client, config)
-        assertEquals("8", fresh.resolve(restored).torrents.single().id)
+        val selected = fresh.resolve(restored).torrents.single()
+        assertEquals("8", selected.id)
+        assertEquals(titles[1], selected.title)
+    }
+
+    @Test
+    fun aniDubUsesTabIdsWhenLabelsAreMissing() = runTest {
+        val server = serverWith(
+            """
+            <div id="tabs">
+            <div class="torrent_c" id="BD1080"><div id="torrent_1_info"></div></div>
+            <div class="torrent_c" id="hwp"><div id="torrent_2_info"></div></div>
+            <div class="torrent_c" id="web"><div id="torrent_3_info"></div></div>
+            <div class="torrent_c"><div id="torrent_4_info"></div></div>
+            </div>
+            """,
+        )
+        val site = BuiltInProviders.create("anidub", server.client, config)
+        val item = TorrentDescription("anidub", "Film") { infoUrl = "https://tr.anidub.com/story/7" }
+        val files = site.resolve(listOf(item)).torrents
+        assertEquals(listOf("Film [BDRip 1080p]", "Film [SDTV]", "Film [WEB]", "Film"), files.map { it.title })
     }
 
     @Test

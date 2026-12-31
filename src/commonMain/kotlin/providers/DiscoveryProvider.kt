@@ -117,7 +117,7 @@ internal class Endpoint(
     val fields: ParametersBuilder.(Lookup) -> Unit = { append(query, it.text) },
 )
 
-internal class DownloadVariant(val id: String, val path: String)
+internal class DownloadVariant(val id: String, val path: String, val label: String? = null)
 
 internal class Detail(
     val selector: String? = null,
@@ -504,6 +504,7 @@ internal class DiscoveryProvider(
                 val target = origin.localLink(variant.path) ?: return@mapNotNull null
                 item.toBuilder().apply {
                     id = variant.id
+                    variant.label?.let { title = "${item.title} [$it]" }
                     torrentUrl = target.toString()
                 }.build()
             }

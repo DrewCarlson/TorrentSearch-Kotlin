@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import ktsoup.KtSoupElement
 import ktsoup.KtSoupParser
 import torrentsearch.ProviderAccess
 import torrentsearch.internal.href
@@ -34,9 +35,30 @@ private fun showPaths(body: String): List<String> = KtSoupParser.parse(body).use
 }
 
 private fun animeFiles(body: String): List<DownloadVariant> = KtSoupParser.parse(body).use { doc ->
+    val labels = buildMap {
+        for (link in doc.querySelectorAll("#tabs a[href^='#']")) {
+            val tab = link.attr("href")?.removePrefix("#") ?: continue
+            val label = link.textContent().trim()
+            if (label.isNotEmpty()) put(tab, label)
+        }
+    }
+    val seen = mutableSetOf<Long>()
     doc.querySelectorAll("#tabs .torrent_c > div[id^='torrent_']").mapNotNull { node ->
-        node.attr("id")?.removePrefix("torrent_")?.removeSuffix("_info")?.toLongOrNull()?.takeIf { it > 0 }
-    }.distinct().map { DownloadVariant(it.toString(), "/engine/download.php?id=$it") }
+        val id = node.attr("id")?.removePrefix("torrent_")?.removeSuffix("_info")?.toLongOrNull()
+        if (id == null || id <= 0 || !seen.add(id)) return@mapNotNull null
+        val tab = (node.parent() as? KtSoupElement)?.attr("id")?.trim()?.ifEmpty { null }
+        val label = tab?.let { labels[it] ?: animeQuality(it) }
+        DownloadVariant(id.toString(), "/engine/download.php?id=$id", label)
+    }
+}
+
+private fun animeQuality(tab: String): String = when (tab.lowercase()) {
+    "tv720" -> "HDTV 720p"
+    "tv1080" -> "HDTV 1080p"
+    "bd720" -> "BDRip 720p"
+    "bd1080" -> "BDRip 1080p"
+    "hwp" -> "SDTV"
+    else -> tab.uppercase()
 }
 
 private val otakuResults = jsonResults { root, _ ->
